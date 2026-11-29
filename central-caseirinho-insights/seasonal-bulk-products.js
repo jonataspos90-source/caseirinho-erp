@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 // O app principal usa um escopo privado; acessar funções somente pela ponte oficial.
-const {st,api,renderSeasonAdmin,seasonExclusiveRender}=window.CaseirinhoSeasonMerchBridge||{};
+const {st,api,loadSeasonAdmin,renderSeasonAdmin,seasonExclusiveRender}=window.CaseirinhoSeasonMerchBridge||{};
 if(!st||typeof api!=='function')return console.error('[Caseirinho] Ponte de encomendas indisponível.');
 const products=[{"name":"Talharim 2 kg — Molho Branco","price":59.99},{"name":"Talharim 2 kg — Molho Bolonhesa","price":64.99},{"name":"Talharim 2 kg — Molho 3 Queijos","price":64.99},{"name":"Talharim 2 kg — Molho Sugo","price":60.99},{"name":"Nhoque 2 kg — Molho Branco","price":59.99},{"name":"Nhoque 2 kg — Molho Bolonhesa","price":64.99},{"name":"Nhoque 2 kg — Molho 3 Queijos","price":64.99},{"name":"Nhoque 2 kg — Molho Sugo","price":60.99},{"name":"Talharim 1 kg — Molho Branco","price":34.99},{"name":"Talharim 1 kg — Molho Bolonhesa","price":34.99},{"name":"Talharim 1 kg — Molho 3 Queijos","price":34.99},{"name":"Talharim 1 kg — Molho Sugo","price":30.99},{"name":"Nhoque 1 kg — Molho Branco","price":31.99},{"name":"Nhoque 1 kg — Molho Bolonhesa","price":34.99},{"name":"Nhoque 1 kg — Molho 3 Queijos","price":34.99},{"name":"Nhoque 1 kg — Molho Sugo","price":32.99},{"name":"Torta Massa Leve de Sardinha 2 kg","price":94.99},{"name":"Torta Massa Leve de Frango 2 kg","price":94.99},{"name":"Catupiry Explodido com Alho Dourado, Azeite e Orégano","price":69.99},{"name":"Empadão de Frango Cremoso 2 kg","price":99.99},{"name":"Empadão de Palmito 2 kg","price":99.99},{"name":"Panqueca de Palmito (6 unidades) ao Molho Sugo","price":79.99},{"name":"Panqueca de Frango (12 unidades) ao Molho Sugo","price":139.99},{"name":"Panqueca de Carne (12 unidades) ao Molho Sugo","price":139.99},{"name":"Panqueca Mista de Carne e Frango (12 unidades) ao Molho Sugo","price":139.99},{"name":"Salpicão 2 kg","price":99.99},{"name":"Salpicão 1 kg","price":59.99},{"name":"Maionese 2 kg","price":79.99},{"name":"Maionese 1 kg","price":59.99},{"name":"Batata em Conserva 2 kg","price":49.99},{"name":"Batata em Conserva 1 kg","price":29.99},{"name":"Rabanada 1 kg","price":29.99},{"name":"Rabanada 2 kg","price":49.99}];
 const $=id=>document.getElementById(id);
@@ -23,13 +23,16 @@ function status(message,error=false){
 function edit(id){
  const item=saved().find(p=>p.id===id);
  if(!item)return status('Produto não encontrado. Use Atualizar lista para sincronizar.',true);
+ // O formulário foi movido para outro submódulo; revele-o antes de editar.
+ const tab=document.querySelector('#seasonWorkspaceNav [data-workspace="exclusives"]');
+ if(tab&&tab.getAttribute('aria-pressed')!=='true')tab.click();
  const selector=$('seasonExclusiveSelect');
- if(selector){selector.value=id;selector.dispatchEvent(new Event('change'));}
+ if(selector){selector.value=String(id);selector.dispatchEvent(new Event('change',{bubbles:true}));}
  if($('seasonExclusiveName')?.value!==item.name){
-  const btn=Array.from(document.querySelectorAll('[data-season-exclusive-edit]')).find(b=>b.dataset.seasonExclusiveEdit===id);
+  const btn=Array.from(document.querySelectorAll('[data-season-exclusive-edit]')).find(b=>b.dataset.seasonExclusiveEdit===String(id));
   if(btn)btn.click();
  }
- $('seasonExclusivePanel')?.scrollIntoView({behavior:'smooth',block:'start'});
+ requestAnimationFrame(()=>$('seasonExclusivePanel')?.scrollIntoView({behavior:'smooth',block:'start'}));
 }
 function render(){
  if(!$('seasonBulkList'))return;
