@@ -466,7 +466,7 @@ async function loadOptionalDashboard(){
  if(optionalDashboardRequest)return optionalDashboardRequest;
  optionalDashboardRequest=(async()=>{
   const sessionToken=st.token;
-  const optionalPaths=['product-categories','product-drafts','merchandising','order-fulfillment'];
+  const optionalPaths=['product-categories','product-drafts','merchandising','order-fulfillment','seasonal-orders'];
   const results=await Promise.allSettled(optionalPaths.map(path=>api(path)));
   if(!st.token||st.token!==sessionToken)return; // Não mostrar dados de sessão encerrada.
   let updated=false;
@@ -477,6 +477,7 @@ async function loadOptionalDashboard(){
    if(key==='product-drafts'){st.drafts=data.drafts||[];updated=true;}
    if(key==='merchandising'){st.merch={grades:data.grades||[],packs:data.packs||[]};st.merchLoaded=true;updated=true;}
    if(key==='order-fulfillment'){st.fulfillment=new Map((data.orders||[]).map(x=>[s(x.code),x]));updated=true;}
+   if(key==='seasonal-orders'){st.seasonOrders=data;updated=true;}
   });
   if(updated&&E('modal')?.hidden!==false&&['dashboard','orders','products','merch'].includes(st.view))render();
  })();
@@ -938,7 +939,12 @@ function orderDetailsHtml(order){
 function isMercadoPagoOrder(order){
  return /MERCADO\s*PAGO|MERCADOPAGO/i.test(s(order?.payment))||!!order?.paymentStatus;
 }
+function seasonalForOrder(order){return (st.seasonOrders?.orders||[]).find(x=>s(x.code)===s(order?.code));}
+function isSeasonalOrder(order){return !!seasonalForOrder(order)||s(order?.payment)==='PIX_SINAL_50_MANUAL';}
 function paymentBadge(order){
+ const season=seasonalForOrder(order)?.seasonal;
+ if(season){const paid=n(season.depositPaid)+n(season.balancePaid),due=Math.max(0,n(order.total)-paid);return '<span class="badge '+(due<=0?'good':'warn')+'">'+(due<=0?'Quitado':paid>0?'Sinal recebido':'Sinal pendente')+'</span><br><small>Recebido '+brl(paid)+' · A receber '+brl(due)+' · Sinal solicitado '+brl(season.depositDue)+'</small>';}
+ if(isSeasonalOrder(order))return '<small>Encomenda · consulte o sinal em Recebimentos da encomenda.</small>';
  const balance=order?.receivables;
  if(balance&&Number.isFinite(Number(balance.receivedCents))&&Number.isFinite(Number(balance.balanceCents))){
   const received=Number(balance.receivedCents)/100,due=Number(balance.balanceCents)/100;
@@ -984,6 +990,7 @@ const manualPaymentMethods=[
 ];
 function changePaymentMethod(code){
  const o=orderLookup(code),f=fulfillStatus(code);
+ if(isSeasonalOrder(o))return openSeasonalReceipt(code);
  if(!o)return toast('Pedido não encontrado. Atualize os dados.',true);
  if(f?.completed||['ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO','CANCELADO','REJEITADO'].includes(s(o.status).toUpperCase()))
   return toast('Não é permitido mudar pagamentos de pedidos encerrados nesta tela.',true);
@@ -1035,7 +1042,7 @@ function orderButton(order){
  const first='<button class="btn small" type="button" data-action="viewOrder" data-order="'+code+'">📦 Ver itens</button> '+
  '<button class="btn small gold" type="button" data-action="pdfOrder" data-order="'+code+'">📄 PDF</button> '+
  (isMercadoPagoOrder(order)?'<button class="btn small" type="button" data-action="verifyOrderPayment" data-order="'+code+'">🔄 Conferir MP</button> ':'')+
- (!order.manualPayment&&order.paymentStatus!=='APROVADO'?'<button class="btn small" type="button" data-action="changePaymentMethod" data-order="'+code+'">💳 Alterar pagamento</button> ':'');
+ (isSeasonalOrder(order)?'<button class="btn small gold" type="button" data-action="openSeasonalReceipt" data-order="'+code+'">💰 Recebimentos da encomenda</button> ':!order.manualPayment&&order.paymentStatus!=='APROVADO'?'<button class="btn small" type="button" data-action="changePaymentMethod" data-order="'+code+'">💳 Alterar pagamento</button> ':'');
  if(rule?.completed||['ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(status))return first+'<span class="badge good">✅ Concluído</span> <button class="btn small" type="button" data-action="goReceivables">💳 Conta Cliente</button>';
  if(['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(status))
   return first+'<button class="btn small primary" type="button" data-action="quickAcceptOrder" data-order="'+code+'">✅ Aceitar pedido</button>';
@@ -1588,6 +1595,7 @@ function showFinishAlert(message,error=true){
 }
 function quickFinishOrder(code){
  const order=orderLookup(code),f=fulfillStatus(code);
+ if(isSeasonalOrder(order))return openSeasonalReceipt(code);
  if(!order)return toast('Pedido não encontrado. Atualize os dados.',true);
  if(!f)return manageOrderFulfillment(code);
  if(f.completed)return toast('Este pedido já foi concluído.',true);
@@ -2827,6 +2835,43 @@ async function saveSeasonalCampaign(){
  }catch(err){seasonAlert('Falha na publicação: '+err.message,true);}
  finally{btn.disabled=false;btn.textContent='💾 Salvar e publicar campanha';}
 }
+const seasonalReceiptPending=new Set();
+async function openSeasonalReceipt(code){
+ modal('💰 Recebimentos da encomenda #'+code,'<p>Consultando a situação financeira atual...</p>');
+ try{
+  st.seasonOrders=await api('seasonal-orders');
+  const o=seasonalForOrder({code}),f=o?.seasonal;
+  if(!f)throw Error('Encomenda não encontrada.');
+  const paid=n(f.depositPaid)+n(f.balancePaid),due=Math.max(0,n(o.total)-paid);
+  const blocked=['CANCELADO','REJEITADO','RECUSADO','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO'].includes(s(o.status).toUpperCase());
+  modal('💰 Recebimentos da encomenda #'+code,
+   '<p><b>'+esc(o.name)+'</b> · '+esc(seasonTextDate(o.deliveryDate))+'</p>'+
+   '<div class="notice"><b>Total:</b> '+brl(o.total)+'<br><b>Recebido:</b> '+brl(paid)+'<br><b>A receber:</b> '+brl(due)+'</div>'+
+   (f.depositStatus!=='PAID'&&!blocked?
+    '<p>Confirme o sinal de '+brl(f.depositDue)+' somente após conferir o crédito no extrato. Não é necessário entregar o pedido.</p>'+
+    '<label>Referência do Pix (ID ou comprovante conferido)<input id="seasonReceiptRef" maxlength="120"></label>'+
+    '<label class="quick-check"><input type="checkbox" id="seasonReceiptChecked"> Confirmo que o sinal entrou na conta.</label>'+
+    '<button class="btn primary" data-action="confirmSeasonalReceipt" data-order="'+esc(code)+'">✅ Confirmar sinal recebido</button>':
+    '<p>'+esc(f.depositStatus==='PAID'?'Sinal confirmado.':'Pedido encerrado ou cancelado.')+'</p>')+
+   '<p class="muted">Esta ação não confirma a entrega. Para concluir a encomenda, utilize Encomendas Sazonais → Encomendas e confira o saldo e a retirada.</p>'+
+   '<button class="btn" data-action="goSeasonalOrders">Ver encomendas</button>');
+ }catch(err){hideModal();toast('Não foi possível consultar a encomenda: '+err.message,true);}
+}
+async function confirmSeasonalReceipt(code){
+ if(seasonalReceiptPending.has(code))return;
+ const o=seasonalForOrder({code}),f=o?.seasonal;
+ if(!f||f.depositStatus==='PAID')return toast('Sinal já confirmado ou encomenda indisponível.',true);
+ const reference=s(E('seasonReceiptRef')?.value).trim();
+ if(reference.length<3||!E('seasonReceiptChecked')?.checked)return toast('Confira o crédito e informe a referência do pagamento.',true);
+ seasonalReceiptPending.add(code);
+ const btn=document.querySelector('[data-action="confirmSeasonalReceipt"]');if(btn)btn.disabled=true;
+ try{
+  await api('seasonal-orders/'+encodeURIComponent(o.id)+'/confirm-payment',{method:'POST',body:{stage:'DEPOSIT',paymentVerified:true,delivered:false,reference}});
+  hideModal();toast('Sinal confirmado. Pedido permanece em aberto para entrega.');
+  st.seasonOrders=await api('seasonal-orders');await loadAll();render();
+ }catch(err){toast('Confira o estado do sinal antes de repetir: '+err.message,true);}
+ finally{seasonalReceiptPending.delete(code);if(btn)btn.disabled=false;}
+}
 async function seasonConfirmPayment(id,stage){
  const o=(st.seasonOrders?.orders||[]).find(x=>x.id===id);if(!o)return;
  const isBalance=stage==='BALANCE',amount=isBalance?o.seasonal.balanceDue:o.seasonal.depositDue;
@@ -2973,9 +3018,12 @@ function bind(){
  if(type==='viewOrder')return showOrder(b.dataset.order);
  if(type==='quickAcceptOrder')return quickAcceptOrder(b.dataset.order);
  if(type==='changePaymentMethod')return changePaymentMethod(b.dataset.order);
+ if(type==='openSeasonalReceipt')return openSeasonalReceipt(b.dataset.order);
+ if(type==='confirmSeasonalReceipt')return confirmSeasonalReceipt(b.dataset.order);
  if(type==='saveManualPayment')return saveManualPayment(b.dataset.order);
  if(type==='verifyOrderPayment')return verifyOrderPayment(b.dataset.order);
  if(type==='quickFinishOrder')return quickFinishOrder(b.dataset.order);
+ if(type==='goSeasonalOrders'){hideModal();nav('sazonais');seasonAdminTab('orders');return;}
  if(type==='goReceivables'){hideModal();nav('receivables');return;}
  if(type==='quickCashbackOrder')return quickCashbackOrder(b.dataset.order);
  if(type==='quickSaveCashback')return quickSaveCashback(b.dataset.order);
