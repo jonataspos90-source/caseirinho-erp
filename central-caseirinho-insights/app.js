@@ -2844,10 +2844,11 @@ async function openSeasonalReceipt(code){
   if(!f)throw Error('Encomenda não encontrada.');
   const paid=n(f.depositPaid)+n(f.balancePaid),due=Math.max(0,n(o.total)-paid);
   const blocked=['CANCELADO','REJEITADO','RECUSADO','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO'].includes(s(o.status).toUpperCase());
+  const online=f.paymentMode==='PIX_MP_50'||isMercadoPagoOrder(orderLookup(code));
   modal('💰 Recebimentos da encomenda #'+code,
    '<p><b>'+esc(o.name)+'</b> · '+esc(seasonTextDate(o.deliveryDate))+'</p>'+
    '<div class="notice"><b>Total:</b> '+brl(o.total)+'<br><b>Recebido:</b> '+brl(paid)+'<br><b>A receber:</b> '+brl(due)+'</div>'+
-   (f.depositStatus!=='PAID'&&!blocked?
+   (f.depositStatus!=='PAID'&&!blocked&&online?'<p>Este sinal deve ser confirmado pelo Mercado Pago, sem baixa manual.</p><button class="btn primary" data-action="verifyOrderPayment" data-order="'+esc(code)+'">🔄 Consultar Pix Mercado Pago</button>':f.depositStatus!=='PAID'&&!blocked?
     '<p>Confirme o sinal de '+brl(f.depositDue)+' somente após conferir o crédito no extrato. Não é necessário entregar o pedido.</p>'+
     '<label>Referência do Pix (ID ou comprovante conferido)<input id="seasonReceiptRef" maxlength="120"></label>'+
     '<label class="quick-check"><input type="checkbox" id="seasonReceiptChecked"> Confirmo que o sinal entrou na conta.</label>'+
@@ -2861,6 +2862,7 @@ async function confirmSeasonalReceipt(code){
  if(seasonalReceiptPending.has(code))return;
  const o=seasonalForOrder({code}),f=o?.seasonal;
  if(!f||f.depositStatus==='PAID')return toast('Sinal já confirmado ou encomenda indisponível.',true);
+ if(f.paymentMode==='PIX_MP_50'||isMercadoPagoOrder(orderLookup(code)))return toast('Use a consulta do Mercado Pago para confirmar este sinal.',true);
  const reference=s(E('seasonReceiptRef')?.value).trim();
  if(reference.length<3||!E('seasonReceiptChecked')?.checked)return toast('Confira o crédito e informe a referência do pagamento.',true);
  seasonalReceiptPending.add(code);
