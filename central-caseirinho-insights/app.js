@@ -2772,18 +2772,18 @@ function seasonOrderDetails(id){
 function seasonOrderFilter(){
  const q=s(E('seasonOrderSearch').value).toLowerCase(),filter=E('seasonOrderFilter').value;
  return(st.seasonOrders?.orders||[]).filter(o=>!!s(o.seasonal?.campaignId)).filter(o=>(s(o.code)+' '+s(o.name)+' '+s(o.phone)+' '+s(o.seasonal?.campaignTitle)).toLowerCase().includes(q)&&
- (filter==='all'||filter==='deposit'&&o.seasonal?.depositStatus!=='PAID'||filter==='paid'&&o.seasonal?.depositStatus==='PAID'||filter==='balance'&&o.seasonal?.depositStatus==='PAID'&&o.seasonal?.balanceStatus!=='PAID'||filter==='completed'&&o.seasonal?.balanceStatus==='PAID'));
+ (filter==='all'||filter==='deposit'&&o.seasonal?.depositStatus!=='PAID'||filter==='paid'&&o.seasonal?.depositStatus==='PAID'||filter==='balance'&&o.seasonal?.depositStatus==='PAID'&&o.seasonal?.balanceStatus!=='PAID'||filter==='completed'&&['ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(s(o.status).toUpperCase())));
 }
 function renderSeasonOrders(){
  const holder=E('seasonOrderList');if(!st.seasonOrders){holder.innerHTML=cellEmpty('Toque em Atualizar encomendas para consultar os pedidos.');return;}
  const items=seasonOrderFilter();
  holder.innerHTML=items.length?'<div class="mobile-list">'+items.map(o=>{
-  const f=o.seasonal||{},depositOk=f.depositStatus==='PAID',balanceOk=f.balanceStatus==='PAID';
+  const f=o.seasonal||{},depositOk=f.depositStatus==='PAID',balanceOk=f.balanceStatus==='PAID',delivered=['ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO','CANCELADO','REJEITADO'].includes(s(o.status).toUpperCase());
   return '<article class="mobile-record season-order-card" data-season-order-card="'+esc(o.id)+'" tabindex="0" role="group" aria-label="Encomenda '+esc(o.code)+'"><div class="mobile-record-head"><b>🎄 '+esc(o.code)+'</b><span class="badge '+(balanceOk?'good':'warn')+'">'+esc(balanceOk?'Quitado':depositOk?'Sinal pago':'Sinal pendente')+'</span></div>'+
   '<p><b>'+esc(o.name)+'</b> · '+esc(o.phone)+'<br>'+esc(f.campaignTitle)+' · '+esc(seasonTextDate(o.deliveryDate))+' · '+esc(o.mode==='ENTREGA'?'Entrega':'Retirada')+'</p>'+
-  '<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal: <b>'+brl(f.depositDue)+'</b> · Saldo: <b>'+brl(f.balanceDue)+'</b></p>'+
+  '<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal mínimo: <b>'+brl(f.depositDue)+'</b> · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>'+
   '<div class="record-actions">'+(!depositOk?'<button class="btn small primary" data-season-settle="'+esc(o.id)+'" data-stage="DEPOSIT">💚 Confirmar sinal recebido</button>':'<span class="badge good">✅ Sinal confirmado</span>')+
-  (depositOk&&!balanceOk?'<button class="btn small gold" data-season-settle="'+esc(o.id)+'" data-stage="BALANCE">💰 Confirmar saldo na entrega</button>':'')+
+  (depositOk&&!delivered?'<button class="btn small gold" data-season-settle="'+esc(o.id)+'" data-stage="BALANCE">'+(balanceOk?'📦 Confirmar entrega (já quitado)':'💰 Confirmar saldo na entrega')+'</button>':'')+
   (balanceOk?'<span class="badge good">✅ Saldo quitado</span>':'')+'<button class="btn small" type="button" data-season-message="'+esc(o.id)+'">📋 Mensagem para cliente</button><button class="btn small" type="button" data-season-details="'+esc(o.id)+'">🔎 Ver detalhes</button></div></article>';
  }).join('')+'</div>':cellEmpty('Nenhuma encomenda encontrada neste filtro.');
 }
@@ -2849,7 +2849,8 @@ async function openSeasonalReceipt(code){
    '<p><b>'+esc(o.name)+'</b> · '+esc(seasonTextDate(o.deliveryDate))+'</p>'+
    '<div class="notice"><b>Total:</b> '+brl(o.total)+'<br><b>Recebido:</b> '+brl(paid)+'<br><b>A receber:</b> '+brl(due)+'</div>'+
    (f.depositStatus!=='PAID'&&!blocked&&online?'<p>Este sinal deve ser confirmado pelo Mercado Pago, sem baixa manual.</p><button class="btn primary" data-action="verifyOrderPayment" data-order="'+esc(code)+'">🔄 Consultar Pix Mercado Pago</button>':f.depositStatus!=='PAID'&&!blocked?
-    '<p>Confirme o sinal de '+brl(f.depositDue)+' somente após conferir o crédito no extrato. Não é necessário entregar o pedido.</p>'+
+    '<p>Confirme o valor efetivamente recebido no extrato (mínimo '+brl(f.depositDue)+'). Não é necessário entregar o pedido.</p>'+
+    '<label>Valor recebido (R$)<input id="seasonReceiptAmount" type="number" inputmode="decimal" min="'+n(f.depositDue).toFixed(2)+'" max="'+n(o.total).toFixed(2)+'" step="0.01" value="'+n(f.depositDue).toFixed(2)+'"></label>'+
     '<label>Referência do Pix (ID ou comprovante conferido)<input id="seasonReceiptRef" maxlength="120"></label>'+
     '<label class="quick-check"><input type="checkbox" id="seasonReceiptChecked"> Confirmo que o sinal entrou na conta.</label>'+
     '<button class="btn primary" data-action="confirmSeasonalReceipt" data-order="'+esc(code)+'">✅ Confirmar sinal recebido</button>':
@@ -2863,12 +2864,14 @@ async function confirmSeasonalReceipt(code){
  const o=seasonalForOrder({code}),f=o?.seasonal;
  if(!f||f.depositStatus==='PAID')return toast('Sinal já confirmado ou encomenda indisponível.',true);
  if(f.paymentMode==='PIX_MP_50'||isMercadoPagoOrder(orderLookup(code)))return toast('Use a consulta do Mercado Pago para confirmar este sinal.',true);
+ const amount=E('seasonReceiptAmount')?.valueAsNumber;
+ if(!Number.isFinite(amount)||amount<n(f.depositDue)||amount>n(o.total)||!E('seasonReceiptAmount')?.checkValidity())return toast('Informe o valor recebido entre o sinal mínimo e o total.',true);
  const reference=s(E('seasonReceiptRef')?.value).trim();
  if(reference.length<3||!E('seasonReceiptChecked')?.checked)return toast('Confira o crédito e informe a referência do pagamento.',true);
  seasonalReceiptPending.add(code);
  const btn=document.querySelector('[data-action="confirmSeasonalReceipt"]');if(btn)btn.disabled=true;
  try{
-  await api('seasonal-orders/'+encodeURIComponent(o.id)+'/confirm-payment',{method:'POST',body:{stage:'DEPOSIT',paymentVerified:true,delivered:false,reference}});
+  await api('seasonal-orders/'+encodeURIComponent(o.id)+'/confirm-payment',{method:'POST',body:{stage:'DEPOSIT',paymentVerified:true,delivered:false,reference,amount}});
   hideModal();toast('Sinal confirmado. Pedido permanece em aberto para entrega.');
   st.seasonOrders=await api('seasonal-orders');await loadAll();render();
  }catch(err){toast('Confira o estado do sinal antes de repetir: '+err.message,true);}
@@ -2876,10 +2879,12 @@ async function confirmSeasonalReceipt(code){
 }
 async function seasonConfirmPayment(id,stage){
  const o=(st.seasonOrders?.orders||[]).find(x=>x.id===id);if(!o)return;
- const isBalance=stage==='BALANCE',amount=isBalance?o.seasonal.balanceDue:o.seasonal.depositDue;
+ const isBalance=stage==='BALANCE';
+ if(!isBalance)return openSeasonalReceipt(o.code);
+ const amount=o.seasonal.balanceStatus==='PAID'?0:o.seasonal.balanceDue;
  const reference=window.prompt('Informe a referência do pagamento de '+brl(amount)+' do pedido '+o.code+' (ID do Pix ou identificação do recebimento):');
  if(!reference||reference.trim().length<3)return seasonAlert('Informe uma referência válida para registrar o recebimento.',true);
- const accepted=window.confirm((isBalance?'Confirmo que a encomenda foi entregue/retirada E recebi o saldo de ':'Confirmo que recebi efetivamente o sinal de ')+brl(amount)+' do pedido '+o.code+'? Não confirme somente pelo comprovante enviado pelo cliente.');
+ const accepted=window.confirm((amount===0?'Confirmo que a encomenda já quitada foi entregue/retirada, sem novo recebimento. Pedido ': 'Confirmo que a encomenda foi entregue/retirada E recebi o saldo de '+brl(amount)+' do pedido ')+o.code+'? Não confirme somente pelo comprovante enviado pelo cliente.');
  if(!accepted)return;
  try{
   await api('seasonal-orders/'+encodeURIComponent(id)+'/confirm-payment',{method:'POST',body:{stage,paymentVerified:true,delivered:isBalance,reference:reference.trim().slice(0,120)}});
