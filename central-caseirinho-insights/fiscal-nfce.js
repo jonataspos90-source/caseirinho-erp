@@ -20,8 +20,9 @@ function extract(html,key){
  if(!supplier)supplier=labelValue(/^(?:razao social(?: do emitente)?|nome empresarial|nome do emitente)$/);
  if(supplier.length>140||/^(?:cnpj|consulta|nota fiscal|documento auxiliar)/i.test(supplier))supplier='';
  let amount=null;
- for(const sel of ['#totalNota .totalNumb','#valorTotalNota','#vNF']){amount=parseAmount($(sel).first().text());if(amount!==null)break;}
- if(amount===null)amount=parseAmount(labelValue(/^(?:valor (?:total da nota|total da nfce|a pagar|total a pagar)|valor total da nfc-e)(?:\s*\(r\$\))?$/));
+ for(const sel of ['#valorTotalNota','#vNF']){amount=parseAmount($(sel).first().text());if(amount!==null)break;}
+ if(amount===null)amount=parseAmount(labelValue(/^valor (?:a pagar|total a pagar)(?:\s*\(?r\$\)?)?$/));
+ if(amount===null)amount=parseAmount(labelValue(/^(?:valor total da (?:nota|nfce|nfc-e))(?:\s*\(?r\$\)?)?$/));
  if(amount===null){$('#totalNota .txtMax,#totalNota label,#totalNota span').each((_,e)=>{if(amount!==null)return;if(/valor (?:a pagar|total a pagar|total da nota)/.test(norm($(e).text())))amount=parseAmount($(e).parent().find('.totalNumb').last().text());});}
  const body=clean($('body').text());const digits=body.replace(/\D/g,'');
  const matched=digits.includes(cnpj);
