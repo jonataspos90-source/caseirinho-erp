@@ -12,7 +12,7 @@ const esc=x=>S(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':
 const bridge=()=>window.CaseirinhoSeasonMerchBridge;
 const terminal=new Set(['CANCELADO','CANCELLED','RECUSADO','REJEITADO','REJECTED','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO','CONCLUÍDO']);
 const cancelled=new Set(['CANCELADO','CANCELLED','RECUSADO','REJEITADO','REJECTED']);
-let busy=false,last=0,session='',generation=0,results={},selectedMonth='';
+let busy=false,last=0,session='',generation=0,results={};
 function today(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}
 function monthRange(month){const [y,m]=month.split('-').map(Number);const end=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);return [month+'-01',end>today()?today():end]}
 function card(label,value,note,target,sub='',warn=false){return '<button type="button" class="stat" style="text-align:left;cursor:pointer;min-width:0;'+(warn?'border-color:#d6a349;':'')+'" data-cc2-go="'+esc(target)+'" data-cc2-sub="'+esc(sub)+'"><strong>'+esc(label)+'</strong><div class="n" style="overflow-wrap:anywhere">'+esc(value)+'</div><small>'+esc(note)+'</small><small style="display:block;margin-top:6px;font-weight:700;color:#24543c">Abrir →</small></button>'}
@@ -38,7 +38,7 @@ function render(){
  const f=results.finance?.summary,orders=results.orders?.orders,health=results.health,fp=results.fichas?.products,sales=results.sales?.products;
  $('cc2Finance').innerHTML=f?[
  card('Receita gerencial',cents(f.revenueCents),'Vendas concluídas e receitas avulsas','financeiro','revenue'),
- card('Resultado gerencial',cents(f.netCents),'Critério do DRE atual, não lucro contábil','financeiro','dre','',num(f.netCents)<0),
+ card('Resultado gerencial',cents(f.netCents),'Critério do DRE atual, não lucro contábil','financeiro','dre',num(f.netCents)<0),
  card('Margem gerencial',num(f.marginPercent)===null?'—':qty(f.marginPercent)+'%','Conforme competência selecionada','financeiro','dre'),
  card('Gastos a pagar',cents(f.unpaidOperatingCents),'Competência já incluída no DRE','financeiro','entries'),
  card('Pedidos em andamento',cents(f.pendingCents),'Ainda não realizados no DRE','orders')
@@ -53,7 +53,7 @@ function render(){
  card('Recebido registrado',money(sum(valid,paid)),'Sinal e saldo registrados, não extrato bancário','sazonais','orders'),
  card('Saldo em aberto',money(sum(valid,due)),'Total menos pagamentos registrados','sazonais','orders'),
  card('Sinais pendentes',qty(open.filter(o=>o.seasonal.depositStatus!=='PAID').length),'Pedidos ativos sem sinal confirmado','sazonais','orders',true),
- card('Produção ativa',qty(open.filter(o=>o.seasonal.depositStatus==='PAID'&&!['PRONTO','EMBALADO','PRODUZIDO'].includes(S(o.seasonal.productionStatus).toUpperCase())).length),'Encomendas com sinal, ainda em preparação','sazonais','production'),
+ card('Produção ativa',qty(open.filter(o=>o.seasonal.depositStatus==='PAID'&&!['PRONTO'].includes(S(o.seasonal.productionStatus).toUpperCase())).length),'Encomendas com sinal, ainda em preparação','sazonais','production'),
  card('Prontas',qty(open.filter(o=>o.seasonal.productionStatus==='PRONTO').length),'Aguardam entrega/retirada','sazonais','production')
  ].join(''):'<p class="notice">Encomendas indisponíveis nesta consulta.</p>';
  const byDate=new Map();for(const o of open){const d=/^\d{4}-\d{2}-\d{2}/.test(S(o.deliveryDate))?S(o.deliveryDate).slice(0,10):'Sem data';const a=byDate.get(d)||[];a.push(o);byDate.set(d,a)}
@@ -77,7 +77,7 @@ async function load(force=false){
  if(busy||(!force&&Date.now()-last<180000))return;
  const month=$('cc2Month').value;
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month>today().slice(0,7)){$('cc2Status').textContent='Selecione uma competência válida.';return}
- selectedMonth=month;const [from,to]=monthRange(month),run=++generation;
+ const [from,to]=monthRange(month),run=++generation;
  busy=true;results={};render();$('cc2Refresh').disabled=true;$('cc2Month').disabled=true;$('cc2Status').textContent='Consultando indicadores reais…';
  const tasks=[
  ['finance','finance/overview?month='+encodeURIComponent(month),x=>x?.month===month&&!!x.summary],
