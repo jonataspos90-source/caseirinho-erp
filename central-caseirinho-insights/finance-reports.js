@@ -26,6 +26,48 @@ function selectMode(){
  const month=E('finReportMode').value==='MONTH';
  E('finReportMonthWrap').hidden=!month;E('finReportFromWrap').hidden=month;E('finReportToWrap').hidden=month;
 }
+// A identificação explícita do pagamento é prioritária; registros antigos podem conter o nome só na descrição.
+function employeeOf(x){
+ const recorded=String(x.employeeName||'').trim().replace(/\s+/g,' ');
+ if(recorded)return {name:recorded,legacy:false};
+ const desc=String(x.description||'').trim();
+ const match=desc.match(/^pagamento(?:\s+(?:semanal|semana|mensal|quinzenal|di[aá]rio))?\s*(?:[-–—:·]\s*)(.+)$/i);
+ const name=match?match[1].trim().replace(/\s+/g,' '):'';
+ // Não inventar um nome para descrições genéricas ou com referências ambíguas.
+ if(!name||name.length>120||/[\d\/]/.test(name)||/^(?:sal[aá]rio|funcion[aá]rio|semana|mensal|semanal|adiantamento|comiss[aã]o|folha|pix|dinheiro|cart[aã]o|transfer[eê]ncia)(?:\s|$)/i.test(name))
+  return {name:'',legacy:false};
+ return {name,legacy:true};
+}
+function employeeKey(name){return name.trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('pt-BR');}
+function employeeGroups(rows){
+ const groups=new Map();
+ for(const x of rows){
+  const key=x.employee?employeeKey(x.employee):'';
+  if(!groups.has(key))groups.set(key,{name:x.employee||'Sem identificação',count:0,paid:0,pending:0,total:0,legacy:0,identified:!!x.employee,explicit:false});
+  const g=groups.get(key),amount=Number(x.amountCents)||0;
+  if(x.employee&&!x.legacyEmployee&&!g.explicit){g.name=x.employee;g.explicit=true;}
+  g.count++;g.total+=amount;if(x.status==='PAGO')g.paid+=amount;if(x.status==='PENDENTE')g.pending+=amount;if(x.legacyEmployee)g.legacy++;
+ }
+ return [...groups.values()].sort((a,b)=>Number(b.identified)-Number(a.identified)||a.name.localeCompare(b.name,'pt-BR'));
+}
+function payrollCards(rows){
+ const summary=E('finReportSummary');
+ let node=E('finReportEmployeeCards');
+ if(!node){node=document.createElement('section');node.id='finReportEmployeeCards';node.style.cssText='margin:14px 0';node.setAttribute('aria-label','Resumo de pagamentos por funcionário');summary.after(node);}
+ node.hidden=E('finReportKind').value!=='PAGAMENTO_FUNCIONARIO'||!rows.length;
+ if(node.hidden){node.replaceChildren();return;}
+ const groups=employeeGroups(rows);
+ const all=groups.reduce((a,g)=>({name:'Total geral',count:a.count+g.count,paid:a.paid+g.paid,pending:a.pending+g.pending,total:a.total+g.total,identified:true,legacy:a.legacy+g.legacy}),{count:0,paid:0,pending:0,total:0,legacy:0});
+ function tile(g,overall=false){
+  return '<article style="min-width:0;border:1px solid '+(overall?'#91b9a4':'#d4e3d8')+';border-radius:12px;padding:14px;background:'+(overall?'#e9f5ed':'#fff')+';break-inside:avoid;page-break-inside:avoid">'+
+  '<div style="font-size:13px;font-weight:750;color:#24543c;overflow-wrap:anywhere">'+(overall?'📊 ':'👤 ')+esc(g.name)+'</div>'+
+  '<div style="font-size:23px;font-weight:800;line-height:1.3;color:#124f34;margin:6px 0;overflow-wrap:anywhere">'+money(g.total)+'</div>'+
+  '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#53695b"><span>Pago: <b style="color:#17653c">'+money(g.paid)+'</b></span><span>Pendente: <b style="color:#8b5e13">'+money(g.pending)+'</b></span></div>'+
+  '<div style="font-size:11px;color:#53695b;margin-top:7px">'+g.count+' lançamento(s)'+(!overall&&g.legacy?' · '+g.legacy+' por descrição antiga':'')+'</div></article>';
+ }
+ node.innerHTML='<h3 style="font-size:15px;color:#183c2e;margin:0 0 8px">👥 Resumo por funcionário</h3><p class="subtitle" style="margin:0 0 10px">Totais dos lançamentos listados, conforme período, situação e busca selecionados.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px">'+tile(all,true)+groups.map(g=>tile(g)).join('')+'</div>'+
+ (groups.some(g=>!g.identified)?'<p class="subtitle">Registros sem identificação permanecem separados. Edite o pagamento e informe o funcionário para classificá-los corretamente.</p>':'');
+}
 function table(rows){
  if(!rows.length)return'<div class="empty">Nenhum registro encontrado para os filtros selecionados.</div>';
  return'<div class="table-wrap"><table class="table"><thead><tr><th>Competência / data</th><th>Tipo</th><th>Descrição</th><th>Categoria</th><th>Situação</th><th>Valor</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(fmt(x.date))+'</td><td>'+esc(x.kind)+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.category)+'</td><td>'+esc(x.status)+'</td><td>'+money(x.amountCents)+'</td></tr>').join('')+'</tbody></table></div>';
@@ -34,9 +76,9 @@ function render(){
  if(!data)return;
  const kind=E('finReportKind').value,term=E('finReportSearch').value.trim().toLowerCase(),pay=E('finReportPayment').value;
  const entries=(data.entries||[]).filter(x=>pay==='ALL'||x.status===pay);
- const mapped=entries.map(x=>({date:x.competenceDate,kind:labels[x.kind]||x.kind,
-  code:x.kind,description:x.description+(x.employeeName?' · '+x.employeeName:''),
-  category:x.category||'',status:x.status,amountCents:Number(x.amountCents||0)}));
+ const mapped=entries.map(x=>{const person=x.kind==='PAGAMENTO_FUNCIONARIO'?employeeOf(x):{name:'',legacy:false};return {date:x.competenceDate,kind:labels[x.kind]||x.kind,
+  code:x.kind,description:String(x.description||'')+(x.employeeName?' · '+x.employeeName:''),employee:person.name,legacyEmployee:person.legacy,
+  category:x.category||'',status:x.status,amountCents:Number(x.amountCents||0)};});
  const sales=(data.days||[]).map(x=>({date:x.day,kind:'Vendas concluídas',code:'SALES',
   description:String(x.completedCount||0)+' pedido(s) finalizado(s)',
   category:'App '+money(x.appCents)+' · ERP '+money(x.erpCents),status:'CONCLUÍDO',amountCents:Number(x.completedCents||0)}));
@@ -57,7 +99,7 @@ function render(){
  let rows=kind==='DAILY'?days:kind==='REVENUE'?[...mapped.filter(x=>x.code==='RECEITA_AVULSA'),...sales]:
  kind==='ATIVO'?[...mapped.filter(x=>x.code==='ATIVO'),...assetRows]:
  kind==='ALL'?[...mapped,...sales]:mapped.filter(x=>x.code===kind);
- rows=rows.filter(x=>(pay==='ALL'||kind==='DAILY'||x.status===pay)&&(!term||(x.kind+' '+x.description+' '+x.category+' '+x.status).toLowerCase().includes(term)))
+ rows=rows.filter(x=>(pay==='ALL'||kind==='DAILY'||x.status===pay)&&(!term||(x.kind+' '+x.description+' '+(x.employee||'')+' '+x.category+' '+x.status).toLowerCase().includes(term)))
    .sort((a,b)=>a.date.localeCompare(b.date)||a.description.localeCompare(b.description));
  visible=rows;
  const total=rows.reduce((s,x)=>s+Number(x.amountCents||0),0);
@@ -70,6 +112,7 @@ function render(){
  }
  if(kind==='ALL')detail+=' A soma reúne receitas e gastos; não representa resultado. Consulte o DRE para o lucro.';
  E('finReportSummary').textContent=detail;
+ payrollCards(rows);
  E('finReportResults').innerHTML=table(rows);
  E('finReportPeriod').textContent='Período '+fmt(data.from)+' a '+fmt(data.to)+' · '+(data.months||[]).map(x=>x.month+(x.calendarEnded?' (calendário encerrado)':' (em andamento)')).join(', ');
 }
