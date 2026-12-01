@@ -234,7 +234,8 @@
   <button class="btn primary" id="receivableRefresh" type="button">↻ Atualizar contas</button></div>
  <div id="receivableFeedback" class="notice">Consulte os pedidos e recebimentos do ERP.</div>
  <div id="receivableStats" class="grid stats"></div>
- <article class="card debt-panel" id="debtPanel">
+ <article class="card debt-panel" id="customerAccountsPanel"><div class="section-head"><div><h3>💳 Conta corrente por cliente</h3><p>Histórico de compras, fiado, recebimentos e ranking pelo valor comprado. Os pagamentos não geram nova receita no DRE.</p></div><button class="btn primary" type="button" id="caRefresh">↻ Atualizar</button></div><div id="caNotice" class="notice" role="status">Consulte as contas dos clientes.</div><div class="grid stats" id="caStats"></div><div class="toolbar"><input type="search" id="caSearch" placeholder="Nome ou WhatsApp" aria-label="Buscar cliente"><select id="caFilter" aria-label="Filtrar clientes"><option value="all">Todos os clientes</option><option value="debt">Com saldo fiado</option></select></div><div id="caList" class="mobile-list"></div></article>
+<article class="card debt-panel" id="debtPanel">
   <div class="section-head"><div><h3>👤 Clientes com saldo a receber</h3>
    <p>Confira quem tem pedidos concluídos com saldo financeiro confirmado. Valores sem conciliação ficam fora da cobrança.</p></div>
    <div class="actions"><button class="btn primary" id="debtRefresh" type="button">↻ Consultar saldos</button>
@@ -854,7 +855,7 @@
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261201-fix106" defer></script>
+<script src="./app.js?v=20261201-credit107" defer></script>
 <script src="./central-premium.js?v=20261201-fix106" defer></script>
 <script src="./store-hours-admin.js?v=20261116-2" defer></script>
 <script src="./seasonal-merch-admin.js?v=20261117-save-verify1" defer></script>
@@ -867,7 +868,7 @@
  
  <script src="./seasonal-workspace.js?v=20261119-1" defer></script>
  <script src="./home-card-images-admin.js?v=20261119-1" defer></script>
- <script src="./workspace-modules.js?v=20261201-fix106" defer></script>
+ <script src="./workspace-modules.js?v=20261201-credit107" defer></script>
 <script src="./sales-margin-insights.js?v=20261201-fix106" defer></script>
 <script src="./category-manager.js?v=20261110-1" defer></script>
 <script defer>document.addEventListener('DOMContentLoaded',()=>{document.getElementById('seasonExistingPublish')?.addEventListener('click',()=>document.getElementById('seasonSave')?.click());});</script>
@@ -886,6 +887,7 @@
 <script src="./rent-recurring.js?v=20261122-1" defer></script>
 <script src="./finance-reports.js?v=20261122-month-current83" defer></script>
 <script src="./conta-cliente-recebimentos.js?v=20261111-2" defer></script>
+<script src="./customer-accounts.js?v=20261201-credit107" defer></script>
 <script src="./devedores.js?v=20261119-1" defer></script>
 <script src="./convenios-receber.js?v=20261119-1" defer></script>
 <script src="./cart-recovery.js?v=20261122-3" defer></script>
