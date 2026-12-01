@@ -139,7 +139,7 @@ function setupInstall(){
    sessionStorage.setItem(refreshKey,'1');
    window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=20261122-finance-current83',{
+  navigator.serviceWorker.register('./sw.js?v=20261201-orders111',{
    scope:'./',updateViaCache:'none'
   }).then(reg=>{
    let lastUpdate=0;
@@ -376,18 +376,37 @@ function suspectedDuplicateOrders(orders){
  duplicateOrdersCache=found;
  return found;
 }
+
+function compactOrderButton(order){
+ // Reuse the original buttons and their data attributes; only presentation changes.
+ const template=document.createElement('template');
+ template.innerHTML=orderButton(order);
+ const primary=[],secondary=[];
+ for(const el of template.content.children){
+  const action=el.dataset.action;
+  (['quickAcceptOrder','quickFinishOrder','viewOrder'].includes(action)?primary:secondary).push(el);
+ }
+ primary.sort((a,b)=>Number(a.dataset.action==='viewOrder')-Number(b.dataset.action==='viewOrder'));
+ return '<div class="order-actions-compact">'+primary.map(el=>el.outerHTML).join('')+
+  '<details class="order-more" data-order-code="'+esc(order.code)+'"><summary aria-label="Mais ações do pedido '+esc(order.code)+'">⋯ Mais ações</summary><div class="order-more-list">'+secondary.map(el=>el.outerHTML).join('')+'</div></details></div>';
+}
 function renderOrders(){
  renderOrderFulfillmentKpis();
  const potentialDuplicates=suspectedDuplicateOrders(st.orders);
  const q=s(E('orderSearch').value).toLowerCase().trim(),f=E('orderFilter').value;
  const rows=st.orders.filter(x=>{const v=st.fulfillment.get(s(x.code));const match=(s(x.code)+' '+s(x.name)+' '+s(x.phone)+' '+(x.items||[]).map(i=>i.name).join(' ')).toLowerCase().includes(q);const status=s(v?.status||x.status).toUpperCase();const integrated=v?.integration==='IMPORTADO'&&v?.erpLinked;const filter=f==='all'||x.integration_status===f||f==='NEW'&&['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(status)||f==='READY'&&!v?.completed&&['ACEITO','ABERTO','PRONTO'].includes(status)||f==='CASHBACK_PENDING'&&!v?.completed&&v?.approval==='PENDENTE'||f==='CASHBACK_GRANTED'&&n(v?.credit)>0||f==='COMPLETED'&&v?.completed;return match&&filter;});
- if(window.matchMedia('(max-width:790px)').matches){
+ const host=E('ordersTable');
+ const opened=new Set([...host.querySelectorAll('.order-more[open]')].map(el=>el.dataset.orderCode));
+ const itemCount=x=>{const count=(x.items||[]).length;return count+' '+(count===1?'item':'itens');};
+ const duplicate=x=>potentialDuplicates.has(s(x.code))?'<div class="notice warn order-duplicate">⚠️ Possível duplicado do nº '+esc(potentialDuplicates.get(s(x.code)))+' — confira antes de finalizar ou receber.</div>':'';
+ if(window.matchMedia('(max-width:1150px)').matches){
   const visibleRows=rows.slice(0,80);
   const more=rows.length>visibleRows.length?'<p class="notice">Exibindo 80 de '+rows.length+' pedidos. Use a busca acima para encontrar os demais.</p>':'';
-  E('ordersTable').innerHTML=visibleRows.length?more+'<div class="mobile-list">'+visibleRows.map(x=>'<article class="mobile-record"><div class="mobile-record-head"><strong>Pedido #'+esc(x.code)+'</strong>'+badge(x.status)+'</div><p><b>'+esc(x.name||'Cliente')+'</b> · '+dt(x.created_at)+'</p><p><b>'+brl(x.total)+'</b> · '+(x.items||[]).length+' item(ns)</p><p>'+badge(x.integration_status)+'</p><p>'+paymentBadge(x)+'</p>'+(potentialDuplicates.has(s(x.code))?'<div class="notice warn" style="font-size:12px;margin:8px 0"><b>⚠️ Possível pedido duplicado</b><br>Confira o pedido nº '+esc(potentialDuplicates.get(s(x.code)))+' antes de finalizar ou receber pagamento. Nenhuma alteração foi feita automaticamente.</div>':'')+'<div class="record-actions">'+orderButton(x)+'</div></article>').join('')+'</div>':cellEmpty('Nenhum pedido encontrado.');
+  host.innerHTML=visibleRows.length?more+'<div class="mobile-list order-card-list">'+visibleRows.map(x=>'<article class="mobile-record order-compact-card"><div class="mobile-record-head"><strong>Pedido #'+esc(x.code)+'</strong><div>'+badge(x.status)+' '+badge(x.integration_status)+'</div></div><div class="order-card-info"><div><b>'+esc(x.name||'Cliente')+'</b><small>'+esc(tel(x.phone))+'</small><small>'+dt(x.created_at)+'</small></div><div class="order-card-total"><strong>'+brl(x.total)+'</strong><small>'+itemCount(x)+'</small></div></div><div class="order-card-payment">'+paymentBadge(x)+'</div>'+duplicate(x)+compactOrderButton(x)+'</article>').join('')+'</div>':cellEmpty('Nenhum pedido encontrado.');
  }else{
-  E('ordersTable').innerHTML=table(['Data','Pedido','Cliente','Itens pedidos','Total','Status / ERP','Pagamento','Ações'],rows.map(x=>'<tr><td>'+dt(x.created_at)+'</td><td><b>'+esc(x.code)+'</b></td><td>'+esc(x.name||'—')+'<br><small>'+esc(tel(x.phone))+'</small></td><td>'+esc((x.items||[]).map(i=>n(i.quantity)+'× '+i.name).join(', '))+'</td><td><b>'+brl(x.total)+'</b></td><td>'+badge(x.status)+'<br>'+badge(x.integration_status)+'</td><td>'+paymentBadge(x)+(potentialDuplicates.has(s(x.code))?'<div class="notice warn" style="font-size:11px">⚠️ Possível duplicado do nº '+esc(potentialDuplicates.get(s(x.code)))+'</div>':'')+'</td><td class="actions-cell">'+orderButton(x)+'</td></tr>'));
+  host.innerHTML=table(['Data','Pedido','Cliente','Itens','Total','Status / ERP','Pagamento','Ações'],rows.map(x=>'<tr><td>'+dt(x.created_at)+'</td><td><b>#'+esc(x.code)+'</b></td><td>'+esc(x.name||'—')+'<br><small>'+esc(tel(x.phone))+'</small></td><td><span class="order-item-count">'+itemCount(x)+'</span></td><td><b class="order-total">'+brl(x.total)+'</b></td><td>'+badge(x.status)+'<br>'+badge(x.integration_status)+'</td><td>'+paymentBadge(x)+duplicate(x)+'</td><td class="actions-cell">'+compactOrderButton(x)+'</td></tr>'));
  }
+ for(const el of host.querySelectorAll('.order-more'))if(opened.has(el.dataset.orderCode))el.open=true;
 }
 const expected=new Map([['Panqueca Palmito',13.99],['Molho 250 gr - Sugo',12.99],['Molho 500 gr - Sugo',15.99],['Molho 1 Kg - Sugo',24.99],['Macarrão Talharim com Massa Caseira G (900 gr) - Molho Branco',31.99]]);
 function warnings(){
@@ -3069,6 +3088,7 @@ function bind(){
  let orderSearchTimer=null;
  E('orderSearch').addEventListener('input',()=>{clearTimeout(orderSearchTimer);orderSearchTimer=setTimeout(renderOrders,170)});
  E('orderFilter').addEventListener('change',renderOrders);
+ window.matchMedia('(max-width:1150px)').addEventListener?.('change',()=>{if(st.view==='orders')renderOrders();});
  E('orderQuickNewFilter').addEventListener('click',()=>{E('orderFilter').value='NEW';nav('orders');renderOrders();});
  E('refreshFulfillment').addEventListener('click',refreshFulfillment);
  E('menuCategory').addEventListener('change',renderMenu);
