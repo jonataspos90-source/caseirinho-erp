@@ -38,7 +38,7 @@ function setup(){
  const nav=document.createElement('nav');nav.id='seasonWorkspaceNav';nav.className='season-workspace-nav';nav.setAttribute('aria-label','Submódulos de encomendas');
  const tabs=[
   ['campaigns','📅 Campanhas'],['products','📦 Produtos ERP'],['exclusives','🍝 Exclusivos'],
-  ['merch','🏷️ Categorias e packs'],['publishing','🚀 Publicação'],['orders','🧾 Pedidos e sinais'],['production','👩‍🍳 Produção']
+  ['merch','🏷️ Categorias e packs'],['publishing','🚀 Publicação'],['orders','🧾 Pedidos e sinais'],['production','👩‍🍳 Produção'],['draw','🍀 Sorteio Oficial']
  ];
  tabs.forEach(([key,label])=>{
   const b=document.createElement('button');b.type='button';b.className='season-workspace-tab';b.dataset.workspace=key;b.textContent=label;
@@ -50,6 +50,7 @@ function setup(){
  const originalCampaign=root.querySelector('[data-season-admin-tab="campaigns"]');
  const originalOrders=root.querySelector('[data-season-admin-tab="orders"]');
  function switchTo(key){
+  const draw=id('seasonDrawPanel');if(draw)draw.hidden=key!=='draw';
   const isOrders=key==='orders'||key==='production';
   (isOrders?originalOrders:originalCampaign)?.click();
   card.style.display=key==='campaigns'?'':'none';
@@ -66,6 +67,7 @@ function setup(){
   }else{
    const note=id('seasonProductionLoading');if(note)note.remove();
   }
+  if(key==='draw'&&root.classList.contains('active'))window.CaseirinhoDraw?.open?.();
   nav.querySelectorAll('button').forEach(b=>{
    const active=b.dataset.workspace===key;
    b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));
