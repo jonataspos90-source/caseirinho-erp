@@ -14,6 +14,7 @@ const configs=[
   {key:'profit',label:'🧮 Margens estimadas',elements:[]}
  ]},
  {root:'receivables',name:'Conta Cliente',items:[
+  {key:'accounts',label:'💳 Conta corrente por cliente',elements:['#customerAccountsPanel']},
   {key:'debts',label:'👤 Saldos de clientes',elements:['#debtPanel']},
   {key:'convenios',label:'🧾 Convênios e duplicatas',elements:['#convenioPanel']},
   {key:'orders',label:'💳 Vendas e recebimentos',elements:['#receivableFeedback','#receivableStats','#receivables > .card:not(.debt-panel)','#receivables > .notice:last-child']}
@@ -46,7 +47,7 @@ function setup(config){
   tabs.querySelectorAll('button').forEach(b=>{const active=b.dataset.area===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
   try{sessionStorage.setItem('caseirinho-cw-'+config.root,key)}catch(_){}
   if(load&&root.classList.contains('active')){
-   if(config.root==='receivables'){const action={debts:()=>window.CaseirinhoDevedores?.load?.(),convenios:()=>window.CaseirinhoConvenios?.load?.(),orders:()=>window.CaseirinhoReceivables?.load?.(true)}[key];action?.();}
+   if(config.root==='receivables'){const action={accounts:()=>window.CaseirinhoCustomerAccounts?.load?.(),debts:()=>window.CaseirinhoDevedores?.load?.(),convenios:()=>window.CaseirinhoConvenios?.load?.(),orders:()=>window.CaseirinhoReceivables?.load?.(true)}[key];action?.();}
    if(config.root==='sales'&&key==='profit')window.CaseirinhoSalesMargins?.render?.();
    if(config.root==='sales'&&key==='stock')window.CaseirinhoSalesStockLevels?.render?.();
   }
