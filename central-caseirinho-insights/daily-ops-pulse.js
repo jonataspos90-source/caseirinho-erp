@@ -135,6 +135,15 @@ async function load(force=false){
  $('cc2Status').textContent='Consultado em '+new Date().toLocaleString('pt-BR')+' · Competência '+month+(failed.length?' · Consulta parcial: '+failed.map(x=>labels[x]).join(', ')+'. Valores anteriores, quando disponíveis, foram mantidos; atualize para tentar novamente.':' · Todos os indicadores consultados.');
 }
 function start(){
+ window.addEventListener('caseirinho:seasonal-closed',e=>{
+  const id=String(e.detail?.id||'');
+  if(!id)return;
+  if(Array.isArray(results.orders?.orders)){
+   results.orders={...results.orders,orders:results.orders.orders.map(o=>String(o.id)===id?{...o,status:e.detail.status}:o)};
+   if($('caseirinhoTodayOps'))render();
+  }
+  last=0;
+ });
  mount();
  document.addEventListener('click',e=>{if(e.target.closest('[data-view="dashboard"]'))load();else if(e.target.closest('#refreshBtn')&&$('dashboard')?.classList.contains('active'))load(true)});
  // Observe only the existing auth state; no repeated API calls while logged in.
