@@ -45,7 +45,7 @@ function showSelectedCompetence(){
 function clearPreviousMonthData(month){
  state.data=null;state.dataToken='';state.loadedAt=0;
  const containers=['finKpis','finDre','finRevenueKpis','finRevenueList','finDaily','finDailyInfo',
-  'finEntries','finFixed','finPayroll','finPayrollKpis','finEmployeeExpenseKpis',
+  'finEntries','finOperatingKpis','finFixed','finPayroll','finPayrollKpis','finEmployeeExpenseKpis',
   'finEmployeeExpenseList','finAssets'];
  for(const id of containers){const node=el(id);if(node)node.replaceChildren();}
  const loaded=el('finLoadedMonth');
@@ -183,7 +183,10 @@ async function saveEmployeePriceBasis(){
 
 const MODULES={platforms:['🍔 iFood / 99Food','Receitas, taxas e repasses de plataformas'],
  revenue:['💵 Receitas e vendas','Vendas concluídas e receitas fora do aplicativo'],
- entries:['🧾 Custos e despesas','Lançamentos de compras, custos e despesas operacionais'],
+ entries:['🥟 Custos de produção','Ingredientes, embalagens e demais custos de produção'],
+ resale:['📦 Compras para revenda','Compras de mercadorias e fretes de aquisição'],
+ variable:['🛵 Despesas variáveis','Entregas, marketing, manutenção e demais gastos variáveis'],
+ taxes:['🏛️ Impostos e taxas','Tributos e taxas registrados por competência'],
  fixed:['🏠 Contas fixas','Aluguel, energia, água e demais compromissos recorrentes'],
  payroll:['👥 Pagamento de funcionários','Salários, encargos, comissões, férias e benefícios'],
  employeeExpenses:['🧾 Despesas de funcionários','Consumo de produtos, transporte, alimentação e outros gastos'],
@@ -191,6 +194,22 @@ const MODULES={platforms:['🍔 iFood / 99Food','Receitas, taxas e repasses de p
  daily:['📅 Vendas por dia','Receitas concluídas por data da compra'],
  reports:['📑 Relatórios financeiros','Filtros por período, categoria, status e competência encerrada'],
  dre:['📊 DRE por competência','Resultado gerencial após registro de receitas e despesas'],closing:['🔒 Fechamento & Controladoria','Conferência, resultado histórico e comparativos anuais'],statements:['🧾 Holerites & Recibos','Demonstrativos mensais e extrato de pagamentos por funcionário'],losses:['🗑️ Perdas e Descartes','Descarte de produtos e valorização por competência']};
+const OPERATING={entries:'CUSTO_PRODUCAO',resale:'COMPRA_REVENDA',variable:'DESPESA_VARIAVEL',taxes:'TRIBUTO'};
+const KIND_TAB={CUSTO_PRODUCAO:'entries',COMPRA_REVENDA:'resale',DESPESA_VARIAVEL:'variable',TRIBUTO:'taxes',DESPESA_FIXA:'fixed',PAGAMENTO_FUNCIONARIO:'payroll',DESPESA_FUNCIONARIO:'employeeExpenses',RECEITA_AVULSA:'revenue',ATIVO:'assets'};
+const ENTRY_HINT={CUSTO_PRODUCAO:'Registre ingredientes, embalagens e outros custos de produção.',COMPRA_REVENDA:'O lançamento registra o valor gasto; não cria produto nem movimenta estoque.',DESPESA_VARIAVEL:'Registre gastos operacionais variáveis da competência.',TRIBUTO:'Registre impostos e taxas da competência.',DESPESA_FIXA:'Para aluguel recorrente, utilize o cadastro específico de aluguel.',PAGAMENTO_FUNCIONARIO:'Registre salários, encargos, férias, comissões e benefícios.',DESPESA_FUNCIONARIO:'Registre consumo de produtos, alimentação, transporte e demais despesas do funcionário.',RECEITA_AVULSA:'Registre apenas receitas fora do aplicativo para evitar duplicidade.',ATIVO:'Edição de lançamento patrimonial antigo; novos bens devem ser cadastrados no módulo de ativos.'};
+function panelFor(tab){return el('fin'+tab[0].toUpperCase()+tab.slice(1)+'Panel');}
+function closeEntry(){
+ const card=el('finEntryCard');card.hidden=true;state.editing=null;
+ window.dispatchEvent(new CustomEvent('caseirinho:finance-entry-context',{detail:{kind:null}}));
+}
+function showEntry(kind){
+ const panel=panelFor(state.tab),card=el('finEntryCard');
+ panel.prepend(card);card.hidden=false;
+ el('finEntryTitle').textContent=(state.editing?'Editar — ':'Novo lançamento — ')+TYPES[kind];
+ el('finEntryHint').textContent=ENTRY_HINT[kind]||'';
+ window.dispatchEvent(new CustomEvent('caseirinho:finance-entry-context',{detail:{kind}}));
+ card.scrollIntoView({behavior:'smooth',block:'start'});
+}
 function updateSidebar(){
  document.querySelectorAll('.side .nav [data-fin-tab]').forEach(b=>b.classList.toggle('active',b.dataset.finTab===state.tab&&el('financeiro')?.classList.contains('active')));
  if(el('financeiro')?.classList.contains('active')){
@@ -202,13 +221,25 @@ function updateSidebar(){
 function setTab(tab){
  if(!MODULES[tab])tab='entries';
  const previous=state.tab;
+ if(previous!==tab)closeEntry();
  state.tab=tab;
+ if(OPERATING[tab]){
+  const kind=OPERATING[tab],list=el('finOperatingListCard');panelFor(tab).append(list);
+  el('finOperatingTitle').textContent=TYPES[kind]+' do mês';
+  el('finOperatingDescription').textContent=ENTRY_HINT[kind];
+  el('finOperatingNew').dataset.finKind=kind;
+  if(previous!==tab||el('finFilter').dataset.kind!==kind){
+   el('finFilter').dataset.kind=kind;
+   el('finFilter').innerHTML='<option value="ALL">Todas as categorias</option>'+Object.entries(CATS[kind]).map(([key,label])=>'<option value="'+key+'">'+esc(label)+'</option>').join('');
+   el('finSearch').value='';el('finOperatingKpis').replaceChildren();el('finEntries').replaceChildren();
+  }
+ }
  for(const t of Object.keys(MODULES)){const panel=el('fin'+t[0].toUpperCase()+t.slice(1)+'Panel');if(panel)panel.hidden=t!==tab;}
  el('finKpis').hidden=tab!=='dre';
  el('finCsv').hidden=['assets','reports','revenue','platforms','closing','statements','losses'].includes(tab);
  el('finPrint').hidden=['reports','statements','losses'].includes(tab);
  updateSidebar();
- if(tab==='entries'&&el('financeiro')?.classList.contains('active'))el('finEntryForm').scrollIntoView({block:'nearest',behavior:'smooth'});
+
  if(tab==='employeeExpenses'&&!state.employeeBasisLoaded&&session())void employeeExtras();
  if(tab==='platforms')window.CaseirinhoPlatformSales?.load?.();
  if(tab==='assets')window.CaseirinhoAssetRegistry?.load?.();
@@ -247,29 +278,31 @@ function resetForm(kind='CUSTO_PRODUCAO',category){
 }
 function preset(cat){
  if(cat==='ALUGUEL'){setTab('fixed');el('finRentAmount')?.focus();return;}
- resetForm('DESPESA_FIXA',cat);el('finDescription').value=CATS.DESPESA_FIXA[cat]+' · '+state.month;el('finRepeat').checked=true;setTab('entries');el('finAmount').focus();
+ setTab('fixed');resetForm('DESPESA_FIXA',cat);el('finDescription').value=CATS.DESPESA_FIXA[cat]+' · '+state.month;el('finRepeat').checked=true;showEntry('DESPESA_FIXA');el('finAmount').focus({preventScroll:true});
 }
 function startKind(kind){
  if(kind==='ATIVO'){setTab('assets');message('Cadastre o bem e suas parcelas no módulo Ativos e investimentos. Os lançamentos antigos permanecem disponíveis.');return;}
- resetForm(kind);
+ if(!KIND_TAB[kind])return;
+ setTab(KIND_TAB[kind]);resetForm(kind);
  if(kind==='PAGAMENTO_FUNCIONARIO'){el('finStatus').value='PENDENTE';el('finPaidAt').value='';el('finPaidAt').disabled=true;}
- setTab('entries');
- (kind==='PAGAMENTO_FUNCIONARIO'||kind==='DESPESA_FUNCIONARIO'?el('finEmployeeName'):el('finDescription')).focus();
+ showEntry(kind);
+ (kind==='PAGAMENTO_FUNCIONARIO'||kind==='DESPESA_FUNCIONARIO'?el('finEmployeeName'):el('finDescription')).focus({preventScroll:true});
 }
 function edit(id){
  const x=state.data?.entries?.find(e=>e.id===id);if(!x)return;
  if(x.externalSale){setTab('platforms');message('Edite vendas de plataforma na aba iFood / 99Food.');return;}
- state.editing=x;el('finKind').value=x.kind;populateCategories(x.category);
+ setTab(x.kind==='DESPESA_FIXA'&&x.category==='SALARIOS'?'payroll':KIND_TAB[x.kind]||'entries');
+ resetForm(x.kind,x.category);state.editing=x;el('finKind').value=x.kind;populateCategories(x.category);
  el('finDescription').value=x.description;el('finAmount').value=(Number(x.amountCents)/100).toFixed(2);
  el('finDate').value=x.competenceDate;el('finDue').value=x.dueDate||'';
- el('finStatus').value=x.status;el('finPaidAt').value=x.paidAt||'';
+ el('finStatus').value=x.status;el('finPaidAt').disabled=x.status==='PENDENTE';el('finPaidAt').value=x.paidAt||'';
  el('finSupplier').value=x.supplier||'';el('finNotes').value=x.notes||'';
  el('finEmployeeName').value=x.employeeName||'';el('finPayMethod').value=x.paymentMethod||'PIX';
  fillEmployeeProducts(x.productId||'');el('finProductQty').value=x.quantity||1;
  el('finManualUnitPrice').value=x.valuationSource==='MANUAL'?((Number(x.unitPriceCents)||0)/100).toFixed(2):'';
  employeeProductPreview();
  el('finRepeat').checked=x.repeatMonthly===true;el('finSave').textContent='💾 Atualizar lançamento';
- setTab('entries');el('finDescription').focus();
+ showEntry(x.kind);el('finDescription').focus({preventScroll:true});
 }
 function loadOnOpen(){
  if(state.tab==='losses')return window.CaseirinhoLosses?.load?.();
@@ -398,8 +431,16 @@ function render(){
    money(x.completedCents),money(x.manualCents),'<b>'+money(number(x.completedCents)+number(x.manualCents))+'</b>',
    esc(x.pendingCount)+' pedidos · '+money(x.pendingCents)])));
  const q=el('finSearch').value.toLowerCase().trim(),f=el('finFilter').value;
- const list=entries.filter(x=>(f==='ALL'||x.kind===f)&&(!q||(x.description+' '+(x.supplier||'')+' '+(x.employeeName||'')).toLowerCase().includes(q)));
+ if(OPERATING[state.tab]){
+ const scoped=entries.filter(x=>x.kind===OPERATING[state.tab]);
+ const list=scoped.filter(x=>(f==='ALL'||x.category===f)&&(!q||(x.description+' '+(x.supplier||'')+' '+(x.employeeName||'')).toLowerCase().includes(q)));
+ el('finOperatingKpis').innerHTML=[
+ kpi('🧾','Total da competência',money(scoped.reduce((a,x)=>a+number(x.amountCents),0)),scoped.length+' lançamento(s)'),
+ kpi('✅','Pago',money(scoped.filter(x=>x.status==='PAGO').reduce((a,x)=>a+number(x.amountCents),0)),'Pagamentos registrados'),
+ kpi('⏳','Pendente',money(scoped.filter(x=>x.status==='PENDENTE').reduce((a,x)=>a+number(x.amountCents),0)),'A pagar')
+ ].join('');
  el('finEntries').innerHTML=entryTable(list);
+ }
  el('finFixed').innerHTML=entryTable(entries.filter(x=>x.kind==='DESPESA_FIXA'&&x.category!=='SALARIOS'));
  const personnel=entries.filter(x=>x.kind==='PAGAMENTO_FUNCIONARIO'||x.kind==='DESPESA_FIXA'&&x.category==='SALARIOS');
  const paid=personnel.filter(x=>x.status==='PAGO').reduce((a,x)=>a+number(x.amountCents),0);
@@ -465,7 +506,7 @@ async function save(event){
    await api('/entries/'+encodeURIComponent(state.editing.id),{method:'PATCH',body:{...data,recordVersion:state.editing.recordVersion}});
   }else await api('/entries',{method:'POST',body:data});
   const month=data.competenceDate.slice(0,7);if(month!==state.month){state.month=month;el('finMonth').value=month;}
-  resetForm(data.kind);await load();message('✅ Lançamento salvo no ERP com sucesso.');
+  closeEntry();resetForm(data.kind);await load();message('✅ Lançamento salvo no ERP com sucesso.');
  }catch(e){message('Não foi possível salvar: '+e.message,true);}
  finally{button.disabled=false;}
 }
@@ -511,6 +552,7 @@ function downloadCsv(){
    ['Parcelas de investimento pagas',toReais(d.assetRegistry?.paidCents)]];
  }else{
   const filtered=(data.entries||[]).filter(x=>
+   OPERATING[state.tab]?x.kind===OPERATING[state.tab]:
    state.tab==='fixed'?(x.kind==='DESPESA_FIXA'&&x.category!=='SALARIOS'):
    state.tab==='payroll'?(x.kind==='PAGAMENTO_FUNCIONARIO'||(x.kind==='DESPESA_FIXA'&&x.category==='SALARIOS')):
    state.tab==='employeeExpenses'?x.kind==='DESPESA_FUNCIONARIO':
@@ -539,7 +581,7 @@ function bind(){
   state.userSelectedMonth=true;
   state.month=selectedCompetence();
   showSelectedCompetence();
-  clearDailyFilter();resetForm();
+  clearDailyFilter();closeEntry();resetForm(OPERATING[state.tab]||'CUSTO_PRODUCAO');
   void load();
  });
  el('finCurrentMonth')?.addEventListener('click',()=>{
@@ -548,7 +590,7 @@ function bind(){
   state.userSelectedMonth=false;
   state.month=month;
   showSelectedCompetence();
-  clearDailyFilter();resetForm();
+  clearDailyFilter();closeEntry();resetForm(OPERATING[state.tab]||'CUSTO_PRODUCAO');
   void load();
  });
  // Android may restore the form value when returning from the background.
@@ -578,7 +620,8 @@ function bind(){
   if(pending)el('finPaidAt').value='';
   else if(!el('finPaidAt').value)el('finPaidAt').value=nowBR();
  });
- el('finCancel').addEventListener('click',()=>resetForm());
+ el('finCancel').addEventListener('click',closeEntry);
+ el('finCloseEntry').addEventListener('click',closeEntry);
  el('finCsv').addEventListener('click',downloadCsv);
  el('finPrint').addEventListener('click',()=>window.print());
  el('finSearch').addEventListener('input',render);el('finFilter').addEventListener('change',render);
