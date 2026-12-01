@@ -35,7 +35,8 @@ function chart(data){
 function table(headers,rows){return rows.length?'<div style="overflow:auto"><table style="width:100%;min-width:420px"><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="notice">Nenhum registro para exibir nesta consulta.</p>'}
 function go(target,sub){
  const sel='[data-view="'+target+'"]'+(target==='financeiro'&&sub?'[data-fin-tab="'+sub+'"]':'');
- document.querySelector(sel)?.click();
+ const button=document.querySelector('.side .nav '+sel)||document.querySelector(sel);if(!button){$('cc2Status').textContent='Atalho indisponível. Utilize o menu de módulos.';return;}button.click();
+ if(target==='fichas'&&sub){const input=$('fichaFilter');if(input){input.value=sub;input.dispatchEvent(new Event('change',{bubbles:true}));}}
  if(target==='sales'&&sub)document.querySelector('#sales button[data-area="'+sub+'"]')?.click();
  if(target==='sazonais'&&sub)document.querySelector('[data-workspace="'+sub+'"]')?.click();
 }
@@ -52,7 +53,7 @@ function mount(){
 function clear(){results={};last=0;loadedMonth='';pendingKeys.clear();failedKeys.clear();for(const id of ['cc2Finance','cc2Chart','cc2Season','cc2Dates','cc2Alerts','cc2Details'])$(id)?.replaceChildren();if($('cc2Status'))$('cc2Status').textContent='Entre na Central para consultar.'}
 function render(){
  const f=results.finance?.summary,orders=results.orders?.orders,health=results.health,fp=results.fichas?.products,sales=results.sales?.products;
- const stateText=key=>pendingKeys.has(key)?'Carregando…':failedKeys.has(key)?'Indisponível':'—';
+ const stateText=key=>pendingKeys.has(key)?'Carregando…':failedKeys.has(key)?'Tente atualizar':'A consultar';
  const statusMsg=key=>pendingKeys.has(key)?'Carregando indicadores…':failedKeys.has(key)?'Consulta indisponível. Toque em atualizar para tentar novamente.':'Aguardando consulta.';
  $('cc2Finance').innerHTML=f?[
  card('Receita gerencial',cents(f.revenueCents),'Vendas concluídas e receitas avulsas','financeiro','revenue'),
@@ -83,11 +84,11 @@ function render(){
  const margin=A(sales).filter(p=>num(p.unitCost)!==null&&num(p.estimatedMargin)!==null&&num(p.revenue)>0).map(p=>({...p,marginPct:Number(p.estimatedMargin)/Number(p.revenue)*100}));
  const bad=margin.filter(p=>p.marginPct<40).sort((a,b)=>a.marginPct-b.marginPct);
  $('cc2Alerts').innerHTML=[
- card('Acabados sem ficha',Array.isArray(fp)?qty(missing.length):stateText('fichas'),'Auditoria de fichas técnicas','fichas','',missing.length>0),
- card('Fichas com custo incompleto',Array.isArray(fp)?qty(incomplete.length):stateText('fichas'),'Conferir rendimento e insumos','fichas','',incomplete.length>0),
+ card('Acabados sem ficha',Array.isArray(fp)?qty(missing.length):stateText('fichas'),'Auditoria de fichas técnicas','fichas','sem_ficha',missing.length>0),
+ card('Fichas com custo incompleto',Array.isArray(fp)?qty(incomplete.length):stateText('fichas'),'Conferir rendimento e insumos','fichas','incomplete',incomplete.length>0),
  card('Abaixo do mínimo',Array.isArray(sales)?qty(low.length):stateText('sales'),'Itens do relatório com saldo e mínimo cadastrados','sales','stock',low.length>0),
  card('Margem estimada abaixo de 40%',Array.isArray(sales)?qty(bad.length):stateText('sales'),'Meta inicial; somente produtos com custo conhecido','sales','profit',bad.length>0),
- card('Publicação pendente',health?.products?qty(health.products.pending):stateText('health'),'Cadastro de produtos sazonais','sazonais','',num(health?.products?.pending)>0)
+ card('Publicação pendente',health?.products?qty(health.products.pending):stateText('health'),'Cadastro de produtos sazonais','sazonais','publishing',num(health?.products?.pending)>0)
  ].join('');
  $('cc2Details').innerHTML=(low.length?'<h4>Estoque a conferir</h4>'+table(['Produto','Saldo','Mínimo','Déficit'],low.slice(0,12).map(p=>[p.name,qty(p.stockAvailable),qty(p.stockMinimum),qty(Number(p.stockMinimum)-Number(p.stockAvailable))])):'')+(bad.length?'<h4>Produtos abaixo da meta de margem bruta estimada</h4>'+table(['Produto','Margem','Receita'],bad.slice(0,12).map(p=>[p.name,qty(p.marginPct)+'%',money(p.revenue)])):'')+'<p class="subtitle">Estoque e margens cobrem somente os itens retornados pelo relatório de vendas do período. A margem estimada não inclui necessariamente taxas, fretes e despesas. Dados indisponíveis aparecem como —.</p>';
 }
