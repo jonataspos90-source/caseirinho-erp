@@ -54,7 +54,21 @@
 #ordersTable .order-compact-card .order-more-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:390px){#ordersTable .order-compact-card .order-more-list{grid-template-columns:1fr}}
 </style>
-</head><body>
+<style id="finance-separated-style">
+#financeiro #finEntryCard{margin:0 0 16px;border:1px solid #b8d8c8}
+#financeiro #finEntryCard[hidden]{display:none!important}
+#financeiro #finEntryCard .section-head{margin-bottom:8px;flex-wrap:wrap}
+#financeiro #finEntryCard .section-head h2{color:#075b46}
+#financeiro #finOperatingListCard{min-width:0}
+#financeiro #finOperatingKpis{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
+#financeiro #finOperatingListCard .section-head{flex-wrap:wrap}
+#financeiro #finOperatingListCard .toolbar input{min-width:0}
+#financeiro #finEntryCard .fin-import-details{margin:12px 0;border:1px solid #c4dfd1;border-radius:12px;padding:10px;background:#f7fbf8}
+#financeiro #finEntryCard .fin-import-details summary{cursor:pointer;font-weight:750;color:#075b46}
+#financeiro #finEntryCard .fin-import-details input,#financeiro #finEntryCard .fin-import-details select{box-sizing:border-box;min-width:0;width:100%;padding:9px;border:1px solid #c4dfd1;border-radius:8px;background:white}
+@media(max-width:600px){#financeiro #finOperatingKpis{grid-template-columns:repeat(2,minmax(0,1fr))}#financeiro #finOperatingNew{width:100%}}
+@media print{#financeiro #finEntryCard{display:none!important}#financeiro #finOperatingListCard .toolbar{display:none!important}}
+</style></head><body>
 <div class="auth-screen" id="loginScreen">
  <div class="auth"><div class="auth-brand-premium"><img src="./icons/icon-192.png?v=20261201-brand108" class="auth-logo" alt="Caseirinho" width="88" height="88"><span class="eyebrow">CASEIRINHO MASSAS ARTESANAIS</span><h2>Seu negócio,<br>em movimento.</h2><p>Da cozinha ao resultado: acompanhe sua operação em um único lugar.</p><div class="auth-feature-list"><span>Pedidos e clientes</span><span>Estoque e produção</span><span>Controladoria</span></div></div><div class="auth-content-premium"><h3>Entrar na Central</h3><p>Utilize seu acesso do ERP Caseirinho.</p>
  <form id="loginForm" autocomplete="on">
@@ -104,7 +118,10 @@
  <span class="nav-group-title">FINANCEIRO</span>
  <button type="button" data-view="financeiro" data-fin-tab="platforms">🍔 iFood / 99Food</button>
  <button type="button" data-view="financeiro" data-fin-tab="revenue">💵 Receitas e vendas</button>
- <button type="button" data-view="financeiro" data-fin-tab="entries">🧾 Custos e despesas</button>
+ <button type="button" data-view="financeiro" data-fin-tab="entries">🥟 Custos de produção</button>
+ <button type="button" data-view="financeiro" data-fin-tab="resale">📦 Compras para revenda</button>
+ <button type="button" data-view="financeiro" data-fin-tab="variable">🛵 Despesas variáveis</button>
+ <button type="button" data-view="financeiro" data-fin-tab="taxes">🏛️ Impostos e taxas</button>
  <button type="button" data-view="financeiro" data-fin-tab="fixed">🏠 Contas fixas</button>
  <button type="button" data-view="financeiro" data-fin-tab="payroll">👥 Pagamento de funcionários</button>
  <button type="button" data-view="financeiro" data-fin-tab="employeeExpenses">🧾 Despesas funcionários</button>
@@ -449,13 +466,12 @@
  <div id="finDaily"></div>
  </article></div>
  <div id="finEntriesPanel" class="fin-panel" hidden>
-  <article class="card"><h2>🧾 Lançamento financeiro simples</h2>
-   <div class="toolbar"><button class="btn small" type="button" data-fin-kind="CUSTO_PRODUCAO">🥟 Custo produção</button><button class="btn small" type="button" data-fin-kind="COMPRA_REVENDA">📦 Compra revenda</button><button class="btn small" type="button" data-fin-kind="DESPESA_VARIAVEL">🛵 Despesa variável</button><button class="btn small" type="button" data-fin-kind="PAGAMENTO_FUNCIONARIO">👥 Pagamento de funcionário</button><button class="btn small" type="button" data-fin-kind="DESPESA_FUNCIONARIO">🧾 Despesa de funcionário</button><button class="btn small" type="button" data-fin-kind="RECEITA_AVULSA">💵 Venda fora do app</button></div>
-   <p class="notice">Compras para revenda são lançadas apenas como valor gasto; não criam produto nem movimentam estoque. Vendas realizadas na loja não devem ser lançadas novamente como receita avulsa.</p>
+  <article class="card" id="finEntryCard" hidden>
+   <div class="section-head"><div><h2 id="finEntryTitle">Novo lançamento</h2><p id="finEntryHint"></p></div><button id="finCloseEntry" type="button" class="btn small">✕ Fechar</button></div>
    <form id="finEntryForm" class="fin-form">
-    <label>Tipo <select id="finKind" required></select></label>
+    <label hidden>Tipo <select id="finKind" required></select></label>
     <label>Categoria <select id="finCategory" required></select></label>
-    <label class="fin-wide">Descrição <input id="finDescription" type="text" maxlength="180" placeholder="Ex.: 100 salgados comprados para revender" required></label>
+    <label class="fin-wide">Descrição <input id="finDescription" type="text" maxlength="180" placeholder="Descreva o lançamento" required></label>
     <label id="finEmployeeField" class="fin-wide" hidden>Nome do funcionário <input id="finEmployeeName" type="text" minlength="2" maxlength="120" autocomplete="off" placeholder="Ex.: Maria Souza"></label>
     <div id="finProductField" class="fin-wide fin-product-entry" hidden>
  <h3>📦 Produto utilizado pelo funcionário</h3>
@@ -480,8 +496,12 @@
     <div class="toolbar fin-wide"><button id="finSave" class="btn primary" type="submit">💾 Salvar lançamento</button><button id="finCancel" class="btn" type="button">Cancelar edição</button></div>
    </form>
   </article>
-  <article class="card"><h2>📋 Lançamentos do mês</h2><div class="toolbar"><input id="finSearch" type="search" placeholder="Pesquisar descrição ou fornecedor"><select id="finFilter"><option value="ALL">Todos</option><option value="CUSTO_PRODUCAO">Custos produção</option><option value="COMPRA_REVENDA">Compras revenda</option><option value="DESPESA_FIXA">Contas fixas</option><option value="DESPESA_VARIAVEL">Despesas variáveis</option><option value="PAGAMENTO_FUNCIONARIO">Pagamento de funcionários</option><option value="DESPESA_FUNCIONARIO">Despesas de funcionários</option><option value="TRIBUTO">Impostos</option><option value="RECEITA_AVULSA">Vendas fora app</option><option value="ATIVO">Ativos</option></select></div><div id="finEntries"></div></article>
+  <article class="card" id="finOperatingListCard"><div class="section-head"><div><h2 id="finOperatingTitle">Custos de produção do mês</h2><p id="finOperatingDescription">Ingredientes, embalagens e outros custos de produção.</p></div><button id="finOperatingNew" type="button" class="btn primary" data-fin-kind="CUSTO_PRODUCAO">＋ Novo lançamento</button></div>
+  <div id="finOperatingKpis" class="grid stats"></div><div class="toolbar"><input id="finSearch" type="search" placeholder="Pesquisar descrição ou fornecedor"><select id="finFilter" aria-label="Filtrar categoria"><option value="ALL">Todas as categorias</option></select></div><div id="finEntries"></div></article>
  </div>
+ <div id="finResalePanel" class="fin-panel" hidden></div>
+ <div id="finVariablePanel" class="fin-panel" hidden></div>
+ <div id="finTaxesPanel" class="fin-panel" hidden></div>
  <div id="finFixedPanel" class="fin-panel" hidden>
  <article class="card">
   <h2>🏠 Aluguel mensal recorrente</h2>
@@ -501,8 +521,8 @@
   <p class="notice">Confirmação gerencial automática não é transferência bancária nem comprovante de quitação. Se um pagamento não ocorreu, edite o lançamento e marque pendente; a revisão manual será preservada.</p>
  </article>
  <article class="card"><h2>🏠 Outras despesas fixas</h2>
-  <p>Água, energia, internet e demais contas permanecem no cadastro de lançamentos. Para aluguel, utilize exclusivamente o formulário recorrente acima, evitando lançamentos duplicados.</p>
-  <div class="toolbar"><button class="btn" type="button" data-fin-preset="AGUA">💧 Água</button><button class="btn" type="button" data-fin-preset="LUZ">💡 Luz</button><button class="btn" type="button" data-fin-preset="INTERNET">🌐 Internet</button><button class="btn" type="button" data-fin-preset="TELEFONE">📞 Telefone</button></div>
+  <p>Registre água, energia, internet e demais contas diretamente neste módulo. Para aluguel, utilize exclusivamente o formulário recorrente acima, evitando lançamentos duplicados.</p>
+  <div class="toolbar"><button class="btn primary" type="button" data-fin-kind="DESPESA_FIXA">＋ Nova conta fixa</button><button class="btn" type="button" data-fin-preset="AGUA">💧 Água</button><button class="btn" type="button" data-fin-preset="LUZ">💡 Luz</button><button class="btn" type="button" data-fin-preset="INTERNET">🌐 Internet</button><button class="btn" type="button" data-fin-preset="TELEFONE">📞 Telefone</button></div>
   <div id="finFixed"></div>
  </article>
 </div>
@@ -931,12 +951,12 @@
 <script src="./cashback-pending-erp.js?v=1" defer></script>
 <script src="./order-reject.js?v=20261201-orders111" defer></script>
 <script src="./operations-recovery.js?v=1" defer></script>
-<script src="./financeiro.js?v=20261201-loss104" defer></script>
+<script src="./financeiro.js?v=20261201-fin-separated112" defer></script>
 <script src="./finance-closing.js?v=20261201-loss104" defer></script>
 <script src="./finance-losses.js?v=20261201-fix106" defer></script>
 <script src="./employee-statements.js?v=20261201-brand108" defer></script>
 
-<script src="./financeiro-leitor-nfce.js?v=20261201-premium105" defer></script>
+<script src="./financeiro-leitor-nfce.js?v=20261201-fin-separated112" defer></script>
 <script src="./platform-sales.js?v=20261110-platform-1" defer></script>
 <script src="./asset-registry.js?v=20261122-monthly-payment2" defer></script>
 <script src="./rent-recurring.js?v=20261122-1" defer></script>
