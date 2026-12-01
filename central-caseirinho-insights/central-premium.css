@@ -45,3 +45,33 @@ body{background:#f0f6f3;background-attachment:scroll}
 @media(max-width:790px){.app .topbar{padding:12px;gap:8px}.app .topbar h1{font-size:24px}.app .section>.section-head,.app #settings>.central-module-head{padding:16px 13px;border-radius:17px;flex-wrap:wrap}.app .section>.section-head h2,.app #settings>.central-module-head h2{font-size:21px}.app .section>.section-head .actions{flex-shrink:1}.app .section>.section-head .btn{min-height:36px;font-size:11px;padding:8px 10px}.app .section .stats>.stat:not(.ctrl-stat):not([data-tone]){padding:11px}.app .section .stats .n{font-size:clamp(19px,5vw,28px)}.central-nav-search{margin:3px 0 4px}.nav-group-title{align-self:center;margin:0 4px 0 9px;font-size:9px}.side .nav{margin-top:0}.app .section .card:not(.ctrl-hero):not(#caseirinhoTodayOps){border-radius:16px}.auth-screen{padding:12px}.auth{grid-template-columns:1fr;width:min(470px,100%)}.auth-brand-premium{padding:19px 21px;display:grid;grid-template-columns:60px minmax(0,1fr);gap:5px 12px;align-items:center}.auth-brand-premium .auth-logo{width:60px;height:60px;grid-row:1/3}.auth-brand-premium .eyebrow{margin:0;font-size:9px}.auth-brand-premium h2{font-size:25px!important;margin:0}.auth-brand-premium p,.auth-feature-list{display:none}.auth-content-premium{padding:20px}.auth-content-premium h3{font-size:21px}.mobile-bottom-nav{backdrop-filter:none!important;background:#fff!important}}
 @media(prefers-reduced-motion:reduce){.central-nav-search *,.app .section .btn{transition:none!important}}
 }
+
+@media screen{
+#centralMenuToggle{display:none}
+body[data-central-view]:not([data-central-view=dashboard]) #globalNotice:not(.error){display:none!important}
+.app .section>.section-head .btn:not(:disabled){background:#fff;color:var(--section-a);border-color:white;box-shadow:0 2px 9px #002d3420}
+.app .section .btn.danger:not(:disabled){background:#ffe5eb;color:#a32b4b;border-color:#eeb4c4}
+.app .section .btn:not(:disabled),.app .section .cw-tab:not(:disabled),.nav button:not(:disabled){cursor:pointer;touch-action:manipulation}
+.app .section .cw-tab:not(.active){background:var(--section-light);color:var(--section-ink);border-color:#d5e3df}
+.app .section .cw-tab.active{background:var(--section-a);color:white;border-color:var(--section-a)}
+.app .section .btn:disabled{cursor:wait}
+#caseirinhoTodayOps button.stat{pointer-events:auto;touch-action:manipulation}
+@media(max-width:790px){
+ .side .brand{padding-bottom:4px}
+ .side .central-nav-search{margin:0}
+ #centralMenuToggle{display:block;width:100%;background:#ffffff16;color:white;border:1px solid #ffffff42;border-radius:10px;min-height:38px;text-align:center;font-weight:750;margin:7px 0 0}
+ .side:not(.central-menu-open) .nav{display:none}
+ .side.central-menu-open .nav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow-y:auto;overflow-x:hidden;max-height:55vh;margin:8px 0 0;padding:4px;gap:5px}
+ .side.central-menu-open .nav-group-title{grid-column:1/-1;margin:9px 0 1px;white-space:normal}
+ .side.central-menu-open .nav button{white-space:normal;min-width:0;min-height:44px;text-align:left;padding:8px;font-size:12px}
+ .app .topbar{padding:10px 12px;margin-bottom:10px}
+ body[data-central-view]:not([data-central-view=dashboard]) .topbar h1{font-size:18px}
+ body[data-central-view]:not([data-central-view=dashboard]) .topbar .eyebrow{display:none}
+ body[data-central-view]:not([data-central-view=dashboard]) .topbar .subtitle{font-size:10px;margin:2px 0}
+ body[data-central-view]:not([data-central-view=dashboard]) .app .section>.section-head{padding:13px}
+ .app .section>.section-head .btn{min-height:40px}
+ .app .section .cw-tabs{position:relative;z-index:1;margin:8px 0 12px}
+ .app .section .cw-tab{min-height:44px}
+ .app .section .record-actions .btn{min-height:42px}
+}
+}
