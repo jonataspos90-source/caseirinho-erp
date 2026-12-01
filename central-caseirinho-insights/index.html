@@ -1,9 +1,9 @@
 <!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#075b46"><meta name="description" content="Central Caseirinho Insights — painel administrativo independente de CRM, acessos, pedidos e cardápio.">
+<meta name="theme-color" content="#06163d"><meta name="description" content="Central Caseirinho Insights — painel administrativo independente de CRM, acessos, pedidos e cardápio.">
 <title>Central Caseirinho | Gestão e Loja</title>
 <link rel="stylesheet" href="./styles.css?v=20261122-month-current83"><link rel="stylesheet" href="./store-hours-admin.css?v=20261116-1"><link rel="stylesheet" href="./season-virtual-packs.css?v=20261116-virtual1"><link rel="stylesheet" href="./financeiro.css?v=20261122-month-current83">
-<link rel="manifest" href="./manifest.webmanifest?v=20261201-brand108"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=20261201-brand108"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261201-brand108"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest?v=20261201-blue114"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=20261201-brand108"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261201-brand108"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>.season-images-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}.season-image-tile{border:1px solid #c9dfd0;padding:8px;border-radius:10px;background:#f8fbf8}.season-image-tile img{height:100px;width:100%;object-fit:cover;border-radius:7px}.season-image-tile .toolbar{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.season-image-tile button{padding:6px 8px}</style> <link rel="stylesheet" href="./seasonal-workspace.css?v=20261119-1">
  <link rel="stylesheet" href="./workspace-modules.css?v=20261119-1">
 <link rel="stylesheet" href="./cart-recovery.css?v=20261122-3">
@@ -129,6 +129,132 @@
  #loginScreen .install-login-panel{margin:10px 0}
 }
 </style>
+<style id="central-blue-theme-v114">
+/* Identidade azul-marinho aprovada. Apenas apresentação em tela. */
+@media screen {
+:root{--blue-navy:#06163d;--blue-deep:#06366e;--blue-main:#075eaa;--blue-mid:#237fb5;--blue-cyan:#3ea8cf;--blue-light:#8ccce4;--blue-wash:#e8f3fc;--ink:#132b4c;--mute:#526781;--green:#06366e;--g2:#075eaa;--bg:#edf3f9;--paper:#fff;--line:#d5e2ef;--shadow:0 5px 18px #062b5910;accent-color:#075eaa}
+body{background:#edf3f9;color:var(--ink)}
+#loginScreen{background:radial-gradient(ellipse at 100% 100%,#55c2e5 0%,transparent 38%),radial-gradient(ellipse at 95% 0%,#147fbc 0%,transparent 43%),linear-gradient(135deg,#06163d 0%,#062451 47%,#075eaa 100%)}
+#loginScreen .auth{border:1px solid #75b7e66b;box-shadow:0 24px 70px #020c2f60;background:#f9fbff}
+#loginScreen .auth-brand-premium{background:radial-gradient(ellipse at 100% 0%,#0976c7 0%,transparent 60%),linear-gradient(130deg,#06163d,#07346d 72%,#075eaa);color:white}
+#loginScreen .auth-brand-premium:after{border-color:#45b3ef50;width:270px;height:270px}
+#loginScreen .auth-brand-premium .eyebrow{color:#e2f1ff;letter-spacing:.14em}
+#loginScreen .auth-brand-premium p{color:#e3efff}
+#loginScreen .auth-feature-list span{border-color:#79bde5a6;background:#ffffff0b;color:white}
+#loginScreen .auth-content-premium{background:linear-gradient(135deg,#fff,#f5f9fd)}
+#loginScreen .auth-content-premium h3{color:#06163d;border-left:4px solid #0b76c6;padding-left:12px}
+#loginScreen .auth-content-premium label{color:#123b76}
+#loginScreen .auth-content-premium input{background:#f4f8fd;border-color:#c5d8ee;color:#172d4b}
+#loginScreen .auth-content-premium input:focus{outline-color:#187fcb}
+#loginScreen .auth-password button{color:#064d96;background:#dcecff}
+#loginScreen #erpLoginBtn{background:linear-gradient(110deg,#075eaa,#084e9a);border-color:#075eaa;box-shadow:0 5px 14px #075eaa25}
+#loginScreen .install-login-panel{background:#e2f2fd;border-color:#b6d9f4;color:#123b76}
+#loginScreen .install-login-heading strong{color:#092b61}
+#loginScreen .install-login-heading small,#loginScreen .install-login-hint{color:#435f7d!important}
+#loginScreen .install-login-button{background:linear-gradient(110deg,#062451,#06366e);border-color:#06366e;color:#fff}
+.layout .side{background:radial-gradient(ellipse at 100% 0%,#0c4f9155 0%,transparent 55%),linear-gradient(165deg,#06163d 0%,#072753 68%,#06366e 100%);box-shadow:4px 0 18px #0624511c}
+.side .brand small{color:#c4e4fa}
+.side .brand .emblem{border-color:#a9d5ed}
+.side .central-nav-search{background:#b5daff12;border-color:#6c9bc05e;color:#e2f1ff}
+.side .central-nav-search input::placeholder{color:#c2d7ed}
+.side .central-nav-search:focus-within{outline-color:#8ccce4}
+.side .nav-group-title{color:#c1e5fa;display:flex;align-items:center;gap:9px;border-top:0;margin:12px 3px 3px;padding:6px 9px 0}
+.side .nav-group-title:after{content:"";height:1px;background:#398bc57a;flex:1;min-width:10px}
+.side .nav button{display:flex;align-items:center;gap:9px;color:#eef6ff;border-color:transparent}
+.side .nav button:hover:not(.active){background:#b7daff20}
+.side .nav button.active{color:#06163d;background:linear-gradient(110deg,#c6e8fa,#8ccce4);border-color:#9dd5ef;box-shadow:0 3px 12px #001b4440}
+.side .nav .nav-symbol{width:19px;height:19px;flex:0 0 19px;display:block;pointer-events:none}
+.side .nav .num{background:#c44a65;color:white;margin-left:auto;flex-shrink:0}
+.side .side-bottom{color:#c9d9ec;border-color:#ffffff26}
+.side .nav{scrollbar-color:#5c8cb6 transparent}
+.side .nav::-webkit-scrollbar-thumb{background:#6b99c0;border-color:#062451}
+.layout .app{background:#edf3f9}
+.app .topbar{border-color:#d6e4f2;box-shadow:0 4px 18px #0c3c7210;background:linear-gradient(140deg,#fff,#f7fbff)}
+.app .topbar h1{color:#06163d;border-left:4px solid #1679bf;padding-left:11px}
+.app .topbar .eyebrow{color:#075eaa}
+.btn{border-color:#c7d8eb;color:#14385f}
+.btn.primary,.primary,.app .section .btn.primary:not(.danger):not(.whatsapp){background:linear-gradient(120deg,#075eaa,#06366e);border-color:#075eaa;color:#fff;box-shadow:0 4px 12px #075eaa20}
+.btn.gold{background:#fff0ce;border-color:#f4cf84;color:#744500}
+.btn.whatsapp{background:#e6f7ed;color:#126638;border-color:#b0dec3}
+.btn:hover:not(:disabled){box-shadow:0 5px 16px #06366e20}
+.btn:focus-visible,button:focus-visible{outline-color:#258dc8}
+.app .section{--section-a:#062451!important;--section-b:#075eaa!important;--section-light:#e5f1fd!important;--section-ink:#07549c!important}
+.app .section>.section-head .btn:not(:disabled){background:white;color:#06366e;border-color:#fff}
+.app .section>.section-head .btn.primary:not(:disabled){background:#dcedff;color:#06366e;border-color:#dcedff}
+.app .section>.section-head .btn.danger:not(:disabled){background:#ffe5eb;color:#a32b4b;border-color:#eeb4c4}
+.app .section .card:not(.ctrl-hero):not(#caseirinhoTodayOps),.app .section .table-wrap,.app .section .mobile-record,.app .section .product-card,.card,.stat{border-color:#d7e4f0;box-shadow:var(--shadow)}
+.app .section .card h2,.app .section .card h3,.app .section .section-head h2,.app .section .section-head h3{color:#102e5a}
+.app .section>.section-head h2,.app .section>.section-head h3,.app #settings>.central-module-head h2{color:white}
+.app .section .table th,.table th{background:#e5effa;color:#204978}
+.app .section .table td,.table td{border-color:#e5edf5}
+.app .section .table tr:hover td,.table tr:hover td{background:#f0f7ff}
+.app .section .toolbar input,.app .section .toolbar select,.app .section .fin-form :is(input,select,textarea),.toolbar input,.toolbar select,.menu-select{border-color:#cbdced;color:var(--ink)}
+.app .section .toolbar :is(input,select):focus,.app .section .fin-form :is(input,select,textarea):focus,.toolbar :is(input,select):focus{outline-color:#2286c9}
+.app .section .cw-tab:not(.active),.season-workspace-tab:not(.active){color:#154478;background:#edf5fd;border-color:#c9ddf0}
+.app .section .cw-tab.active,.app .section .season-workspace-tab.active{background:#06366e!important;border-color:#06366e!important;color:#fff!important}
+.app .section .empty{background:#f5f9fd;border-color:#cbddef;color:#516781}
+.app .section .stat .icon{background:#e2effc;color:#075eaa}
+.app .section .product-card .product-photo{background:#edf4fb}
+.app .section .cr-stat{border-color:#d7e4f0}
+.app .section .ctrl-hero,#finClosingPanel>.card:first-child>div:first-child,.fc-premium .fc-hero,.sd-hero{background:radial-gradient(ellipse at 95% 0%,#208ecb55,transparent 60%),linear-gradient(115deg,#06163d,#075eaa);color:white}
+.app .section .ctrl-hero h2,.app .section .ctrl-hero .eyebrow,.app .section .fc-hero h2,.app .section .sd-hero h2{color:white!important}
+.app .section .ctrl-hero p,.fc-hero p,.sd-hero p,.fc-hero .fc-kicker{color:#e0efff}
+.app .section #finClosingPanel .fc-dre .table th{background:#06366e;color:white}
+.fc-heading-icon:not([data-tone]),#finClosingPanel .progress>div{background:linear-gradient(140deg,#237fb5,#075eaa)}
+.fc-dre summary{background:#e7f1fb;color:#123b76}
+.fc-heading h3,.fc-chart h4,.fc-finalize b{color:#123b76}
+.fc-note textarea,.fc-finalize,.fc-dre,.fc-chart{border-color:#d6e4f0}
+#caseirinhoTodayOps{border-color:#d6e4f0!important;box-shadow:0 10px 32px #123b7210}
+#caseirinhoTodayOps>.cc2-hero{background:radial-gradient(ellipse at 91% 12%,#138bd251,transparent 55%),linear-gradient(110deg,#06163d 0%,#06366e 53%,#075eaa 100%);border-radius:15px 15px 0 0}
+.cc2-hero:after{border-color:#52b9f46b}
+.cc2-hero:before{background:#ffffff0e;border-color:#82c5f13d}
+.cc2-kicker{color:#e2efff}.cc2-kicker:before{background:#58c8ff;box-shadow:0 0 0 4px #58c8ff30}
+#caseirinhoTodayOps .cc2-hero p{color:#e5f2ff;max-width:unset}
+.cc2-filter label,.cc2-chart-axis{color:#4a6481}
+.cc2-status{background:#deeffd!important;border-color:#c8e1f6!important;color:#244b77!important}
+.cc2-section-title span{background:#e2effc}
+#caseirinhoTodayOps button.stat{--tone:#075eaa;--tint:#e5f1ff;box-shadow:0 4px 14px #183b6509}
+#caseirinhoTodayOps button.stat[data-tone=green]{--tone:#087b5b;--tint:#e3f8ee}
+#caseirinhoTodayOps button.stat[data-cc2-sub=revenue]{--tone:#075eaa;--tint:#e5f1ff}
+#caseirinhoTodayOps button.stat[data-alert=true]{--tone:#bb342e;--tint:#fff0ee;border-color:#f2c6c3}
+#caseirinhoTodayOps button.stat strong{color:#162f50}
+#caseirinhoTodayOps button.stat small{color:#526781}
+#caseirinhoTodayOps button.stat .cc2-open{color:var(--tone)}
+.cc2-chart{background:linear-gradient(145deg,#f1f7fd,#fff);border-color:#d6e4f0}
+.cc2-chart h4,#cc2Dates h4,#cc2Details h4{color:#123b76}
+.cc2-bars{border-bottom-color:#d4e3f0}
+.cc2-bar i{background:linear-gradient(180deg,#3ea8cf,#075eaa)}
+#caseirinhoTodayOps th{background:#e7f1fb;color:#204978}
+#caseirinhoTodayOps td,#caseirinhoTodayOps th{border-color:#e1ebf5}
+.daily-pulse-item{background:linear-gradient(145deg,#e8f2ff,#fff);border-color:#d4e3f5}
+.daily-pulse-item b,.daily-pulse-item span{color:#07549c}
+.daily-pulse-item:nth-child(3) b{color:#3d771f}.daily-pulse-item:nth-child(4) b{color:#a95a18}
+.modal-bg{background:#06163da8}.modal{border-color:#d6e4f0}.modal h2{color:#123b76}
+.mobile-bottom-nav{border-top-color:#d6e4f0}.mobile-bottom-nav button{color:#294a75}.mobile-bottom-nav button.active{color:#06366e;background:#dceeff}
+#ordersTable .order-more summary{background:#edf5fd;color:#204978;border-color:#d6e4f0}
+#ordersTable .order-more-list{background:#f1f6fc;border-color:#d6e4f0}
+#financeiro #finEntryCard{border-color:#c5d9ee}#financeiro #finEntryCard .section-head h2,#financeiro #finEntryCard .fin-import-details summary{color:#123b76}
+#financeiro #finEntryCard .fin-import-details{border-color:#c5d9ee;background:#f1f7fd}
+}
+@media screen and (min-width:791px){
+.layout .side{width:clamp(240px,17.5vw,320px);padding:20px 14px}
+.side .nav{gap:4px}.side .nav button{font-size:clamp(14px,1.02vw,17px);line-height:1.35;padding:9px 11px;min-height:40px}
+.layout .app{padding:18px clamp(15px,1.6vw,32px) 40px}
+#caseirinhoTodayOps>.cc2-hero{padding:22px 26px}
+#caseirinhoTodayOps .cc2-hero h2{font-size:clamp(27px,2.6vw,42px)}
+#caseirinhoTodayOps .cc2-hero p{font-size:15px}
+#caseirinhoTodayOps button.stat strong{font-size:14px}
+#caseirinhoTodayOps button.stat small{font-size:12px}
+#caseirinhoTodayOps button.stat .cc2-open{font-size:13px}
+#caseirinhoTodayOps button.stat .n{font-size:clamp(22px,1.9vw,32px)}
+.cc2-section-title{font-size:20px!important}
+.cc2-filter label,.cc2-chart p{font-size:13px}
+.cc2-chart h4{font-size:16px}
+.cc2-status{font-size:13px!important}
+}
+@media screen and (min-width:791px) and (max-width:1100px){.layout .side{width:210px}.side .nav button{font-size:13px}}
+@media screen and (max-width:790px){.side .nav-group-title{display:none}.side.central-menu-open .nav-group-title{display:flex}.side.central-menu-open .nav button{gap:6px}.side .nav .nav-symbol{width:17px;height:17px;flex-basis:17px}}
+</style>
 </head><body>
 <div class="auth-screen" id="loginScreen">
  <div class="auth"><div class="auth-brand-premium"><img src="./icons/icon-192.png?v=20261201-brand108" class="auth-logo" alt="Caseirinho" width="88" height="88"><span class="eyebrow">CASEIRINHO MASSAS ARTESANAIS</span><h2>Seu negócio,<br>em movimento.</h2><p>Da cozinha ao resultado: acompanhe sua operação em um único lugar.</p><div class="auth-feature-list"><span>Pedidos e clientes</span><span>Estoque e produção</span><span>Controladoria</span></div></div><div class="auth-content-premium"><h3>Entrar na Central</h3><p>Utilize seu acesso do ERP Caseirinho.</p>
@@ -156,46 +282,46 @@
 <button type="button" id="centralMenuToggle" aria-expanded="false" aria-controls="centralMainNav">☰ Módulos</button>
 <nav class="nav" id="centralMainNav" aria-label="Seções">
  <span class="nav-group-title">VISÃO GERAL</span>
- <button type="button" class="active" data-view="dashboard">📊 Visão geral</button>
- <button type="button" data-view="operations">🩺 Central Operacional</button>
+ <button type="button" class="active" data-view="dashboard"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 17V9h3v8m3 0V4h3v13m3 0v-6h3v6"/></svg> Visão geral</button>
+ <button type="button" data-view="operations"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg> Central Operacional</button>
  <span class="nav-group-title">COMERCIAL & CLIENTES</span>
- <button type="button" data-view="orders">🛒 Pedidos</button>
- <button type="button" data-view="carts">🛒 Sacolas <span id="cartRecoveryBadge" class="num" hidden>0</span></button>
- <button type="button" data-view="contacts">👥 CRM e contatos</button>
- <button type="button" data-view="ranking">🏆 Ranking</button>
- <button type="button" data-view="requests">🔔 Solicitações <span id="requestCount" class="num" hidden>0</span></button>
- <button type="button" data-view="receivables">💳 Conta Cliente / Recebimentos</button>
+ <button type="button" data-view="orders"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l3 13h11l3-9H6m2 9-1 3h13M9 21h.01M19 21h.01"/></svg> Pedidos</button>
+ <button type="button" data-view="carts"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-4 9 4v11l-9 4-9-4V7Zm0 0 9 5 9-5M12 12v10M7.5 5l9 5"/></svg> Sacolas <span id="cartRecoveryBadge" class="num" hidden>0</span></button>
+ <button type="button" data-view="contacts"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0ZM2 20v-3a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v3m1-15a3 3 0 0 1 0 6m1 2a4 4 0 0 1 4 4v3"/></svg> CRM e contatos</button>
+ <button type="button" data-view="ranking"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 1v5m-5 3h10m-8-3h6"/></svg> Ranking</button>
+ <button type="button" data-view="requests"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg> Solicitações <span id="requestCount" class="num" hidden>0</span></button>
+ <button type="button" data-view="receivables"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Conta Cliente / Recebimentos</button>
  <span class="nav-group-title">PRODUTOS & CAMPANHAS</span>
- <button type="button" data-view="products">🏷️ Produtos e preços</button>
- <button type="button" data-view="menu">🍝 Cardápio</button>
- <button type="button" data-view="merch">🎁 Grades e Packs</button>
- <button type="button" data-view="coupons">🎟️ Cupons e Utilizações</button>
- <button type="button" data-view="cashbacks">💚 Cashback Clientes</button>
- <button type="button" data-view="blackfriday">🖤 Black Friday</button>
- <button type="button" data-view="sazonais">🎄 Encomendas Sazonais</button>
+ <button type="button" data-view="products"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h9l9 9-9 9-9-9V3ZM8 8h.01"/></svg> Produtos e preços</button>
+ <button type="button" data-view="menu"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v7m3-7v7m3-7v7a3 3 0 0 1-6 0m3 3v8M19 3c-4 4-4 9 0 10v8"/></svg> Cardápio</button>
+ <button type="button" data-view="merch"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C3 8 5 0 10 4l2 4c9 0 7-8 2-4l-2 4Z"/></svg> Grades e Packs</button>
+ <button type="button" data-view="coupons"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4V6Zm11 2v2m0 4v2"/></svg> Cupons e Utilizações</button>
+ <button type="button" data-view="cashbacks"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21 3 12a5 5 0 0 1 9-6 5 5 0 0 1 9 6l-9 9Z"/></svg> Cashback Clientes</button>
+ <button type="button" data-view="blackfriday"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2c2 6-1 7-1 10 2-2 4-3 5-6 4 5 5 9 2 13-3 4-11 4-14-1-3-5 1-9 3-11-1 4 1 5 2 5-1-5 2-7 3-10Z"/></svg> Black Friday</button>
+ <button type="button" data-view="sazonais"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3zM7 3v4m10-4v4M3 10h18m-14 4h4m-4 3h8"/></svg> Encomendas Sazonais</button>
  <span class="nav-group-title">PRODUÇÃO & ESTOQUE</span>
- <button type="button" data-view="fichas">📋 Fichas Técnicas</button>
- <button type="button" data-view="sales">📈 Vendas & Estoque</button>
+ <button type="button" data-view="fichas"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v17H5zM9 4V2h6v2M8 10h8m-8 4h8m-8 4h5"/></svg> Fichas Técnicas</button>
+ <button type="button" data-view="sales"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M4 17l6-7 4 4 7-9m-5 0h5v5"/></svg> Vendas & Estoque</button>
  <span class="nav-group-title">FINANCEIRO</span>
- <button type="button" data-view="financeiro" data-fin-tab="platforms">🍔 iFood / 99Food</button>
- <button type="button" data-view="financeiro" data-fin-tab="revenue">💵 Receitas e vendas</button>
- <button type="button" data-view="financeiro" data-fin-tab="entries">🥟 Custos de produção</button>
- <button type="button" data-view="financeiro" data-fin-tab="resale">📦 Compras para revenda</button>
- <button type="button" data-view="financeiro" data-fin-tab="variable">🛵 Despesas variáveis</button>
- <button type="button" data-view="financeiro" data-fin-tab="taxes">🏛️ Impostos e taxas</button>
- <button type="button" data-view="financeiro" data-fin-tab="fixed">🏠 Contas fixas</button>
- <button type="button" data-view="financeiro" data-fin-tab="payroll">👥 Pagamento de funcionários</button>
- <button type="button" data-view="financeiro" data-fin-tab="employeeExpenses">🧾 Despesas funcionários</button>
- <button type="button" data-view="financeiro" data-fin-tab="assets">🧰 Ativos e investimentos</button>
- <button type="button" data-view="financeiro" data-fin-tab="daily">📅 Vendas por dia</button>
- <button type="button" data-view="financeiro" data-fin-tab="reports">📑 Relatórios financeiros</button>
- <button type="button" data-view="financeiro" data-fin-tab="dre">📊 DRE por competência</button>
- <button type="button" data-view="financeiro" data-fin-tab="statements">🧾 Holerites &amp; Recibos</button>
- <button type="button" data-view="financeiro" data-fin-tab="losses">🗑️ Perdas e Descartes</button>
- <button type="button" data-view="financeiro" data-fin-tab="closing">🔒 Fechamento &amp; Controladoria</button>
+ <button type="button" data-view="financeiro" data-fin-tab="platforms"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v7m3-7v7m3-7v7a3 3 0 0 1-6 0m3 3v8M19 3c-4 4-4 9 0 10v8"/></svg> iFood / 99Food</button>
+ <button type="button" data-view="financeiro" data-fin-tab="revenue"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 10h18M8 15h8"/></svg> Receitas e vendas</button>
+ <button type="button" data-view="financeiro" data-fin-tab="entries"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v17H5zM9 4V2h6v2M8 10h8m-8 4h8m-8 4h5"/></svg> Custos de produção</button>
+ <button type="button" data-view="financeiro" data-fin-tab="resale"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-4 9 4v11l-9 4-9-4V7Zm0 0 9 5 9-5M12 12v10M7.5 5l9 5"/></svg> Compras para revenda</button>
+ <button type="button" data-view="financeiro" data-fin-tab="variable"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 10h18M8 15h8"/></svg> Despesas variáveis</button>
+ <button type="button" data-view="financeiro" data-fin-tab="taxes"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6V3Zm8 0v5h5M9 12h7m-7 4h7"/></svg> Impostos e taxas</button>
+ <button type="button" data-view="financeiro" data-fin-tab="fixed"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v11H3V10Zm6 11v-7h6v7"/></svg> Contas fixas</button>
+ <button type="button" data-view="financeiro" data-fin-tab="payroll"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a3 3 0 1 0-6 0 3 3 0 0 0 6 0ZM2 20v-3a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v3m1-15a3 3 0 0 1 0 6m1 2a4 4 0 0 1 4 4v3"/></svg> Pagamento de funcionários</button>
+ <button type="button" data-view="financeiro" data-fin-tab="employeeExpenses"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6V3Zm8 0v5h5M9 12h7m-7 4h7"/></svg> Despesas funcionários</button>
+ <button type="button" data-view="financeiro" data-fin-tab="assets"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 9-4 9 4v11l-9 4-9-4V7Zm0 0 9 5 9-5M12 12v10M7.5 5l9 5"/></svg> Ativos e investimentos</button>
+ <button type="button" data-view="financeiro" data-fin-tab="daily"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3zM7 3v4m10-4v4M3 10h18m-14 4h4m-4 3h8"/></svg> Vendas por dia</button>
+ <button type="button" data-view="financeiro" data-fin-tab="reports"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6V3Zm8 0v5h5M9 12h7m-7 4h7"/></svg> Relatórios financeiros</button>
+ <button type="button" data-view="financeiro" data-fin-tab="dre"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 17V9h3v8m3 0V4h3v13m3 0v-6h3v6"/></svg> DRE por competência</button>
+ <button type="button" data-view="financeiro" data-fin-tab="statements"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6V3Zm8 0v5h5M9 12h7m-7 4h7"/></svg> Holerites &amp; Recibos</button>
+ <button type="button" data-view="financeiro" data-fin-tab="losses"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M5 6l1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></svg> Perdas e Descartes</button>
+ <button type="button" data-view="financeiro" data-fin-tab="closing"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v11H4zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg> Fechamento &amp; Controladoria</button>
  <span class="nav-group-title">GESTÃO & CONFIGURAÇÕES</span>
- <button type="button" data-view="reports">📑 Central de Relatórios</button>
- <button type="button" data-view="settings">⚙️ Configurações</button>
+ <button type="button" data-view="reports"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6V3Zm8 0v5h5M9 12h7m-7 4h7"/></svg> Central de Relatórios</button>
+ <button type="button" data-view="settings"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm-2-6h4l1 3 3 1 3 2-1 4 1 4-3 2-3 1-1 3h-4l-1-3-3-1-3-2 1-4-1-4 3-2 3-1 1-3Z"/></svg> Configurações</button>
  </nav>
  <div class="side-bottom">💚 Nossa família para a sua!<br><a href="https://jonataspos90-source.github.io/caseirinho-loja/" target="_blank" rel="noopener">Abrir loja Caseirinho ↗</a><br><span id="sideSync">Conectando…</span></div>
 </aside>
