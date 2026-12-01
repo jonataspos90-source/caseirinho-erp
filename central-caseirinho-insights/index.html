@@ -68,7 +68,68 @@
 #financeiro #finEntryCard .fin-import-details input,#financeiro #finEntryCard .fin-import-details select{box-sizing:border-box;min-width:0;width:100%;padding:9px;border:1px solid #c4dfd1;border-radius:8px;background:white}
 @media(max-width:600px){#financeiro #finOperatingKpis{grid-template-columns:repeat(2,minmax(0,1fr))}#financeiro #finOperatingNew{width:100%}}
 @media print{#financeiro #finEntryCard{display:none!important}#financeiro #finOperatingListCard .toolbar{display:none!important}}
-</style></head><body>
+</style><style id="desktop-workspace-style">
+/* Layout desktop: fluid dimensions and readable controls without changing mobile or print. */
+@media screen and (min-width:791px){
+ body:has(#loginScreen:not([hidden])){overflow:hidden}
+ #loginScreen{padding:clamp(18px,3vw,52px);overflow-y:auto;place-items:safe center}
+ #loginScreen .auth{width:min(88vw,1600px);max-width:100%;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);border-radius:28px}
+ #loginScreen .auth-brand-premium{padding:clamp(28px,4.3vw,84px)}
+ #loginScreen .auth-brand-premium .auth-logo{width:clamp(100px,8vw,158px);height:clamp(100px,8vw,158px);border-radius:24px}
+ #loginScreen .auth-brand-premium .eyebrow{font-size:clamp(12px,1.05vw,17px);margin-top:24px}
+ #loginScreen .auth-brand-premium h2{font-size:clamp(34px,4vw,72px)!important;line-height:1.08;margin:15px 0}
+ #loginScreen .auth-brand-premium p{font-size:clamp(15px,1.35vw,22px);line-height:1.6;max-width:34em}
+ #loginScreen .auth-feature-list{gap:9px;margin-top:24px}
+ #loginScreen .auth-feature-list span{font-size:clamp(12px,1vw,17px);padding:9px 13px}
+ #loginScreen .auth-content-premium{padding:clamp(24px,3.4vw,64px);display:flex;flex-direction:column;justify-content:center}
+ #loginScreen .auth-content-premium h3{font-size:clamp(26px,2.4vw,42px);line-height:1.15;margin:0 0 9px}
+ #loginScreen .auth-content-premium>p:first-of-type{font-size:clamp(14px,1.2vw,20px);margin-bottom:18px}
+ #loginScreen .auth-content-premium label{font-size:clamp(14px,1.1vw,19px);line-height:1.4}
+ #loginScreen .auth-content-premium input{font-size:clamp(16px,1.3vw,22px);min-height:clamp(48px,4vw,70px);margin:7px 0 15px;padding:12px 15px}
+ #loginScreen .auth-password input{padding-right:100px}
+ #loginScreen .auth-password button{font-size:clamp(12px,1vw,16px);padding:9px 11px}
+ #loginScreen #erpLoginBtn{font-size:clamp(16px,1.3vw,22px);min-height:clamp(50px,4.1vw,72px)}
+ #loginScreen .install-login-panel{padding:clamp(13px,1.25vw,21px);margin:16px 0}
+ #loginScreen .install-login-heading strong{font-size:clamp(14px,1.15vw,19px)}
+ #loginScreen .install-login-heading small,#loginScreen .install-login-hint{font-size:clamp(12px,.95vw,16px)!important}
+ #loginScreen .install-login-button{min-height:44px;font-size:clamp(14px,1.1vw,19px)}
+ #loginScreen #loginNotice,#loginScreen .auth-content-premium>.subtitle{font-size:clamp(12px,1vw,16px)!important;line-height:1.55}
+ /* Let the authenticated workspace use the entire remaining monitor width. */
+ .layout .side{width:clamp(225px,18vw,330px);height:100vh;height:100dvh;padding:22px 16px}
+ .side .nav button{font-size:clamp(13px,1vw,17px);min-height:42px;white-space:normal;overflow-wrap:anywhere}
+ .side .nav-group-title{font-size:clamp(11px,.8vw,13px);white-space:normal}
+ .side .central-nav-search input{font-size:14px}
+ .layout .app{width:0;flex:1 1 0;min-width:0;max-width:none;margin:0;padding:22px clamp(16px,2vw,40px) 40px}
+ .app .topbar{flex-wrap:wrap;padding:18px 20px}
+ .app .topbar>div:first-child{min-width:0}
+ .app .topbar .actions{max-width:100%;flex-wrap:wrap}
+ .app .topbar .eyebrow{font-size:12px}
+ .app .topbar .subtitle{font-size:14px}
+ .app .section>.section-head{flex-wrap:wrap}
+ .app .section>.section-head .actions{flex-shrink:1;max-width:100%}
+ .app .section>.section-head p{font-size:14px}
+ .app .section .table-wrap{max-width:100%;overflow-x:auto}
+ .app .section .table{font-size:14px}
+ .app .section .table th{font-size:12px}
+ .app .section .stat small{font-size:13px}
+ .app .section .toolbar input,.app .section .toolbar select{font-size:15px;min-height:44px}
+}
+@media screen and (min-width:791px) and (max-width:1100px){
+ #loginScreen .auth{width:100%;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+ #loginScreen .auth-brand-premium,#loginScreen .auth-content-premium{padding:24px}
+ #loginScreen .auth-feature-list span{padding:7px 9px}
+ .layout .side{width:210px}
+}
+@media screen and (min-width:791px) and (max-height:780px){
+ #loginScreen{padding:16px}
+ #loginScreen .auth-content-premium{padding-block:22px}
+ #loginScreen .auth-brand-premium{padding-block:24px}
+ #loginScreen .auth-content-premium>p:first-of-type{margin-bottom:12px}
+ #loginScreen .auth-content-premium input{margin-bottom:10px}
+ #loginScreen .install-login-panel{margin:10px 0}
+}
+</style>
+</head><body>
 <div class="auth-screen" id="loginScreen">
  <div class="auth"><div class="auth-brand-premium"><img src="./icons/icon-192.png?v=20261201-brand108" class="auth-logo" alt="Caseirinho" width="88" height="88"><span class="eyebrow">CASEIRINHO MASSAS ARTESANAIS</span><h2>Seu negócio,<br>em movimento.</h2><p>Da cozinha ao resultado: acompanhe sua operação em um único lugar.</p><div class="auth-feature-list"><span>Pedidos e clientes</span><span>Estoque e produção</span><span>Controladoria</span></div></div><div class="auth-content-premium"><h3>Entrar na Central</h3><p>Utilize seu acesso do ERP Caseirinho.</p>
  <form id="loginForm" autocomplete="on">
