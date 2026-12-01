@@ -222,9 +222,10 @@ function nav(tab){
  document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===tab));
  const labels={dashboard:'Visão geral',contacts:'CRM e contatos',ranking:'Ranking de acessos',orders:'Pedidos',carts:'Recuperação de Sacolas',operations:'Central Operacional',financeiro:'Financeiro',receivables:'Conta Cliente e Recebimentos',menu:'Cardápio escrito',products:'Produtos e preços',blackfriday:'Black Friday',sazonais:'Encomendas Sazonais',reports:'Relatórios e PDF',sales:'Vendas & Estoque',merch:'Grades e Packs',fichas:'Fichas Técnicas',cashbacks:'Cashback Clientes',coupons:'Cupons e Utilizações',requests:'Solicitações de cardápio',settings:'Configurações'};
  E('pageTitle').textContent=labels[tab]||'Central de Insights';
- window.scrollTo({top:0,behavior:'smooth'});
+ window.scrollTo({top:0,behavior:'instant'});
  render();
- if(tab==='dashboard'&&(!st.lastUpdated||Date.now()-st.lastUpdated.getTime()>300000)&&!st.syncing)void loadAll();
+ if(tab==='dashboard'&&(!st.lastUpdated||Date.now()-st.lastUpdated.getTime()>300000)&&!st.syncing)void loadAll({background:true});
+ if(['products','orders','merch','sazonais','menu'].includes(tab)&&st.token){const previous=optionalDashboardRequest; if(previous)void previous.finally(()=>{if(st.view===tab&&st.token)void loadOptionalDashboard(tab)});else void loadOptionalDashboard(tab);}
  if(tab==='sales'){window.CaseirinhoSalesStockLevels?.render?.();if(!st.salesLoaded&&!E('salesRefresh')?.disabled)loadSales()}
  if(tab==='merch'&&!st.merchLoaded)loadMerch();
  if(tab==='fichas'&&!st.fichasData)loadFichas();
@@ -482,12 +483,14 @@ function render(){
 // Consultas de apoio não bloqueiam o primeiro painel nem o botão Atualizar.
 // Mantemos exatamente o mesmo banco e as mesmas rotas administrativas.
 let optionalDashboardRequest=null;
-async function loadOptionalDashboard(){
+async function loadOptionalDashboard(view=null){
  if(!st.token)return;
  if(optionalDashboardRequest)return optionalDashboardRequest;
  optionalDashboardRequest=(async()=>{
   const sessionToken=st.token;
-  const optionalPaths=['product-categories','product-drafts','merchandising','order-fulfillment','seasonal-orders'];
+  const all=['product-categories','product-drafts','merchandising','order-fulfillment','seasonal-orders'];
+  const relevant={dashboard:['order-fulfillment','seasonal-orders'],orders:['order-fulfillment'],products:['product-categories','product-drafts'],merch:['merchandising'],sazonais:['seasonal-orders'],menu:['product-categories']}[view]||[];
+  const optionalPaths=view?relevant:all;
   await fetchDashboardGroups(optionalPaths,(result,index)=>{
    if(!st.token||st.token!==sessionToken||result.status!=='fulfilled')return;
    const key=optionalPaths[index],data=result.value;
@@ -502,10 +505,12 @@ async function loadOptionalDashboard(){
  })();
  try{return await optionalDashboardRequest}finally{optionalDashboardRequest=null;}
 }
-async function loadAll(){
+async function loadAll({background=false}={}){
  if(st.syncing||!st.token)return;
  st.syncing=true;E('refreshBtn').disabled=true;E('lastSync').textContent='Sincronizando dados do Neon…';
- const paths=['summary','orders','requests','contacts','catalog'];
+ const core=['summary','orders','requests','contacts','catalog'];
+ const priority={orders:['orders','contacts'],contacts:['contacts','orders'],ranking:['contacts'],products:['catalog'],menu:['catalog','contacts'],requests:['requests','contacts'],merch:['catalog'],sazonais:['orders','catalog']}[st.view]||[];
+ const paths=[...new Set([...priority,...core])];
  const sessionToken=st.token;
  let renderQueued=false;
  const responses=await fetchDashboardGroups(paths,(result,index)=>{
@@ -518,7 +523,8 @@ async function loadAll(){
   if(key==='catalog')st.catalog=v.items||[];
   E('lastSync').textContent='Dados chegando • sincronização em andamento…';
   E('loginScreen').hidden=true;
-  if(!renderQueued){renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;if(st.token===sessionToken&&E('modal')?.hidden!==false)render()});}
+  const relevant={dashboard:['summary','orders','requests','contacts','catalog'],contacts:['contacts','orders'],ranking:['contacts','summary'],orders:['orders','contacts'],menu:['catalog','contacts'],products:['catalog'],merch:['catalog'],sazonais:['catalog','orders'],requests:['requests','contacts']}[st.view]||[];
+  if(relevant.includes(key)&&!renderQueued){renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;if(st.token===sessionToken&&E('modal')?.hidden!==false)render()});}
  });
  if(st.token!==sessionToken){st.syncing=false;E('refreshBtn').disabled=false;return;}
  if(responses.slice(0,5).every(x=>x.status==='rejected'&&x.reason?.httpStatus===401)){
@@ -560,8 +566,8 @@ async function loadAll(){
   :'Dados consultados pela API autenticada. Os pings não representam visitas nem instalações confirmadas.';
  E('loginScreen').hidden=true;
  st.syncing=false;E('refreshBtn').disabled=false;if(E('modal')?.hidden!==false)render();
- // As consultas de apoio usam fila independente, com entrega progressiva.
- void loadOptionalDashboard();
+ // Atualização automática não carrega dados auxiliares de telas que não estão abertas.
+ void loadOptionalDashboard(background?st.view:null);
 }
 async function refreshOrdersAfterRejection(event){
  // A API já confirmou a recusa: não reenviar o POST nem recarregar a página.
@@ -1441,8 +1447,8 @@ function bindMerch(){
  E('refreshMerch').addEventListener('click',loadMerch);
  E('newGradeButton').addEventListener('click',()=>gradeModal());
  E('newPackButton').addEventListener('click',()=>packModal());
- E('gradeSearch').addEventListener('input',renderMerch);
- E('packSearch').addEventListener('input',renderMerch);
+ E('gradeSearch').addEventListener('input',debounceRender(renderMerch));
+ E('packSearch').addEventListener('input',debounceRender(renderMerch));
  E('gradeStatusFilter').addEventListener('change',renderMerch);
  document.addEventListener('input',e=>{
   if(e.target?.id==='gradePickSearch')merchPickerItems('grade');
@@ -2155,12 +2161,12 @@ async function pollNewOrders(){
  }catch(_){/* Evita falsos alarmes se estiver offline. */}
 }
 function bindMoreFeatures(){
- E('fichaSearch').addEventListener('input',renderFichas);
+ E('fichaSearch').addEventListener('input',debounceRender(renderFichas));
  E('fichaFilter').addEventListener('change',renderFichas);
  E('newFicha').addEventListener('click',()=>openFicha());
  E('refreshFichas').addEventListener('click',loadFichas);
  E('refreshCashbacks').addEventListener('click',loadCashbacks);
- E('cashbackSearch').addEventListener('input',renderCashbacks);
+ E('cashbackSearch').addEventListener('input',debounceRender(renderCashbacks));
  E('cashbackFilter').addEventListener('change',renderCashbacks);
  E('csvCashbacks').addEventListener('click',cashbackCSV);
  E('orderAlertToggle').addEventListener('click',toggleOrderAlerts);
@@ -2340,7 +2346,7 @@ function bindCouponModule(){
  E('runCouponReport').addEventListener('click',loadCouponReport);
  E('couponReportCode').addEventListener('change',renderCouponReport);
  E('couponReportStatus').addEventListener('change',renderCouponReport);
- E('couponReportSearch').addEventListener('input',renderCouponReport);
+ E('couponReportSearch').addEventListener('input',debounceRender(renderCouponReport));
  E('couponExportCsv').addEventListener('click',exportCouponCsv);
  E('couponExportPdf').addEventListener('click',exportCouponPdf);
  document.addEventListener('submit',e=>{if(e.target?.id==='couponManageForm')return saveCoupon(e);});
@@ -2989,7 +2995,7 @@ function bindSeasonAdmin(){
  document.querySelectorAll('[data-season-admin-tab]').forEach(b=>b.addEventListener('click',()=>seasonAdminTab(b.dataset.seasonAdminTab)));
  E('seasonLoadOrders').addEventListener('click',seasonLoadOrders);
  E('seasonLoadLeads').addEventListener('click',seasonLoadLeads);
- E('seasonOrderSearch').addEventListener('input',renderSeasonOrders);
+ E('seasonOrderSearch').addEventListener('input',debounceRender(renderSeasonOrders));
  E('seasonOrderFilter').addEventListener('change',renderSeasonOrders);
  document.addEventListener('click',e=>{
   const edit=e.target.closest('[data-season-edit]');if(edit){E('seasonCampaignSelect').value=edit.dataset.seasonEdit;seasonChooseCampaign(edit.dataset.seasonEdit);E('seasonCampaignSelect').scrollIntoView({behavior:'smooth',block:'center'});seasonAlert('✏️ Campanha selecionada para edição. Altere os campos e clique em Salvar e publicar para gravar.');return;}
@@ -3002,6 +3008,7 @@ function bindSeasonAdmin(){
   if(card)seasonOrderDetails(card.dataset.seasonOrderCard);
  });
 }
+function debounceRender(fn,delay=140){let timer;return()=>{clearTimeout(timer);timer=setTimeout(()=>{if(st.token)fn()},delay)}}
 function bind(){
  setupInstall();
  // Ação visual imediata sem afirmar que a gravação já foi concluída.
@@ -3040,7 +3047,7 @@ function bind(){
  document.addEventListener('click',e=>{if(e.target?.id==='verifyProductTerms')verifyProductTerms();});
  E('logoutBtn').addEventListener('click',logout);
  E('clearSession').addEventListener('click',logout);
- E('contactSearch').addEventListener('input',renderContacts);
+ E('contactSearch').addEventListener('input',debounceRender(renderContacts));
  E('contactFilter').addEventListener('change',renderContacts);
  let orderSearchTimer=null;
  E('orderSearch').addEventListener('input',()=>{clearTimeout(orderSearchTimer);orderSearchTimer=setTimeout(renderOrders,170)});
@@ -3049,12 +3056,12 @@ function bind(){
  E('refreshFulfillment').addEventListener('click',refreshFulfillment);
  E('menuCategory').addEventListener('change',renderMenu);
  E('csvContacts').addEventListener('click',csv);
- E('productSearch').addEventListener('input',renderProducts);
+ E('productSearch').addEventListener('input',debounceRender(renderProducts));
  E('productCategory').addEventListener('change',renderProducts);
  E('productStatus').addEventListener('change',renderProducts);
  initSalesDates();
  E('salesRefresh').addEventListener('click',loadSales);
- E('salesSearch').addEventListener('input',renderSalesDetails);
+ E('salesSearch').addEventListener('input',debounceRender(renderSalesDetails));
  E('salesABCFilter').addEventListener('change',renderSalesDetails);
  E('salesCategoryFilter').addEventListener('change',renderSalesDetails);
  E('salesCsv').addEventListener('click',salesCSV);
@@ -3125,7 +3132,7 @@ async function init(){
  tokenSetup();bind();
  if(st.token){E('loginScreen').hidden=true;await loadAll();{const params=new URLSearchParams(location.search),requested=params.get('view');if(['blackfriday','sazonais','products','operations','financeiro','sales','receivables','settings'].includes(requested))nav(requested);if(requested==='products'&&params.get('product')){const id=params.get('product');if(st.catalog.some(x=>s(x.id)===s(id)))editProduct(id);}}}else E('loginScreen').hidden=false;
  setInterval(loadRequests,90000);
- setInterval(()=>{if(document.visibilityState!=='hidden'&&['dashboard','orders','contacts','ranking','products','menu','requests','reports'].includes(st.view))loadAll();},300000);
+ setInterval(()=>{if(document.visibilityState!=='hidden'&&['dashboard','orders','contacts','ranking','products','menu','requests','reports'].includes(st.view))loadAll({background:true});},300000);
  await pollNewOrders();
  setInterval(pollNewOrders,30000);
 }
