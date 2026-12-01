@@ -8,6 +8,7 @@
  <link rel="stylesheet" href="./workspace-modules.css?v=20261119-1">
 <link rel="stylesheet" href="./cart-recovery.css?v=20261122-3">
 <link rel="stylesheet" href="./central-viva.css?v=20261130-fast98">
+<style>.fc-check{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0}.fc-check small{display:block;color:var(--mute);margin-top:5px}.fc-check p{margin:5px 0}.fc-choice{min-width:140px;display:grid;gap:4px}.fc-choice select{width:100%;min-height:42px;border:1px solid var(--line);background:white;border-radius:10px;padding:7px;color:var(--ink)}@media(max-width:520px){.fc-check{align-items:stretch;flex-direction:column}.fc-choice{min-width:0}}</style>
 </head><body>
 <div class="auth-screen" id="loginScreen">
  <div class="auth"><img src="./icons/icon-192.png" class="auth-logo" alt="Ícone do Caseirinho" width="76" height="76"><p class="eyebrow">Caseirinho Massas Artesanais</p>
@@ -59,6 +60,7 @@
   <button type="button" data-view="financeiro" data-fin-tab="daily">📅 Vendas por dia</button>
   <button type="button" data-view="financeiro" data-fin-tab="reports">📑 Relatórios financeiros</button>
   <button type="button" data-view="financeiro" data-fin-tab="dre">📊 DRE por competência</button>
+  <button type="button" data-view="financeiro" data-fin-tab="closing">🔒 Fechamento &amp; Controladoria</button>
  <button type="button" data-view="menu">🍝 Cardápio</button>
  <button type="button" data-view="requests">🔔 Solicitações <span id="requestCount" class="num" hidden>0</span></button>
  <button type="button" data-view="settings">⚙️ Configurações</button>
@@ -321,7 +323,19 @@
   <p class="notice">Vendas do aplicativo e do ERP são importadas automaticamente. Registre manualmente apenas receitas que não constem nelas.</p>
  </article>
 </div>
-<div id="finDrePanel" class="fin-panel">
+<div id="finClosingPanel" class="fin-panel" hidden>
+ <article class="card"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px"><div><span class="eyebrow">Caseirinho Controladoria</span><h2>📅 Fechamento de competência</h2><p id="fcResult"></p></div><span id="fcState" class="badge warn">Aguardando consulta</span></div>
+ <div class="toolbar"><button id="fcReload" type="button" class="btn">↻ Conferir dados do mês</button></div><div id="fcStatus" class="notice" role="status">Selecione a competência.</div><div id="fcKpis" class="grid stats"></div><div id="fcDrift" class="notice error" hidden></div>
+ <h3>Valores e pedidos em aberto</h3><div id="fcPending" class="grid stats"></div><p class="subtitle">Despesas já lançadas integram a competência mesmo quando não pagas. O fechamento não confirma pagamentos ou recebimentos.</p>
+ <h3>Checklist de conferência</h3><div id="fcProgress" class="subtitle">0 de 8 etapas conferidas</div><div class="progress"><div id="fcBar" style="width:0%"></div></div><div id="fcChecks" class="grid" style="gap:9px"></div>
+ <label style="display:block;margin-top:16px;font-weight:700">Observações da conferência (obrigatórias se houver pendências ou itens não aplicáveis)<textarea id="fcNote" rows="3" maxlength="1000" placeholder="Ex.: conta de energia ainda a pagar; repasse previsto para o próximo mês" style="display:block;width:100%;margin-top:7px;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit"></textarea></label>
+ <div class="toolbar" style="margin-top:15px"><button type="button" class="btn primary" id="fcClose" hidden disabled>🔒 Finalizar competência</button><button type="button" class="btn danger" id="fcReopen" hidden>🔓 Reabrir competência</button></div><p id="fcHistory" class="subtitle"></p>
+ <div class="notice">O fechamento preserva uma versão histórica do resultado gerencial. Lançamentos de origem permanecem editáveis nos seus módulos; mudanças posteriores geram divergência na conferência, sem sobrescrever a versão fechada. O DRE convencional continua mostrando os valores atuais.</div>
+ </article>
+ <article class="card" style="margin-top:16px"><h2>📈 Evolução mensal e comparação anual</h2><p>Compare a receita, o resultado e a margem mês a mês com o ano anterior.</p><div class="toolbar"><label>Ano <input id="fcYear" type="number" min="2021" max="2100" step="1" style="min-width:0;width:110px"></label><button class="btn primary" type="button" id="fcYearRun">Consultar comparação</button></div><div id="fcYearInfo" class="notice">Selecione o ano para consultar.</div><div id="fcYearKpis" class="grid stats"></div>
+ <div class="table-wrap"><table class="table" style="min-width:780px"><thead><tr><th>Mês</th><th>Receita anterior</th><th>Receita atual</th><th>Resultado anterior</th><th>Resultado atual</th><th>Margem atual</th><th>Status</th></tr></thead><tbody id="fcYearRows"></tbody></table></div></article>
+ </div>
+ <div id="finDrePanel" class="fin-panel">
   <article class="card"><h2>📊 DRE Gerencial — mês selecionado</h2><div id="finDre"></div></article>
   <div class="notice">Regime simplificado por competência: vendas do app somente quando ENTREGUES/RETIRADAS, agrupadas pela data do pedido; pagamentos de funcionários na conta gerencial 3.02.01, sem duplicar salários antigos; receitas avulsas somadas separadamente. Compras para revenda entram como custo integral no mês, sem baixa de estoque. Na análise gerencial, as parcelas de ativos são deduzidas pela competência do vencimento, independentemente do pagamento. A depreciação é demonstrada separadamente, apenas como informação contábil estimada, sem desconto em duplicidade. Este resultado gerencial NÃO substitui a DRE contábil nem presume impostos não lançados.</div>
  </div>
@@ -808,7 +822,8 @@
 <script src="./cashback-pending-erp.js?v=1" defer></script>
 <script src="./order-reject.js?v=4" defer></script>
 <script src="./operations-recovery.js?v=1" defer></script>
-<script src="./financeiro.js?v=20261130-fast99" defer></script>
+<script src="./financeiro.js?v=20261201-close101" defer></script>
+<script src="./finance-closing.js?v=20261201-close101" defer></script>
 <script src="./vendor/jsqr.js?v=1.4.0" defer></script>
 <script src="./financeiro-leitor-nfce.js?v=20261130-1" defer></script>
 <script src="./platform-sales.js?v=20261110-platform-1" defer></script>
