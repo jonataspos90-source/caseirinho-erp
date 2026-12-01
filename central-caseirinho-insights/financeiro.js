@@ -190,7 +190,7 @@ const MODULES={platforms:['🍔 iFood / 99Food','Receitas, taxas e repasses de p
  assets:['🧰 Ativos e investimentos','Cadastro patrimonial, parcelas, pagamentos e depreciação'],
  daily:['📅 Vendas por dia','Receitas concluídas por data da compra'],
  reports:['📑 Relatórios financeiros','Filtros por período, categoria, status e competência encerrada'],
- dre:['📊 DRE por competência','Resultado gerencial após registro de receitas e despesas'],closing:['🔒 Fechamento & Controladoria','Conferência, resultado histórico e comparativos anuais'],statements:['🧾 Holerites & Recibos','Demonstrativos mensais e extrato de pagamentos por funcionário']};
+ dre:['📊 DRE por competência','Resultado gerencial após registro de receitas e despesas'],closing:['🔒 Fechamento & Controladoria','Conferência, resultado histórico e comparativos anuais'],statements:['🧾 Holerites & Recibos','Demonstrativos mensais e extrato de pagamentos por funcionário'],losses:['🗑️ Perdas e Descartes','Descarte de produtos e valorização por competência']};
 function updateSidebar(){
  document.querySelectorAll('.side .nav [data-fin-tab]').forEach(b=>b.classList.toggle('active',b.dataset.finTab===state.tab&&el('financeiro')?.classList.contains('active')));
  if(el('financeiro')?.classList.contains('active')){
@@ -205,8 +205,8 @@ function setTab(tab){
  state.tab=tab;
  for(const t of Object.keys(MODULES)){const panel=el('fin'+t[0].toUpperCase()+t.slice(1)+'Panel');if(panel)panel.hidden=t!==tab;}
  el('finKpis').hidden=tab!=='dre';
- el('finCsv').hidden=['assets','reports','revenue','platforms','closing','statements'].includes(tab);
- el('finPrint').hidden=['reports','statements'].includes(tab);
+ el('finCsv').hidden=['assets','reports','revenue','platforms','closing','statements','losses'].includes(tab);
+ el('finPrint').hidden=['reports','statements','losses'].includes(tab);
  updateSidebar();
  if(tab==='entries'&&el('financeiro')?.classList.contains('active'))el('finEntryForm').scrollIntoView({block:'nearest',behavior:'smooth'});
  if(tab==='employeeExpenses'&&!state.employeeBasisLoaded&&session())void employeeExtras();
@@ -214,6 +214,7 @@ function setTab(tab){
  if(tab==='assets')window.CaseirinhoAssetRegistry?.load?.();
  if(tab==='fixed')window.CaseirinhoRent?.load?.();
  if(tab==='reports')window.CaseirinhoFinanceReports?.load?.();
+ if(tab==='losses'){if(previous!==tab&&el('financeiro')?.classList.contains('active'))window.CaseirinhoLosses?.load?.();return;}
  if(tab==='statements'){if(previous!==tab&&el('financeiro')?.classList.contains('active'))window.CaseirinhoStatements?.load?.();return;}
  if(tab==='closing'){if(previous!==tab&&el('financeiro')?.classList.contains('active'))window.CaseirinhoClosing?.load?.();return;}
  render();
@@ -271,6 +272,7 @@ function edit(id){
  setTab('entries');el('finDescription').focus();
 }
 function loadOnOpen(){
+ if(state.tab==='losses')return window.CaseirinhoLosses?.load?.();
  if(state.tab==='statements')return window.CaseirinhoStatements?.load?.();
  if(state.tab==='closing')return window.CaseirinhoClosing?.load?.();
  const month=showSelectedCompetence(),token=session();
@@ -278,6 +280,7 @@ function loadOnOpen(){
  return load();
 }
 async function load(){
+ if(state.tab==='losses')return window.CaseirinhoLosses?.load?.();
  if(state.tab==='statements')return window.CaseirinhoStatements?.load?.();
  if(state.tab==='closing')return window.CaseirinhoClosing?.load?.();
  const month=showSelectedCompetence(),token=session();
