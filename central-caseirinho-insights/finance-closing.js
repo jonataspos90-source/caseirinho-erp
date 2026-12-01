@@ -13,7 +13,7 @@ const hints={sales:'Confira pedidos concluídos, cancelados, testes e entregas e
 const months=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 let data=null,session='',seq=0,yearSeq=0,busy=false,yearData=null,draft=null;
 function notice(message,error=false){$('fcStatus').className='notice'+(error?' error':'');$('fcStatus').textContent=message}
-function card(l,v){return '<div class="stat"><strong>'+esc(l)+'</strong><div class="n">'+esc(v)+'</div></div>'}
+function card(l,v){const [tone,icon]=/custo|despesa|pendente|em andamento/i.test(l)?['coral','↘']:/margem|variação/i.test(l)?['purple','%']:/resultado|diferença/i.test(l)?['blue','↗']:/parcela/i.test(l)?['orange','◷']:['green','R$'];return '<div class="stat ctrl-stat" data-tone="'+tone+'"><span class="ctrl-icon" aria-hidden="true">'+icon+'</span><strong>'+esc(l)+'</strong><div class="n">'+esc(v)+'</div></div>'}
 function metrics(s){return card('Receita',money(s.revenueCents))+card('Custos e despesas',money(N(s.revenueCents)-N(s.netCents)))+card('Resultado gerencial',money(s.netCents))+card('Margem',pct(s.marginPercent))}
 function draw(){
  const d=data;if(!d)return;const r=d.review,rec=d.record,closed=rec?.status==='CLOSED',s=closed?rec.snapshot.summary:r.summary,visible=closed?rec.snapshot:r;
