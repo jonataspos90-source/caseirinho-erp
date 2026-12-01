@@ -15,7 +15,23 @@ const cancelled=new Set(['CANCELADO','CANCELLED','RECUSADO','REJEITADO','REJECTE
 let busy=false,last=0,session='',generation=0,results={};
 function today(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}
 function monthRange(month){const [y,m]=month.split('-').map(Number);const end=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);return [month+'-01',end>today()?today():end]}
-function card(label,value,note,target,sub='',warn=false){return '<button type="button" class="stat" style="text-align:left;cursor:pointer;min-width:0;'+(warn?'border-color:#d6a349;':'')+'" data-cc2-go="'+esc(target)+'" data-cc2-sub="'+esc(sub)+'"><strong>'+esc(label)+'</strong><div class="n" style="overflow-wrap:anywhere">'+esc(value)+'</div><small>'+esc(note)+'</small><small style="display:block;margin-top:6px;font-weight:700;color:#24543c">Abrir →</small></button>'}
+function card(label,value,note,target,sub='',warn=false){
+ const appearance={
+ 'Receita gerencial':['💰','green'],'Resultado gerencial':['↗','teal'],'Margem gerencial':['%','purple'],'Gastos a pagar':['↘','coral'],'Pedidos em andamento':['🛍','blue'],
+ 'Total encomendado':['🎁','purple'],'Recebido registrado':['✓','green'],'Saldo em aberto':['◷','orange'],'Sinais pendentes':['!','coral'],'Produção ativa':['🍝','blue'],'Prontas':['📦','teal'],
+ 'Acabados sem ficha':['📋','orange'],'Fichas com custo incompleto':['🧮','purple'],'Abaixo do mínimo':['📦','coral'],'Margem estimada abaixo de 40%':['%','blue'],'Publicação pendente':['🏷','teal']
+ };
+ const [icon,tone]=appearance[label]||['↗','green'];
+ return '<button type="button" class="stat" style="text-align:left;cursor:pointer;min-width:0" data-tone="'+tone+'" data-alert="'+Boolean(warn)+'" data-cc2-go="'+esc(target)+'" data-cc2-sub="'+esc(sub)+'"><span class="cc2-icon" aria-hidden="true">'+icon+'</span><strong>'+esc(label)+'</strong><div class="n" style="overflow-wrap:anywhere">'+esc(value)+'</div><small>'+esc(note)+'</small><small class="cc2-open">Ver detalhes →</small></button>'
+}
+function chart(data){
+ const days=A(data?.days).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(S(d.day))&&num(d.completedCents)!==null).sort((a,b)=>S(a.day).localeCompare(S(b.day)));
+ if(!days.length)return '';
+ const values=days.map(d=>Number(d.completedCents)+(num(d.manualCents)??0));
+ if(values.some(v=>v<0))return '';
+ const max=Math.max(1,...values);
+ return '<div class="cc2-chart"><h4>📈 Evolução das vendas realizadas</h4><p>Vendas concluídas e receitas avulsas do período, conforme registros diários disponíveis.</p><div class="cc2-bars" role="list" aria-label="Vendas por dia">'+days.map((d,i)=>'<div class="cc2-bar" role="listitem" title="'+esc(d.day.split('-').reverse().join('/')+' — '+cents(values[i]))+'" aria-label="'+esc(d.day.split('-').reverse().join('/')+' — '+cents(values[i]))+'"><i style="height:'+Math.max(0,Math.min(100,values[i]/max*100))+'%"></i></div>').join('')+'</div><div class="cc2-chart-axis"><span>'+esc(days[0].day.split('-').reverse().slice(0,2).join('/'))+'</span><span>'+esc(days[days.length-1].day.split('-').reverse().slice(0,2).join('/'))+'</span></div></div>';
+}
 function table(headers,rows){return rows.length?'<div style="overflow:auto"><table style="width:100%;min-width:420px"><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="notice">Nenhum registro para exibir nesta consulta.</p>'}
 function go(target,sub){
  const sel='[data-view="'+target+'"]'+(target==='financeiro'&&sub?'[data-fin-tab="'+sub+'"]':'');
@@ -26,14 +42,14 @@ function go(target,sub){
 function mount(){
  const root=$('dashboard');if(!root||$('caseirinhoTodayOps'))return;
  const panel=document.createElement('article');panel.id='caseirinhoTodayOps';panel.className='card';panel.style.cssText='margin-bottom:16px;border:1px solid #b8d6be';
- panel.innerHTML='<div class="section-head"><div><h2>💚 Central Caseirinho 2.0 — Gestão inteligente</h2><p>O que vender, produzir, receber e conferir. Indicadores consultados no ERP, sem movimentar estoque ou financeiro.</p></div></div><div class="toolbar"><label>Competência <input id="cc2Month" type="month" aria-label="Competência gerencial"></label><button class="btn primary" id="cc2Refresh" type="button">↻ Atualizar indicadores</button></div><div class="notice" id="cc2Status" role="status">Entre na Central para consultar.</div><h3>💰 Financeiro gerencial</h3><div class="grid stats" id="cc2Finance"></div><h3>🎄 Encomendas e produção</h3><p class="subtitle">Encomendas de todas as datas de entrega, exceto canceladas; não somar ao DRE.</p><div class="grid stats" id="cc2Season"></div><div id="cc2Dates"></div><h3>⚠️ Prioridades e rentabilidade</h3><div class="grid stats" id="cc2Alerts"></div><div id="cc2Details"></div><div class="toolbar"><button class="btn" data-cc2-go="sazonais" data-cc2-sub="production" type="button">👩‍🍳 Produção e insumos</button><button class="btn" data-cc2-go="operations" type="button">🩺 Integração da loja</button><button class="btn" data-cc2-go="receivables" type="button">💳 Conta Cliente</button></div>';
+ panel.innerHTML='<div class="cc2-hero"><div><span class="cc2-kicker">Gestão inteligente • Central 2.0</span><h2>Seu Caseirinho,<br>em movimento.</h2><p>Tenha o controle da cozinha, das vendas e dos resultados em um único lugar.</p></div><img class="cc2-hero-mark" src="./icons/icon-192.png" alt="Caseirinho"></div><div class="cc2-body"><div class="toolbar cc2-filter"><label>Competência <input id="cc2Month" type="month" aria-label="Competência gerencial"></label><button class="btn primary" id="cc2Refresh" type="button">↻ Atualizar indicadores</button></div><div class="notice cc2-status" id="cc2Status" role="status">Entre na Central para consultar.</div><h3 class="cc2-section-title"><span aria-hidden="true">💰</span> Resultado do negócio</h3><div class="grid stats" id="cc2Finance"></div><div id="cc2Chart"></div><h3 class="cc2-section-title cc2-season-title"><span aria-hidden="true">🎁</span> Encomendas e produção</h3><p class="subtitle">Encomendas de todas as datas de entrega, exceto canceladas; não somar ao DRE.</p><div class="grid stats" id="cc2Season"></div><div id="cc2Dates"></div><h3 class="cc2-section-title cc2-alert-title"><span aria-hidden="true">⚡</span> Prioridades e oportunidades</h3><div class="grid stats" id="cc2Alerts"></div><div id="cc2Details"></div><div class="toolbar"><button class="btn primary" data-cc2-go="sazonais" data-cc2-sub="production" type="button">👩‍🍳 Produção e insumos</button><button class="btn" data-cc2-go="operations" type="button">🩺 Integração da loja</button><button class="btn" data-cc2-go="receivables" type="button">💳 Conta Cliente</button></div></div>';
  root.prepend(panel);
  $('cc2Month').value=today().slice(0,7);$('cc2Month').max=today().slice(0,7);
  $('cc2Refresh').onclick=()=>load(true);
  $('cc2Month').onchange=()=>load(true);
  panel.addEventListener('click',e=>{const b=e.target.closest('[data-cc2-go]');if(b)go(b.dataset.cc2Go,b.dataset.cc2Sub||'')});
 }
-function clear(){results={};last=0;for(const id of ['cc2Finance','cc2Season','cc2Dates','cc2Alerts','cc2Details'])$(id)?.replaceChildren();if($('cc2Status'))$('cc2Status').textContent='Entre na Central para consultar.'}
+function clear(){results={};last=0;for(const id of ['cc2Finance','cc2Chart','cc2Season','cc2Dates','cc2Alerts','cc2Details'])$(id)?.replaceChildren();if($('cc2Status'))$('cc2Status').textContent='Entre na Central para consultar.'}
 function render(){
  const f=results.finance?.summary,orders=results.orders?.orders,health=results.health,fp=results.fichas?.products,sales=results.sales?.products;
  $('cc2Finance').innerHTML=f?[
@@ -43,6 +59,7 @@ function render(){
  card('Gastos a pagar',cents(f.unpaidOperatingCents),'Competência já incluída no DRE','financeiro','entries'),
  card('Pedidos em andamento',cents(f.pendingCents),'Ainda não realizados no DRE','orders')
  ].join(''):'<p class="notice">Financeiro indisponível. Consulte o DRE.</p>';
+ $('cc2Chart').innerHTML=chart(results.finance);
  const valid=A(orders).filter(o=>o.seasonal?.campaignId&&!cancelled.has(S(o.status).toUpperCase()));
  const open=valid.filter(o=>!terminal.has(S(o.status).toUpperCase()));
  const paid=o=>{const a=num(o.seasonal?.depositPaid),b=num(o.seasonal?.balancePaid);return a===null||b===null?null:a+b};
