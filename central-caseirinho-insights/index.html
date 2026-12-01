@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="./cart-recovery.css?v=20261122-3">
 <link rel="stylesheet" href="./central-viva.css?v=20261130-fast98">
 <style>.fc-check{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0}.fc-check small{display:block;color:var(--mute);margin-top:5px}.fc-check p{margin:5px 0}.fc-choice{min-width:140px;display:grid;gap:4px}.fc-choice select{width:100%;min-height:42px;border:1px solid var(--line);background:white;border-radius:10px;padding:7px;color:var(--ink)}@media(max-width:520px){.fc-check{align-items:stretch;flex-direction:column}.fc-choice{min-width:0}}</style>
-<link rel="stylesheet" href="./controladoria-viva.css?v=20261201-people102">
+<link rel="stylesheet" href="./controladoria-viva.css?v=20261201-ctrl103">
 </head><body>
 <div class="auth-screen" id="loginScreen">
  <div class="auth"><img src="./icons/icon-192.png" class="auth-logo" alt="Ícone do Caseirinho" width="76" height="76"><p class="eyebrow">Caseirinho Massas Artesanais</p>
@@ -329,19 +329,40 @@
  <article class="card ctrl-hero"><div><span class="eyebrow">PESSOAS • PAGAMENTOS MENSAIS</span><h2>🧾 Holerites &amp; Recibos</h2><p>Extrato de pagamentos semanais e alimentação, consolidado por competência. Nenhuma nova baixa é realizada.</p></div></article>
  <article class="card"><div class="toolbar"><label>Funcionário <select id="esEmployee" aria-label="Funcionário"></select></label><button type="button" class="btn" id="esReload">↻ Atualizar</button><button type="button" class="btn primary" id="esPdf" disabled>⬇ Gerar PDF</button></div><div class="notice" id="esStatus" role="status">Selecione a competência.</div>
  <div id="esPreview" hidden><div class="es-company"><img src="./icons/icon-192.png" alt="Caseirinho"><div><h3 id="esCompany"></h3><p id="esAddress"></p><b id="esName"></b> · <span id="esMonth"></span></div></div><div class="grid stats" id="esKpis"></div><p id="esOther"></p><p id="esPaid"></p><h3>📅 Extrato de pagamentos e benefícios</h3><div class="table-wrap"><table class="table" style="min-width:650px"><thead><tr><th>Descrição</th><th>Competência</th><th>Pagamento</th><th>Forma</th><th>Situação</th><th>Valor</th></tr></thead><tbody id="esRows"></tbody></table></div><p class="notice">Recibo gerencial interno. Alimentação inclui consumo de produtos. Valores pagos não representam nova obrigação. Não substitui folha oficial ou comprovante bancário.</p></div></article></div>
-<div id="finClosingPanel" class="fin-panel" hidden>
- <article class="card"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px"><div><span class="eyebrow">Caseirinho Controladoria</span><h2>📅 Fechamento de competência</h2><p id="fcResult"></p></div><span id="fcState" class="badge warn">Aguardando consulta</span></div>
- <div class="toolbar"><button id="fcReload" type="button" class="btn">↻ Conferir dados do mês</button></div><div id="fcStatus" class="notice" role="status">Selecione a competência.</div><div id="fcKpis" class="grid stats"></div><details style="margin-bottom:15px"><summary style="cursor:pointer;font-weight:750;color:var(--green)">📋 Ver composição do resultado gerencial</summary><div class="table-wrap"><table class="table"><thead><tr><th>Descrição</th><th>Valor</th></tr></thead><tbody id="fcDreRows"></tbody></table></div></details><div id="fcDrift" class="notice error" hidden></div>
- <h3>Valores e pedidos em aberto</h3><div id="fcPending" class="grid stats"></div><p class="subtitle">Despesas já lançadas integram a competência mesmo quando não pagas. O fechamento não confirma pagamentos ou recebimentos.</p>
- <h3>Checklist de conferência</h3><div id="fcProgress" class="subtitle">0 de 8 etapas conferidas</div><div class="progress"><div id="fcBar" style="width:0%"></div></div><div id="fcChecks" class="grid" style="gap:9px"></div>
- <label style="display:block;margin-top:16px;font-weight:700">Observações da conferência (obrigatórias se houver pendências ou itens não aplicáveis)<textarea id="fcNote" rows="3" maxlength="1000" placeholder="Ex.: conta de energia ainda a pagar; repasse previsto para o próximo mês" style="display:block;width:100%;margin-top:7px;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit"></textarea></label>
- <div class="toolbar" style="margin-top:15px"><button type="button" class="btn primary" id="fcClose" hidden disabled>🔒 Finalizar competência</button><button type="button" class="btn danger" id="fcReopen" hidden>🔓 Reabrir competência</button></div><p id="fcHistory" class="subtitle"></p>
- <div class="notice">O fechamento preserva uma versão histórica do resultado gerencial. Lançamentos de origem permanecem editáveis nos seus módulos; mudanças posteriores geram divergência na conferência, sem sobrescrever a versão fechada. O DRE convencional continua mostrando os valores atuais.</div>
- </article>
- <article class="card" style="margin-top:16px"><h2>📈 Evolução mensal e comparação anual</h2><p>Compare a receita, o resultado e a margem mês a mês com o ano anterior.</p><div class="toolbar"><label>Ano <input id="fcYear" type="number" min="2021" max="2100" step="1" style="min-width:0;width:110px"></label><button class="btn primary" type="button" id="fcYearRun">Consultar comparação</button></div><div id="fcYearInfo" class="notice">Selecione o ano para consultar.</div><div id="fcYearKpis" class="grid stats"></div>
- <div class="table-wrap"><table class="table" style="min-width:780px"><thead><tr><th>Mês</th><th>Receita anterior</th><th>Receita atual</th><th>Resultado anterior</th><th>Resultado atual</th><th>Margem atual</th><th>Status</th></tr></thead><tbody id="fcYearRows"></tbody></table></div></article>
- </div>
- <div id="finDrePanel" class="fin-panel">
+<div id="finClosingPanel" class="fin-panel fc-premium" hidden>
+ <header class="fc-hero">
+  <div class="fc-hero-copy"><span class="fc-kicker">CASEIRINHO • INTELIGÊNCIA FINANCEIRA</span><h2>Controladoria<span class="fc-hero-dot">.</span></h2><p>Do fechamento do mês à visão de crescimento do negócio.</p><div class="fc-hero-meta"><span id="fcPeriod" class="fc-period">Competência selecionada</span><span id="fcState" class="badge warn">Aguardando consulta</span></div><p id="fcResult" class="fc-result-note"></p></div>
+  <div class="fc-hero-brand"><img src="./icons/icon-192.png" alt="Caseirinho"></div>
+  <div class="fc-hero-actions"><button id="fcReload" type="button" class="btn">↻ Conferir dados do mês</button><a href="#fcReview" class="btn">↓ Conferência</a><a href="#fcAnnual" class="btn">↗ Evolução anual</a></div>
+ </header>
+ <div id="fcStatus" class="notice fc-status-line" role="status">Selecione a competência.</div>
+ <div id="fcDrift" class="notice error" hidden></div>
+ <section class="card fc-section" aria-labelledby="fcOverviewTitle">
+  <div class="fc-heading"><div class="fc-heading-icon" data-tone="green">↗</div><div><span class="fc-kicker">01 • RESULTADO</span><h3 id="fcOverviewTitle">Visão executiva do mês</h3><p>Receitas, custos e resultado da competência selecionada.</p></div></div>
+  <div id="fcKpis" class="grid stats fc-kpis"></div>
+  <div id="fcBreakdown" class="fc-breakdown" hidden></div>
+  <details class="fc-dre"><summary>📋 Composição detalhada do resultado <span>Expandir</span></summary><div class="table-wrap"><table class="table"><thead><tr><th>Descrição</th><th>Valor</th></tr></thead><tbody id="fcDreRows"></tbody></table></div></details>
+ </section>
+ <section class="card fc-section" aria-labelledby="fcPendingTitle">
+  <div class="fc-heading"><div class="fc-heading-icon" data-tone="orange">!</div><div><span class="fc-kicker">02 • PONTOS DE ATENÇÃO</span><h3 id="fcPendingTitle">Valores e pedidos em aberto</h3><p>Despesas lançadas integram a competência mesmo quando não pagas. Nenhuma baixa é realizada no fechamento.</p></div></div>
+  <div id="fcPending" class="grid stats fc-pending"></div>
+ </section>
+ <section class="card fc-section" id="fcReview" aria-labelledby="fcReviewTitle">
+  <div class="fc-heading"><div class="fc-heading-icon" data-tone="purple">✓</div><div><span class="fc-kicker">03 • CONFERÊNCIA</span><h3 id="fcReviewTitle">Checklist de fechamento</h3><p>Confira cada grupo de lançamentos antes de finalizar.</p></div></div>
+  <div class="fc-progress-box"><div class="fc-progress-circle" id="fcRing" style="--done:0%"><strong id="fcPercent">0%</strong></div><div class="fc-progress-copy"><b>Progresso da conferência</b><div id="fcProgress" class="subtitle">0 de 8 etapas conferidas</div><div class="progress" role="progressbar" id="fcProgressTrack" aria-label="Conferência" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><div id="fcBar" style="width:0%"></div></div></div></div>
+  <div id="fcChecks" class="fc-check-grid"></div>
+  <label class="fc-note">Observações da conferência <small>Obrigatórias se houver pendências ou itens não aplicáveis.</small><textarea id="fcNote" rows="3" maxlength="1000" placeholder="Ex.: conta de energia ainda a pagar; repasse previsto para o próximo mês"></textarea></label>
+  <div class="fc-finalize"><div><b>Histórico protegido</b><p>O fechamento registra uma versão do resultado. Alterações posteriores nos módulos de origem geram divergência, sem sobrescrever o histórico.</p><p id="fcHistory" class="subtitle"></p></div><div class="fc-finalize-actions"><button type="button" class="btn primary" id="fcClose" hidden disabled>🔒 Finalizar competência</button><button type="button" class="btn danger" id="fcReopen" hidden>🔓 Reabrir competência</button></div></div>
+ </section>
+ <section class="card fc-section" id="fcAnnual" aria-labelledby="fcAnnualTitle">
+  <div class="fc-heading"><div class="fc-heading-icon" data-tone="blue">▥</div><div><span class="fc-kicker">04 • CRESCIMENTO</span><h3 id="fcAnnualTitle">Evolução mensal e anual</h3><p>Compare o desempenho do ano com o anterior, sem confundir dados provisórios e fechados.</p></div></div>
+  <div class="toolbar fc-year-controls"><label>Ano <input id="fcYear" type="number" min="2021" max="2100" step="1"></label><button class="btn primary" type="button" id="fcYearRun">Consultar comparação</button></div>
+  <div id="fcYearInfo" class="notice">Selecione o ano para consultar.</div><div id="fcYearKpis" class="grid stats fc-kpis"></div>
+  <div id="fcYearChart" class="fc-chart" hidden></div><div id="fcCalendar" class="fc-calendar" aria-label="Competências do ano"></div>
+  <details class="fc-dre" open><summary>📊 Comparativo detalhado <span>Expandir / recolher</span></summary><div class="table-wrap"><table class="table" style="min-width:780px"><thead><tr><th>Mês</th><th>Receita anterior</th><th>Receita atual</th><th>Resultado anterior</th><th>Resultado atual</th><th>Margem atual</th><th>Status</th></tr></thead><tbody id="fcYearRows"></tbody></table></div></details>
+ </section>
+</div>
+<div id="finDrePanel" class="fin-panel">
   <article class="card"><h2>📊 DRE Gerencial — mês selecionado</h2><div id="finDre"></div></article>
   <div class="notice">Regime simplificado por competência: vendas do app somente quando ENTREGUES/RETIRADAS, agrupadas pela data do pedido; pagamentos de funcionários na conta gerencial 3.02.01, sem duplicar salários antigos; receitas avulsas somadas separadamente. Compras para revenda entram como custo integral no mês, sem baixa de estoque. Na análise gerencial, as parcelas de ativos são deduzidas pela competência do vencimento, independentemente do pagamento. A depreciação é demonstrada separadamente, apenas como informação contábil estimada, sem desconto em duplicidade. Este resultado gerencial NÃO substitui a DRE contábil nem presume impostos não lançados.</div>
  </div>
@@ -829,7 +850,7 @@
 <script src="./order-reject.js?v=4" defer></script>
 <script src="./operations-recovery.js?v=1" defer></script>
 <script src="./financeiro.js?v=20261201-people102" defer></script>
-<script src="./finance-closing.js?v=20261201-people102" defer></script>
+<script src="./finance-closing.js?v=20261201-ctrl103" defer></script>
 <script src="./employee-statements.js?v=20261201-people102" defer></script>
 <script src="./vendor/jsqr.js?v=1.4.0" defer></script>
 <script src="./financeiro-leitor-nfce.js?v=20261130-1" defer></script>
