@@ -36,7 +36,7 @@ function saveSession(){
  }
 }
 function logout(){
- activeReads.clear();st.token='';st.sessionExpiry=0;st.summary=null;st.contacts=[];st.requests=[];st.orders=[];st.catalog=[];st.categories=[];st.drafts=[];st.fulfillment.clear();st.fichasData=null;st.sales=null;st.salesLoaded=false;st.seasonData=null;st.seasonOrders=null;st.merch={grades:[],packs:[]};st.merchLoaded=false;st.knownReady=false;
+ activeReads.clear();optionalReadAt.clear();st.token='';st.sessionExpiry=0;st.summary=null;st.contacts=[];st.requests=[];st.orders=[];st.catalog=[];st.categories=[];st.drafts=[];st.fulfillment.clear();st.fichasData=null;st.sales=null;st.salesLoaded=false;st.seasonData=null;st.seasonOrders=null;st.merch={grades:[],packs:[]};st.merchLoaded=false;st.knownReady=false;
  try{sessionStorage.removeItem(ERP_SESSION_KEY);}catch(_){}
  E('erpPassword').value='';E('loginScreen').hidden=false;
  E('loginNotice').className='notice';
@@ -67,7 +67,7 @@ async function loginWithERP(e){
   saveSession();
   try{localStorage.setItem(ERP_LAST_USERNAME_KEY,user);}catch(_){}
   E('loginScreen').hidden=true;
-  await loadAll();
+  await loadAll({background:true});
   {const params=new URLSearchParams(location.search),requested=params.get('view');if(['orders','blackfriday','sazonais','products','operations','financeiro','sales','receivables','settings'].includes(requested))nav(requested);if(requested==='products'&&params.get('product')){const id=params.get('product');if(st.catalog.some(x=>s(x.id)===s(id)))editProduct(id);}}
  }catch(error){
   st.token='';st.sessionExpiry=0;
@@ -148,11 +148,11 @@ function setupInstall(){
 }
 // Compartilha somente GET simultâneos; sem cache persistente de dados administrativos.
 // Uma gravação invalida as consultas compartilhadas para nunca reutilizar leitura anterior.
-const activeReads=new Map();
+const activeReads=new Map(),optionalReadAt=new Map();
 function api(path,options){
  const method=s(options?.method||'GET').toUpperCase(),token=st.token;
  if(!token)return Promise.reject(Error('É necessário entrar com seu usuário administrativo.'));
- if(method!=='GET'){activeReads.clear();return requestApi(path,options,token).finally(()=>activeReads.clear());}
+ if(method!=='GET'){activeReads.clear();optionalReadAt.clear();return requestApi(path,options,token).finally(()=>{activeReads.clear();optionalReadAt.clear()});}
  const key=token+'|'+path;
  const previous=activeReads.get(key);
  if(previous)return previous;
@@ -490,16 +490,18 @@ async function loadOptionalDashboard(view=null){
   const sessionToken=st.token;
   const all=['product-categories','product-drafts','merchandising','order-fulfillment','seasonal-orders'];
   const relevant={dashboard:['order-fulfillment','seasonal-orders'],orders:['order-fulfillment'],products:['product-categories','product-drafts'],merch:['merchandising'],sazonais:['seasonal-orders'],menu:['product-categories']}[view]||[];
-  const optionalPaths=view?relevant:all;
+  const optionalPaths=view?relevant.filter(path=>Date.now()-(optionalReadAt.get(sessionToken+'|'+path)||0)>60000):all;
   await fetchDashboardGroups(optionalPaths,(result,index)=>{
    if(!st.token||st.token!==sessionToken||result.status!=='fulfilled')return;
    const key=optionalPaths[index],data=result.value;
+   optionalReadAt.set(sessionToken+'|'+key,Date.now());
    if(key==='product-categories')st.categories=data.categories||[];
    if(key==='product-drafts')st.drafts=data.drafts||[];
    if(key==='merchandising'){st.merch={grades:data.grades||[],packs:data.packs||[]};st.merchLoaded=true;}
    if(key==='order-fulfillment')st.fulfillment=new Map((data.orders||[]).map(x=>[s(x.code),x]));
    if(key==='seasonal-orders')st.seasonOrders=data;
-   if(E('modal')?.hidden!==false&&['dashboard','orders','products','merch'].includes(st.view))render();
+   const affected={'product-categories':['products','menu'],'product-drafts':['products'],'merchandising':['merch'],'order-fulfillment':['orders','dashboard'],'seasonal-orders':['sazonais','dashboard']}[key]||[];
+   if(E('modal')?.hidden!==false&&affected.includes(st.view))render();
   });
 
  })();
@@ -3130,7 +3132,7 @@ function bind(){
 }
 async function init(){
  tokenSetup();bind();
- if(st.token){E('loginScreen').hidden=true;await loadAll();{const params=new URLSearchParams(location.search),requested=params.get('view');if(['blackfriday','sazonais','products','operations','financeiro','sales','receivables','settings'].includes(requested))nav(requested);if(requested==='products'&&params.get('product')){const id=params.get('product');if(st.catalog.some(x=>s(x.id)===s(id)))editProduct(id);}}}else E('loginScreen').hidden=false;
+ if(st.token){E('loginScreen').hidden=true;await loadAll({background:true});{const params=new URLSearchParams(location.search),requested=params.get('view');if(['blackfriday','sazonais','products','operations','financeiro','sales','receivables','settings'].includes(requested))nav(requested);if(requested==='products'&&params.get('product')){const id=params.get('product');if(st.catalog.some(x=>s(x.id)===s(id)))editProduct(id);}}}else E('loginScreen').hidden=false;
  setInterval(loadRequests,90000);
  setInterval(()=>{if(document.visibilityState!=='hidden'&&['dashboard','orders','contacts','ranking','products','menu','requests','reports'].includes(st.view))loadAll({background:true});},300000);
  await pollNewOrders();
