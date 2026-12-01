@@ -49,11 +49,18 @@ async function loginWithERP(e){
  btn.disabled=true;btn.textContent='Conferindo...';
  E('loginNotice').className='notice';E('loginNotice').textContent='Verificando seu acesso no ERP…';
  try{
-  const resp=await fetch(DEFAULT_API+'/api/v1/public/store/caseirinho/erp-login',{
+  let resp;
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+  try{
+   resp=await fetch(DEFAULT_API+'/api/v1/public/store/caseirinho/erp-login',{
    method:'POST',cache:'no-store',credentials:'omit',
    headers:{'Content-Type':'application/json','Cache-Control':'no-store'},
-   body:JSON.stringify({login:user,senha:pass})
-  });
+   body:JSON.stringify({login:user,senha:pass}),signal:controller.signal
+   });
+  }catch(cause){
+   throw Error(navigator.onLine===false?'Sem conexão com a internet. Reconecte e tente novamente.':'Não foi possível comunicar com o ERP. Tente novamente. Se persistir, consulte o suporte.');
+  }finally{clearTimeout(timeout);}
+  if(resp.status>=500)throw Error('ERP temporariamente indisponível. Tente novamente.');
   let data={};try{data=await resp.json();}catch(_){}
   if(!resp.ok||!data.ok||!data.token)throw Error(data.error||'Login ou senha inválidos.');
   const profile=String(data.usuario?.perfil||'').toUpperCase();
