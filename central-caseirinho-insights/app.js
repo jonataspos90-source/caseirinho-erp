@@ -976,6 +976,10 @@ function isMercadoPagoOrder(order){
 function seasonalForOrder(order){return (st.seasonOrders?.orders||[]).find(x=>s(x.code)===s(order?.code));}
 function isSeasonalOrder(order){return !!seasonalForOrder(order)||s(order?.payment)==='PIX_SINAL_50_MANUAL';}
 function paymentBadge(order){
+ const original=paymentBadgeBase(order),lucky=order?.luckyNumber??seasonalForOrder(order)?.seasonal?.numeroSorte;
+ return (order.fiado?'<span class="badge warn">☑ Fiado</span> ':'')+(Number.isInteger(lucky)&&lucky>=1&&lucky<=100?'<span class="badge good">🍀 Nº '+String(lucky).padStart(2,'0')+'</span> ':'')+original;
+}
+function paymentBadgeBase(order){
  const season=seasonalForOrder(order)?.seasonal;
  if(season){const paid=n(season.depositPaid)+n(season.balancePaid),due=Math.max(0,n(order.total)-paid);return '<span class="badge '+(due<=0?'good':'warn')+'">'+(due<=0?'Quitado':paid>0?'Sinal recebido':'Sinal pendente')+'</span><br><small>Recebido '+brl(paid)+' · A receber '+brl(due)+' · Sinal solicitado '+brl(season.depositDue)+'</small>';}
  if(isSeasonalOrder(order))return '<small>Encomenda · consulte o sinal em Recebimentos da encomenda.</small>';
@@ -1073,7 +1077,8 @@ function orderButton(order){
  const rule=fulfillStatus(order.code);
  const status=s(rule?.status||order.status).toUpperCase();
  const code=esc(order.code);
- const first='<button class="btn small" type="button" data-action="viewOrder" data-order="'+code+'">📦 Ver itens</button> '+
+ const credit=['ACEITO','ABERTO','PRONTO','ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(status)?'<button class="btn small '+(order.fiado?'gold':'')+'" type="button" data-ca-flag="'+code+'" data-active="'+Boolean(order.fiado)+'" aria-pressed="'+Boolean(order.fiado)+'">'+(order.fiado?'☑ Fiado':'☐ Marcar fiado')+'</button> '+(order.phone?'<button type="button" class="btn small" data-ca-phone="'+esc(order.phone)+'">💳 Extrato cliente</button> ':''):'';
+ const first=credit+'<button class="btn small" type="button" data-action="viewOrder" data-order="'+code+'">📦 Ver itens</button> '+
  '<button class="btn small gold" type="button" data-action="pdfOrder" data-order="'+code+'">📄 PDF</button> '+
  (isMercadoPagoOrder(order)?'<button class="btn small" type="button" data-action="verifyOrderPayment" data-order="'+code+'">🔄 Conferir MP</button> ':'')+
  (isSeasonalOrder(order)?'<button class="btn small gold" type="button" data-action="openSeasonalReceipt" data-order="'+code+'">💰 Recebimentos da encomenda</button> ':!order.manualPayment&&order.paymentStatus!=='APROVADO'?'<button class="btn small" type="button" data-action="changePaymentMethod" data-order="'+code+'">💳 Alterar pagamento</button> ':'');
@@ -2820,7 +2825,7 @@ function renderSeasonOrders(){
   const label=rejected?(archive?'Excluída da operação':s(o.status).toUpperCase()==='CANCELADO'?'Cancelada':'Rejeitada'):completed?'Concluída':balanceOk?'Quitado':depositOk?'Sinal pago':'Sinal pendente';
   const canReject=open&&!seasonHasReceipt(o);
   return '<article class="mobile-record season-order-card" data-season-order-card="'+esc(o.id)+'" tabindex="0" role="group" aria-label="Encomenda '+esc(o.code)+'"><div class="mobile-record-head"><b>🎄 '+esc(o.code)+'</b><span class="badge '+(rejected?'bad':completed||balanceOk||depositOk?'good':'warn')+'">'+esc(label)+'</span></div>'+
-  '<p><b>'+esc(o.name)+'</b> · '+esc(o.phone)+'<br>'+esc(f.campaignTitle)+' · '+esc(seasonTextDate(o.deliveryDate))+' · '+esc(o.mode==='ENTREGA'?'Entrega':'Retirada')+'</p>'+
+  (Number.isInteger(f.numeroSorte)&&f.numeroSorte>=1&&f.numeroSorte<=100?'<p><span class="badge good">🍀 Número da sorte: '+String(f.numeroSorte).padStart(2,'0')+'</span></p>':'')+'<p><b>'+esc(o.name)+'</b> · '+esc(o.phone)+'<br>'+esc(f.campaignTitle)+' · '+esc(seasonTextDate(o.deliveryDate))+' · '+esc(o.mode==='ENTREGA'?'Entrega':'Retirada')+'</p>'+
   (rejected?'<p><b>Valor original:</b> '+brl(o.total)+' · <b>Encerrada, sem cobrança pendente.</b></p>'+(o.rejectionReason?'<p>Motivo: '+esc(o.rejectionReason)+'</p>':''):'<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal mínimo: <b>'+brl(f.depositDue)+'</b> · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>')+
   '<div class="record-actions">'+(open?(!depositOk?'<button class="btn small primary" data-season-settle="'+esc(o.id)+'" data-stage="DEPOSIT">💚 Confirmar sinal recebido</button>':'<span class="badge good">✅ Sinal confirmado</span>')+
   (depositOk?'<button class="btn small gold" data-season-settle="'+esc(o.id)+'" data-stage="BALANCE">'+(balanceOk?'📦 Confirmar entrega (já quitado)':'💰 Confirmar saldo na entrega')+'</button>':'')+
@@ -3045,7 +3050,7 @@ function bind(){
  });
  E('refreshBtn').addEventListener('click',async()=>{
   const tab=st.view,btn=E('refreshBtn');
-  const action={sales:loadSales,operations:loadOpsAudit,fichas:loadFichas,merch:loadMerch,cashbacks:loadCashbacks,coupons:loadCoupons,blackfriday:loadBlackFriday,sazonais:async()=>{await loadSeasonAdmin();if(st.seasonAdminTab==='orders')await seasonLoadOrders()},financeiro:()=>window.CaseirinhoFinance?.load?.(),receivables:()=>{const key=E('receivables')?.querySelector('.cw-tab.active')?.dataset.area;return key==='debts'?window.CaseirinhoDevedores?.load?.():key==='convenios'?window.CaseirinhoConvenios?.load?.(true):window.CaseirinhoReceivables?.load?.(true)},carts:()=>window.CaseirinhoCartRecovery?.load?.(false),settings:()=>window.CaseirinhoStoreHoursAdmin?.load?.()}[tab];
+  const action={sales:loadSales,operations:loadOpsAudit,fichas:loadFichas,merch:loadMerch,cashbacks:loadCashbacks,coupons:loadCoupons,blackfriday:loadBlackFriday,sazonais:async()=>{await loadSeasonAdmin();if(st.seasonAdminTab==='orders')await seasonLoadOrders()},financeiro:()=>window.CaseirinhoFinance?.load?.(),receivables:()=>{const key=E('receivables')?.querySelector('.cw-tab.active')?.dataset.area;return key==='accounts'?window.CaseirinhoCustomerAccounts?.load?.():key==='debts'?window.CaseirinhoDevedores?.load?.():key==='convenios'?window.CaseirinhoConvenios?.load?.(true):window.CaseirinhoReceivables?.load?.(true)},carts:()=>window.CaseirinhoCartRecovery?.load?.(false),settings:()=>window.CaseirinhoStoreHoursAdmin?.load?.()}[tab];
   if(!action)return loadAll();
   btn.disabled=true;try{await action()}finally{btn.disabled=false;}
  });
@@ -3157,6 +3162,7 @@ window.CaseirinhoCategoryBridge={
  }
 };
 window.CaseirinhoInsightsReceivablesBridge={api,nav,modal,hideModal};
+window.CaseirinhoCreditBridge={update:(code,o)=>{for(const rows of [st.orders,window.__customerOrders||[]])for(const x of rows){if(s(x.code)===s(code)){x.fiado=o.fiado;x.receivables={totalCents:o.totalCents,receivedCents:o.receivedCents,balanceCents:o.balanceCents,status:o.paymentStatus};}}if(st.view==='orders')renderOrders();}};
 window.CaseirinhoInsightsStockBridge={api,report:()=>st.sales,refresh:loadSales,refreshCatalog:async()=>{const data=await api('catalog');st.catalog=data.items||st.catalog;if(st.view==='products')renderProducts()}};
 if(document.readyState==='complete')init();else document.addEventListener('DOMContentLoaded',init,{once:true});
 })();
