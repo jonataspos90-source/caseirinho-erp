@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="./cart-recovery.css?v=20261122-3">
 <link rel="stylesheet" href="./central-viva.css?v=20261130-fast98">
 <style>.fc-check{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0}.fc-check small{display:block;color:var(--mute);margin-top:5px}.fc-check p{margin:5px 0}.fc-choice{min-width:140px;display:grid;gap:4px}.fc-choice select{width:100%;min-height:42px;border:1px solid var(--line);background:white;border-radius:10px;padding:7px;color:var(--ink)}@media(max-width:520px){.fc-check{align-items:stretch;flex-direction:column}.fc-choice{min-width:0}}</style>
+<link rel="stylesheet" href="./controladoria-viva.css?v=20261201-people102">
 </head><body>
 <div class="auth-screen" id="loginScreen">
  <div class="auth"><img src="./icons/icon-192.png" class="auth-logo" alt="Ícone do Caseirinho" width="76" height="76"><p class="eyebrow">Caseirinho Massas Artesanais</p>
@@ -60,7 +61,8 @@
   <button type="button" data-view="financeiro" data-fin-tab="daily">📅 Vendas por dia</button>
   <button type="button" data-view="financeiro" data-fin-tab="reports">📑 Relatórios financeiros</button>
   <button type="button" data-view="financeiro" data-fin-tab="dre">📊 DRE por competência</button>
-  <button type="button" data-view="financeiro" data-fin-tab="closing">🔒 Fechamento &amp; Controladoria</button>
+  <button type="button" data-view="financeiro" data-fin-tab="statements">🧾 Holerites &amp; Recibos</button>
+<button type="button" data-view="financeiro" data-fin-tab="closing">🔒 Fechamento &amp; Controladoria</button>
  <button type="button" data-view="menu">🍝 Cardápio</button>
  <button type="button" data-view="requests">🔔 Solicitações <span id="requestCount" class="num" hidden>0</span></button>
  <button type="button" data-view="settings">⚙️ Configurações</button>
@@ -323,6 +325,10 @@
   <p class="notice">Vendas do aplicativo e do ERP são importadas automaticamente. Registre manualmente apenas receitas que não constem nelas.</p>
  </article>
 </div>
+<div id="finStatementsPanel" class="fin-panel" hidden>
+ <article class="card ctrl-hero"><div><span class="eyebrow">PESSOAS • PAGAMENTOS MENSAIS</span><h2>🧾 Holerites &amp; Recibos</h2><p>Extrato de pagamentos semanais e alimentação, consolidado por competência. Nenhuma nova baixa é realizada.</p></div></article>
+ <article class="card"><div class="toolbar"><label>Funcionário <select id="esEmployee" aria-label="Funcionário"></select></label><button type="button" class="btn" id="esReload">↻ Atualizar</button><button type="button" class="btn primary" id="esPdf" disabled>⬇ Gerar PDF</button></div><div class="notice" id="esStatus" role="status">Selecione a competência.</div>
+ <div id="esPreview" hidden><div class="es-company"><img src="./icons/icon-192.png" alt="Caseirinho"><div><h3 id="esCompany"></h3><p id="esAddress"></p><b id="esName"></b> · <span id="esMonth"></span></div></div><div class="grid stats" id="esKpis"></div><p id="esOther"></p><p id="esPaid"></p><h3>📅 Extrato de pagamentos e benefícios</h3><div class="table-wrap"><table class="table" style="min-width:650px"><thead><tr><th>Descrição</th><th>Competência</th><th>Pagamento</th><th>Forma</th><th>Situação</th><th>Valor</th></tr></thead><tbody id="esRows"></tbody></table></div><p class="notice">Recibo gerencial interno. Alimentação inclui consumo de produtos. Valores pagos não representam nova obrigação. Não substitui folha oficial ou comprovante bancário.</p></div></article></div>
 <div id="finClosingPanel" class="fin-panel" hidden>
  <article class="card"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px"><div><span class="eyebrow">Caseirinho Controladoria</span><h2>📅 Fechamento de competência</h2><p id="fcResult"></p></div><span id="fcState" class="badge warn">Aguardando consulta</span></div>
  <div class="toolbar"><button id="fcReload" type="button" class="btn">↻ Conferir dados do mês</button></div><div id="fcStatus" class="notice" role="status">Selecione a competência.</div><div id="fcKpis" class="grid stats"></div><details style="margin-bottom:15px"><summary style="cursor:pointer;font-weight:750;color:var(--green)">📋 Ver composição do resultado gerencial</summary><div class="table-wrap"><table class="table"><thead><tr><th>Descrição</th><th>Valor</th></tr></thead><tbody id="fcDreRows"></tbody></table></div></details><div id="fcDrift" class="notice error" hidden></div>
@@ -822,8 +828,9 @@
 <script src="./cashback-pending-erp.js?v=1" defer></script>
 <script src="./order-reject.js?v=4" defer></script>
 <script src="./operations-recovery.js?v=1" defer></script>
-<script src="./financeiro.js?v=20261201-close101" defer></script>
-<script src="./finance-closing.js?v=20261201-close101" defer></script>
+<script src="./financeiro.js?v=20261201-people102" defer></script>
+<script src="./finance-closing.js?v=20261201-people102" defer></script>
+<script src="./employee-statements.js?v=20261201-people102" defer></script>
 <script src="./vendor/jsqr.js?v=1.4.0" defer></script>
 <script src="./financeiro-leitor-nfce.js?v=20261130-1" defer></script>
 <script src="./platform-sales.js?v=20261110-platform-1" defer></script>
