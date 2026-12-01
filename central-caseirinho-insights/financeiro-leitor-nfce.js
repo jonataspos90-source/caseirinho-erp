@@ -3,7 +3,19 @@
 const E=id=>document.getElementById(id), form=E('finEntryForm');if(!form)return;
 const block=document.createElement('section');block.className='notice';block.style.cssText='margin:12px 0;padding:14px;border:1px solid #97b9a4;background:#f1f8f3;border-radius:12px';
 block.innerHTML='<h3 style="margin:0 0 8px">📷 Importar cupom fiscal por QR Code</h3><p style="margin:0 0 10px">Leia o QR da NFC-e, importe os dados e classifique a compra antes de salvar.</p><div class="toolbar"><button type="button" class="btn primary" id="nfCamera">📷 Ler QR Code</button><button type="button" class="btn" id="nfPhoto">🖼️ Ler foto</button><button type="button" class="btn" id="nfXmlBtn">📄 Importar XML</button></div><input id="nfPhotoFile" type="file" accept="image/*" hidden><input id="nfXmlFile" type="file" accept=".xml,text/xml,application/xml" hidden><div id="nfPreview" hidden><video id="nfVideo" muted playsinline style="width:100%;max-width:420px;max-height:340px;background:#15251d;border-radius:8px"></video><button type="button" class="btn" id="nfStop">Fechar câmera</button></div><label style="display:block;margin-top:10px">Ou cole o link do QR Code fiscal<input id="nfLink" type="url" placeholder="https://www.nfce.fazenda.sp.gov.br/qrcode?p=..." style="width:100%"></label><div class="toolbar"><button type="button" class="btn" id="nfLookup">Consultar nota</button><a id="nfPortal" target="_blank" rel="noopener noreferrer" hidden>Abrir consulta no portal oficial</a></div><label style="display:block">Classificação do lançamento<select id="nfClassification" style="width:100%"><option value="">Selecione a classificação</option><option value="COMPRA_REVENDA|PRODUTOS_REVENDA">Mercadorias para revenda</option><option value="CUSTO_PRODUCAO|INGREDIENTES">Matéria-prima / ingredientes</option><option value="CUSTO_PRODUCAO|EMBALAGENS_PRODUCAO">Embalagens</option><option value="CUSTO_PRODUCAO|OUTROS_CUSTOS">Outros custos de produção</option><option value="DESPESA_VARIAVEL|OUTRAS_VARIAVEIS">Despesa operacional / outros</option><option value="DESPESA_VARIAVEL|MANUTENCAO">Manutenção</option><option value="DESPESA_VARIAVEL|FRETE_ENTREGAS">Fretes / entregas</option><option value="DESPESA_FIXA|OUTRAS_FIXAS">Outras despesas fixas</option><option value="TRIBUTO|IMPOSTOS">Impostos e taxas</option></select></label><div id="nfStatus" role="status" aria-live="polite" style="margin-top:8px">Nenhuma nota lida.</div><button type="button" id="nfApply" class="btn primary" disabled style="margin-top:10px">Preencher lançamento</button>';
-form.before(block);
+const details=document.createElement('details');details.className='fin-import-details';details.hidden=true;
+const summary=document.createElement('summary');summary.textContent='📷 Importar cupom fiscal (QR Code, foto ou XML)';details.append(summary,block);form.before(details);
+const classifications=[...E('nfClassification').options].map(o=>({value:o.value,label:o.textContent}));
+let contextKind=null;
+window.addEventListener('caseirinho:finance-entry-context',event=>{
+ contextKind=event.detail?.kind||null;stop();record=null;details.open=false;E('nfLink').value='';E('nfPortal').hidden=true;status('Nenhuma nota lida.');
+ const allowed=classifications.filter(o=>!o.value||o.value.split('|')[0]===contextKind);
+ details.hidden=allowed.length<=1;
+ const select=E('nfClassification');select.replaceChildren(...allowed.map(o=>new Option(o.label,o.value)));
+ if(allowed.length===2)select.value=allowed[1].value;
+ refresh();
+});
+details.addEventListener('toggle',()=>{if(!details.open)stop();});
 const status=t=>{E('nfStatus').textContent=t;};
 let stream=null,run=0,record=null,busy=false;
 const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -42,6 +54,7 @@ E('nfApply').onclick=()=>{
  if(!record||busy||!E('nfClassification').value)return;
  if(E('finSave').textContent.includes('Atualizar')){status('Conclua ou cancele a edição existente antes de importar uma nova nota.');return;}
  const [kind,category]=E('nfClassification').value.split('|');
+ if(kind!==contextKind||kind!==E('finKind').value){status('Selecione a classificação correspondente ao módulo atual.');return;}
  E('finKind').value=kind;E('finKind').dispatchEvent(new Event('change',{bubbles:true}));E('finCategory').value=category;E('finCategory').dispatchEvent(new Event('change',{bubbles:true}));
  E('finSupplier').value=(record.supplier||'').slice(0,140);E('finAmount').value=record.amount?Number(record.amount).toFixed(2):'';
  E('finDescription').value=('Compra fiscal'+(record.supplier?' — '+record.supplier:'')).slice(0,180);
@@ -49,6 +62,6 @@ E('nfApply').onclick=()=>{
  E('finRepeat').checked=false;E('finStatus').value='PENDENTE';E('finStatus').dispatchEvent(new Event('change',{bubbles:true}));
  const ref='Chave fiscal: '+record.key+(record.cnpj?' | CNPJ: '+record.cnpj:'');E('finNotes').value=ref.slice(0,500);
  status('Lançamento preenchido. Confira a razão social, valor, competência e situação de pagamento. Nada foi salvo.');
- record=null;refresh();form.scrollIntoView({behavior:'smooth',block:'start'});(E('finAmount').value?E('finSupplier'):E('finAmount')).focus({preventScroll:true});
+ record=null;refresh();details.open=false;form.scrollIntoView({behavior:'smooth',block:'start'});(E('finAmount').value?E('finSupplier'):E('finAmount')).focus({preventScroll:true});
 };
 })();
