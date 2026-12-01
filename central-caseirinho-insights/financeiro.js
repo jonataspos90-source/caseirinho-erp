@@ -43,7 +43,7 @@ function showSelectedCompetence(){
  return month;
 }
 function clearPreviousMonthData(month){
- state.data=null;
+ state.data=null;state.dataToken='';state.loadedAt=0;
  const containers=['finKpis','finDre','finRevenueKpis','finRevenueList','finDaily','finDailyInfo',
   'finEntries','finFixed','finPayroll','finPayrollKpis','finEmployeeExpenseKpis',
   'finEmployeeExpenseList','finAssets'];
@@ -51,7 +51,7 @@ function clearPreviousMonthData(month){
  const loaded=el('finLoadedMonth');
  if(loaded)loaded.textContent='Consultando competência '+monthLabel(month)+'…';
 }
-const state={data:null,month:'',tab:'entries',editing:null,loading:false,dailyRange:null,dailyData:null,dailyLoading:false,employeePriceBasis:'CUSTO',employeeBasisLoaded:false,employeeProducts:[],loadedMonth:'',pendingReload:false,userSelectedMonth:false};
+const state={data:null,month:'',tab:'entries',editing:null,loading:false,dailyRange:null,dailyData:null,dailyLoading:false,employeePriceBasis:'CUSTO',employeeBasisLoaded:false,employeeProducts:[],loadedMonth:'',pendingReload:false,userSelectedMonth:false,dataToken:'',loadedAt:0};
 function session(){
  try{const x=JSON.parse(sessionStorage.getItem(KEY)||'{}');return x.token&&Number(x.expiresAt)>Date.now()+10000?x.token:'';}catch(_){return ''}
 }
@@ -267,8 +267,13 @@ function edit(id){
  el('finRepeat').checked=x.repeatMonthly===true;el('finSave').textContent='💾 Atualizar lançamento';
  setTab('entries');el('finDescription').focus();
 }
+function loadOnOpen(){
+ const month=showSelectedCompetence(),token=session();
+ if(token&&state.dataToken===token&&state.loadedMonth===month&&state.data?.month===month&&Date.now()-state.loadedAt<60000){render();return;}
+ return load();
+}
 async function load(){
- const month=showSelectedCompetence();
+ const month=showSelectedCompetence(),token=session();
  // When another month is selected during a request, its previous results must never appear.
  if(state.loading){
   if(state.month===month&&!state.pendingReload)return;
@@ -277,11 +282,12 @@ async function load(){
   message('Consultando '+monthLabel(month)+'…');
   return;
  }
- if(!session()){message('Entre com seu usuário e senha do ERP antes de consultar o Financeiro.',true);return;}
+ if(!token){clearPreviousMonthData(month);message('Entre com seu usuário e senha do ERP antes de consultar o Financeiro.',true);return;}
  state.loading=true;
+ const same=state.dataToken===token&&state.loadedMonth===month&&state.data?.month===month;
  state.month=month;
- state.loadedMonth='';
- clearPreviousMonthData(month);
+ if(!same){state.loadedMonth='';clearPreviousMonthData(month);}
+ else{const loaded=el('finLoadedMonth');if(loaded)loaded.textContent='Atualizando '+monthLabel(month)+' • mostrando a última consulta confirmada.';}
  el('finRefresh').disabled=true;
  message('Consultando vendas e lançamentos de '+monthLabel(month)+'…');
  // O catálogo de consumo não depende do fechamento mensal ou do DRE.
@@ -291,11 +297,11 @@ async function load(){
   // No cached or previous-month data may be used as a substitute for this response.
   const response=await api('/overview?month='+encodeURIComponent(month));
   if(response.month!==month)throw Error('A API retornou a competência '+String(response.month||'desconhecida')+' em vez de '+month+'.');
-  if(selectedCompetence()!==month){
+  if(session()!==token||selectedCompetence()!==month){
    state.pendingReload=true;
    return;
   }
-  state.data=response;
+  state.data=response;state.dataToken=token;state.loadedAt=Date.now();
   state.loadedMonth=month;
   // Draw validated month data first; loading employee settings must not block DRE.
   render();
@@ -327,7 +333,7 @@ async function load(){
 }
 
 function render(){
- const data=state.data;if(!data||data.month!==state.month||state.loadedMonth!==state.month)return;
+ const data=state.data;if(!data||state.dataToken!==session()||data.month!==state.month||state.loadedMonth!==state.month)return;
  const d=data.summary||{},days=currentDailyDays(),entries=data.entries||[];
  el('finKpis').innerHTML=[
   kpi('✅','Vendas realizadas (App + ERP)',money(d.confirmedCents),number(d.orders)+' pedido(s) concluído(s)'),
@@ -582,6 +588,6 @@ function bind(){
   if(b.dataset.finRepeat)repeat(b.dataset.finRepeat);
  });
 }
-window.CaseirinhoFinance={load,setTab,updateSidebar,reconcile:reconcileMonth,ensureCurrentMonth};
+window.CaseirinhoFinance={load,loadOnOpen,setTab,updateSidebar,reconcile:reconcileMonth,ensureCurrentMonth};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
 })();
