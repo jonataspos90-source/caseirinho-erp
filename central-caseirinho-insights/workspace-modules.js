@@ -16,7 +16,7 @@ const configs=[
  {root:'receivables',name:'Conta Cliente',items:[
   {key:'debts',label:'👤 Saldos de clientes',elements:['#debtPanel']},
   {key:'convenios',label:'🧾 Convênios e duplicatas',elements:['#convenioPanel']},
-  {key:'orders',label:'💳 Vendas e recebimentos',elements:['#receivables > .card:not(.debt-panel)','#receivables > .notice:last-child']}
+  {key:'orders',label:'💳 Vendas e recebimentos',elements:['#receivableFeedback','#receivableStats','#receivables > .card:not(.debt-panel)','#receivables > .notice:last-child']}
  ]}
 ];
 function setup(config){
@@ -40,16 +40,22 @@ function setup(config){
  }
  const head=root.querySelector(':scope > .section-head');
  if(head)head.insertAdjacentElement('afterend',tabs);else root.prepend(tabs);
- function choose(key){
+ function choose(key,load=true){
   if(!screens.has(key))return;
   for(const [name,element] of screens)element.hidden=name!==key;
   tabs.querySelectorAll('button').forEach(b=>{const active=b.dataset.area===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});
   try{sessionStorage.setItem('caseirinho-cw-'+config.root,key)}catch(_){}
+  if(load&&root.classList.contains('active')){
+   if(config.root==='receivables'){const action={debts:()=>window.CaseirinhoDevedores?.load?.(),convenios:()=>window.CaseirinhoConvenios?.load?.(),orders:()=>window.CaseirinhoReceivables?.load?.(true)}[key];action?.();}
+   if(config.root==='sales'&&key==='profit')window.CaseirinhoSalesMargins?.render?.();
+   if(config.root==='sales'&&key==='stock')window.CaseirinhoSalesStockLevels?.render?.();
+  }
  }
  tabs.addEventListener('click',e=>{const button=e.target.closest('button[data-area]');if(button)choose(button.dataset.area)});
  let initial=config.items[0].key;
  try{const stored=sessionStorage.getItem('caseirinho-cw-'+config.root);if(screens.has(stored))initial=stored}catch(_){}
- choose(initial);
+ choose(initial,false);
+ root.addEventListener('caseirinho:workspace-open',()=>choose(tabs.querySelector('.active')?.dataset.area||initial));
  // Ações que abrem um item específico nunca deixam o cliente em uma aba escondida.
  if(config.root==='products'){
   root.querySelector('#createProduct')?.addEventListener('click',()=>choose('catalog'));
@@ -61,6 +67,6 @@ function setup(config){
  }
  // Gráficos e contadores permanecem na raiz, visíveis independentemente do submódulo.
 }
-function init(){configs.forEach(setup)}
+function init(){configs.forEach(setup);document.dispatchEvent(new Event('caseirinho:workspaces-ready'))}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
