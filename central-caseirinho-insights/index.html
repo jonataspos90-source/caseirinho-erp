@@ -11,6 +11,7 @@
 <style>.fc-check{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0}.fc-check small{display:block;color:var(--mute);margin-top:5px}.fc-check p{margin:5px 0}.fc-choice{min-width:140px;display:grid;gap:4px}.fc-choice select{width:100%;min-height:42px;border:1px solid var(--line);background:white;border-radius:10px;padding:7px;color:var(--ink)}@media(max-width:520px){.fc-check{align-items:stretch;flex-direction:column}.fc-choice{min-width:0}}</style>
 <link rel="stylesheet" href="./controladoria-viva.css?v=20261201-ctrl103">
 <link rel="stylesheet" href="./central-premium.css?v=20261201-fix106">
+<link rel="stylesheet" href="./seasonal-draw.css?v=20261201-draw110">
 </head><body>
 <div class="auth-screen" id="loginScreen">
  <div class="auth"><div class="auth-brand-premium"><img src="./icons/icon-192.png?v=20261201-brand108" class="auth-logo" alt="Caseirinho" width="88" height="88"><span class="eyebrow">CASEIRINHO MASSAS ARTESANAIS</span><h2>Seu negócio,<br>em movimento.</h2><p>Da cozinha ao resultado: acompanhe sua operação em um único lugar.</p><div class="auth-feature-list"><span>Pedidos e clientes</span><span>Estoque e produção</span><span>Controladoria</span></div></div><div class="auth-content-premium"><h3>Entrar na Central</h3><p>Utilize seu acesso do ERP Caseirinho.</p>
@@ -771,6 +772,17 @@
   </article>
   <div id="seasonCampaignCards"></div>
  </div>
+ <div id="seasonDrawPanel" hidden>
+ <header class="sd-hero"><img src="./icons/icon-192.png?v=20261201-brand108" alt="Caseirinho ERP"><span class="sd-kicker">CASEIRINHO • TRANSPARÊNCIA</span><h2>🍀 Sorteio Oficial</h2><p>Conferência dos números da sorte, registro auditável e apresentação para gravação.</p><button type="button" class="btn" id="sdDemo">▶ Ensaiar apresentação (demonstração)</button></header>
+ <article class="card sd-card"><h3>Conferência da campanha</h3><div class="toolbar"><select id="sdCampaign" aria-label="Campanha"><option value="">Selecione a campanha</option></select><button type="button" id="sdRefresh" class="btn">↻ Atualizar</button></div>
+ <label><input type="checkbox" id="sdPaid" checked> Prévia: somente encomendas com sinal confirmado (ajuste conforme regulamento)</label>
+ <p class="notice" id="sdStatus" role="status">Selecione uma campanha.</p><div id="sdStats" class="sd-stats"></div><div id="sdNumbers" class="sd-numbers" aria-label="Números de 1 a 100"></div><p>Verde: atribuído · Rosa: repetido · Cinza: não atribuído.</p><p id="sdExclusions"></p><p id="sdRecordInfo"></p><p>Hash da lista SHA-256: <span id="sdHash" class="sd-hash"></span></p>
+ <details><summary>Ver lista de participantes (uso administrativo)</summary><div class="table-wrap"><table class="table"><thead><tr><th>Número</th><th>Pedido</th><th>Nome</th><th>Final do telefone</th></tr></thead><tbody id="sdRows"></tbody></table></div></details></article>
+ <article class="card sd-card"><h3>Apuração oficial</h3><p class="notice">Esta versão suporta exclusivamente correspondência exata e única de número conforme regulamento autorizado. Não sorteia números aleatoriamente, não resolve empates e não valida automaticamente a autorização nem a fonte lotérica. Nunca publique demonstrações como resultado real.</p>
+ <form id="sdFreezeForm" class="sd-fields"><label>Certificado SPA/MF<input id="sdCertificate" required maxlength="100"></label><label>Link do regulamento autorizado<input id="sdRegulation" type="url" required maxlength="500" placeholder="https://"></label><label>Referência da extração oficial<input id="sdContest" required maxlength="100"></label><label>Data e horário da extração (horário local)<input id="sdExtraction" type="datetime-local" required></label><label class="sd-wide sd-check"><input id="sdRule" type="checkbox" required> Confirmo que a promoção foi previamente autorizada, que os critérios de participação acima e a correspondência exata e única de 1 a 100 são os previstos no regulamento e que a lista está completa.</label><div class="sd-wide"><button type="submit" id="sdFreeze" class="btn primary" disabled>🔒 Congelar lista</button></div></form>
+ <form id="sdResultForm" class="sd-fields" hidden><label>Número apurado pelo regulamento<input id="sdOfficialNumber" type="number" min="1" max="100" required></label><label>Link da fonte oficial<input id="sdSource" type="url" required maxlength="500"></label><label class="sd-wide">Referência e memória da apuração<input id="sdReference" required maxlength="300"></label><label class="sd-wide sd-check"><input id="sdConfirmResult" type="checkbox" required> Conferi a extração oficial, o cálculo autorizado e a elegibilidade do contemplado.</label><div class="sd-wide"><button id="sdRecord" class="btn primary" type="submit">Registrar resultado definitivo</button></div></form>
+ <p>Número apurado: <strong id="sdResultNumber">—</strong></p><button type="button" class="btn primary" id="sdPresent" hidden>🎬 Modo apresentação do resultado</button><p class="subtitle">Antes de divulgar nome e final do telefone, verifique a base legal e as condições de divulgação previstas no regulamento.</p></article>
+ </div><div id="sdStage" hidden role="dialog" aria-modal="true" aria-label="Apresentação do resultado"><button type="button" id="sdExit" class="sd-stage-exit">✕ Sair</button><div class="sd-stage-inner"><img class="sd-stage-logo" src="./icons/icon-192.png?v=20261201-brand108" alt="Caseirinho"><div id="sdStageMode" class="sd-stage-mode"></div><h2 id="sdStageTitle" class="sd-stage-title"></h2><p>🍀 Número contemplado</p><div id="sdStageNum" class="sd-stage-num"></div><div id="sdStageName" class="sd-stage-name"></div><div id="sdStagePhone" class="sd-stage-phone"></div><p id="sdStageAudit" class="sd-stage-audit"></p></div></div>
  <div id="seasonOrdersPanel" hidden>
   <div class="toolbar"><input type="search" id="seasonOrderSearch" placeholder="Buscar cliente, campanha ou pedido..."><select id="seasonOrderFilter"><option value="all">Encomendas ativas</option><option value="deposit">⏳ Sinal pendente</option><option value="paid">✅ Sinal confirmado</option><option value="balance">💰 Saldo pendente</option><option value="completed">🎉 Concluídas</option><option value="history">🚫 Rejeitadas / excluídas</option></select><button id="seasonLoadOrders" type="button" class="btn">↻ Atualizar encomendas</button></div>
   <div id="seasonOrderList"></div>
@@ -866,7 +878,8 @@
  <script src="./seasonal-ingredients-planning.js?v=20261119-1" defer></script>
  <script src="./daily-ops-pulse.js?v=20261201-brand108" defer></script>
  
- <script src="./seasonal-workspace.js?v=20261119-1" defer></script>
+ <script src="./seasonal-draw.js?v=20261201-draw110" defer></script>
+ <script src="./seasonal-workspace.js?v=20261201-draw110" defer></script>
  <script src="./home-card-images-admin.js?v=20261119-1" defer></script>
  <script src="./workspace-modules.js?v=20261201-credit107" defer></script>
 <script src="./sales-margin-insights.js?v=20261201-fix106" defer></script>
