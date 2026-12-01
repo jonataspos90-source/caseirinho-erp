@@ -36,3 +36,4 @@ body{background:radial-gradient(ellipse at 90% 0%,#d9f5e9 0,transparent 44%),#f2
 @media(max-width:340px){.cc2-hero-mark{display:none}.cc2-filter .btn{width:100%}#caseirinhoTodayOps button.stat .n{font-size:18px}}
 @media(prefers-reduced-motion:reduce){#caseirinhoTodayOps button.stat{transition:none!important}#caseirinhoTodayOps button.stat:hover{transform:none}}
 }
+@media screen{#caseirinhoTodayOps button.stat .n:where(:not(:empty)){overflow-wrap:anywhere}#caseirinhoTodayOps button.stat .n{max-width:100%}.cc2-status{min-height:35px}#caseirinhoTodayOps .grid.stats>.notice{grid-column:1/-1}}
