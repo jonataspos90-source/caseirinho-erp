@@ -222,8 +222,10 @@ function nav(tab){
  document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===tab));
  const labels={dashboard:'Visão geral',contacts:'CRM e contatos',ranking:'Ranking de acessos',orders:'Pedidos',carts:'Recuperação de Sacolas',operations:'Central Operacional',financeiro:'Financeiro',receivables:'Conta Cliente e Recebimentos',menu:'Cardápio escrito',products:'Produtos e preços',blackfriday:'Black Friday',sazonais:'Encomendas Sazonais',reports:'Relatórios e PDF',sales:'Vendas & Estoque',merch:'Grades e Packs',fichas:'Fichas Técnicas',cashbacks:'Cashback Clientes',coupons:'Cupons e Utilizações',requests:'Solicitações de cardápio',settings:'Configurações'};
  E('pageTitle').textContent=labels[tab]||'Central de Insights';
+ document.body.dataset.centralView=tab;
+ window.dispatchEvent(new CustomEvent('caseirinho:view-changed',{detail:{view:tab}}));
  window.scrollTo({top:0,behavior:'instant'});
- render();
+ try{render()}catch(error){console.error('Falha ao montar módulo',tab,error);toast('Não foi possível exibir todos os dados deste módulo. Toque em Atualizar.',true)}
  if(tab==='dashboard'&&(!st.lastUpdated||Date.now()-st.lastUpdated.getTime()>300000)&&!st.syncing)void loadAll({background:true});
  if(['products','orders','merch','sazonais','menu'].includes(tab)&&st.token){const previous=optionalDashboardRequest; if(previous)void previous.finally(()=>{if(st.view===tab&&st.token)void loadOptionalDashboard(tab)});else void loadOptionalDashboard(tab);}
  if(tab==='sales'){window.CaseirinhoSalesStockLevels?.render?.();if(!st.salesLoaded&&!E('salesRefresh')?.disabled)loadSales()}
@@ -234,9 +236,10 @@ function nav(tab){
  if(tab==='blackfriday'&&!st.bfData)loadBlackFriday();
  if(tab==='sazonais'&&!st.seasonData)loadSeasonAdmin();
  if(tab==='financeiro'){window.CaseirinhoFinance?.ensureCurrentMonth?.();(window.CaseirinhoFinance?.loadOnOpen||window.CaseirinhoFinance?.load)?.();window.CaseirinhoFinance?.updateSidebar?.();}
- if(tab==='receivables')window.CaseirinhoReceivables?.load?.(true);
- if(tab==='receivables')window.CaseirinhoConvenios?.load?.();
- if(tab==='operations')loadOpsAudit();
+ if(tab==='receivables'){
+  const root=E('receivables');if(root?.querySelector('.cw-tabs'))root.dispatchEvent(new Event('caseirinho:workspace-open'));else window.CaseirinhoReceivables?.load?.(true);
+ }
+ if(tab==='operations'&&!E('opsRefresh')?.disabled)loadOpsAudit();
  if(tab==='carts')window.CaseirinhoCartRecovery?.load?.(true);
  if(tab==='settings')window.CaseirinhoStoreHoursAdmin?.load?.();
 }
@@ -431,7 +434,7 @@ function renderRequests(){
 
 async function loadOpsAudit(){
  if(!st.token)return;
- const info=E('opsFeedback'),button=E('opsRefresh');button.disabled=true;info.textContent='Consultando API…';
+ const info=E('opsFeedback'),button=E('opsRefresh');if(button.disabled)return;button.disabled=true;info.textContent='Consultando API…';
  try{
   st.opsData=await api('operations-audit');renderOpsAudit();
   info.className='notice success';info.textContent='Atualizado em '+dt(st.opsData.generatedAt)+'. Pedidos marcados como teste são desconsiderados.';
@@ -3042,7 +3045,7 @@ function bind(){
  });
  E('refreshBtn').addEventListener('click',async()=>{
   const tab=st.view,btn=E('refreshBtn');
-  const action={sales:loadSales,operations:loadOpsAudit,fichas:loadFichas,merch:loadMerch,cashbacks:loadCashbacks,coupons:loadCoupons,blackfriday:loadBlackFriday,sazonais:async()=>{await loadSeasonAdmin();if(st.seasonAdminTab==='orders')await seasonLoadOrders()},financeiro:()=>window.CaseirinhoFinance?.load?.(),receivables:async()=>{await Promise.allSettled([window.CaseirinhoReceivables?.load?.(true),window.CaseirinhoConvenios?.load?.(true)])},carts:()=>window.CaseirinhoCartRecovery?.load?.(false),settings:()=>window.CaseirinhoStoreHoursAdmin?.load?.()}[tab];
+  const action={sales:loadSales,operations:loadOpsAudit,fichas:loadFichas,merch:loadMerch,cashbacks:loadCashbacks,coupons:loadCoupons,blackfriday:loadBlackFriday,sazonais:async()=>{await loadSeasonAdmin();if(st.seasonAdminTab==='orders')await seasonLoadOrders()},financeiro:()=>window.CaseirinhoFinance?.load?.(),receivables:()=>{const key=E('receivables')?.querySelector('.cw-tab.active')?.dataset.area;return key==='debts'?window.CaseirinhoDevedores?.load?.():key==='convenios'?window.CaseirinhoConvenios?.load?.(true):window.CaseirinhoReceivables?.load?.(true)},carts:()=>window.CaseirinhoCartRecovery?.load?.(false),settings:()=>window.CaseirinhoStoreHoursAdmin?.load?.()}[tab];
   if(!action)return loadAll();
   btn.disabled=true;try{await action()}finally{btn.disabled=false;}
  });
