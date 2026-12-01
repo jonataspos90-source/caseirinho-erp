@@ -19,7 +19,7 @@
   const target=$('#ordersTable');if(!target)return;
   const hosts=[...target.querySelectorAll('[data-action="quickAcceptOrder"],[data-action="quickFinishOrder"]')];
   for(const anchor of hosts){
-   const code=codeOf(anchor),container=anchor.parentElement;
+   const code=codeOf(anchor),container=anchor.closest('.order-actions-compact')?.querySelector('.order-more-list')||anchor.parentElement;
    if(!code||!container||container.querySelector('[data-ops-reject]'))continue;
    const row=anchor.closest('tr,.mobile-record'),badge=(row?.matches('tr')?row.querySelectorAll('td')[5]?.textContent:row?.querySelector('.mobile-record-head .badge')?.textContent||'').toUpperCase();
    if(!canReject(badge)||/CONCLUIDO|RETIRADO|ENTREGUE|REJEITADO/.test(badge))continue;
