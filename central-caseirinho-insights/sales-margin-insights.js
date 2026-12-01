@@ -38,9 +38,11 @@ function render(){
  }).join(''):'<tr><td colspan="5">Não há produtos com custo completo. Cadastre ou ajuste as fichas técnicas.</td></tr>';
 }
 function init(){
- mount();
+ mount();render();
+ document.addEventListener('caseirinho:workspaces-ready',()=>{mount();render()});
  document.addEventListener('caseirinho:sales-updated',render);
  document.querySelector('#sales .cw-tabs')?.addEventListener('click',e=>{if(e.target.closest('[data-area="profit"]'))render()});
 }
+window.CaseirinhoSalesMargins={render:()=>{mount();render()}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
