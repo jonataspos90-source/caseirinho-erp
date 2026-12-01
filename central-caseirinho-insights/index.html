@@ -706,7 +706,7 @@
   <div id="seasonCampaignCards"></div>
  </div>
  <div id="seasonOrdersPanel" hidden>
-  <div class="toolbar"><input type="search" id="seasonOrderSearch" placeholder="Buscar cliente, campanha ou pedido..."><select id="seasonOrderFilter"><option value="all">Todas as encomendas</option><option value="deposit">⏳ Sinal pendente</option><option value="paid">✅ Sinal confirmado</option><option value="balance">💰 Saldo pendente</option><option value="completed">🎉 Quitadas</option></select><button id="seasonLoadOrders" type="button" class="btn">↻ Atualizar encomendas</button></div>
+  <div class="toolbar"><input type="search" id="seasonOrderSearch" placeholder="Buscar cliente, campanha ou pedido..."><select id="seasonOrderFilter"><option value="all">Encomendas ativas</option><option value="deposit">⏳ Sinal pendente</option><option value="paid">✅ Sinal confirmado</option><option value="balance">💰 Saldo pendente</option><option value="completed">🎉 Concluídas</option><option value="history">🚫 Rejeitadas / excluídas</option></select><button id="seasonLoadOrders" type="button" class="btn">↻ Atualizar encomendas</button></div>
   <div id="seasonOrderList"></div>
   <article class="card" style="margin-top:16px">
    <h3>🛒 Clientes com encomenda não finalizada <span id="seasonLeadCount" class="badge">0</span></h3>
@@ -789,7 +789,7 @@
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261130-fast99" defer></script>
+<script src="./app.js?v=20261130-seasonclose100" defer></script>
 <script src="./store-hours-admin.js?v=20261116-2" defer></script>
 <script src="./seasonal-merch-admin.js?v=20261117-save-verify1" defer></script>
 <script src="./seasonal-best-deal-admin.js?v=20261116-virtual3" defer></script>
@@ -797,7 +797,7 @@
  <script src="./seasonal-production-report.js?v=20261119-1" defer></script>
  <script src="./seasonal-pcp-workflow.js?v=20261119-1" defer></script>
  <script src="./seasonal-ingredients-planning.js?v=20261119-1" defer></script>
- <script src="./daily-ops-pulse.js?v=20261130-fast98" defer></script>
+ <script src="./daily-ops-pulse.js?v=20261130-seasonclose100" defer></script>
  <script src="./sales-margin-insights.js?v=20261119-1" defer></script>
  <script src="./seasonal-workspace.js?v=20261119-1" defer></script>
  <script src="./home-card-images-admin.js?v=20261119-1" defer></script>
