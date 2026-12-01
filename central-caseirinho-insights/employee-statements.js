@@ -60,7 +60,7 @@ async function download(){
  const x=current(),d=data,t=token();if(!x||!d?.company||x.ambiguous||auth!==t)return;
  const btn=$('esPdf');btn.disabled=true;notice('Gerando PDF no dispositivo…');
  try{
-  const logo=new Image();logo.src='./icons/icon-192.png';await logo.decode();
+  const logo=new Image();logo.src='./icons/icon-192.png?v=20261201-brand108';await logo.decode();
   if(t!==token()||d!==data)return;
   const groups=[];for(let i=0;i<x.lines.length;i+=17)groups.push(x.lines.slice(i,i+17));if(!groups.length)groups.push([]);
   const images=[];

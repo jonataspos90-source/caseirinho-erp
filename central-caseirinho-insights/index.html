@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#075b46"><meta name="description" content="Central Caseirinho Insights — painel administrativo independente de CRM, acessos, pedidos e cardápio.">
 <title>Central Caseirinho | Gestão e Loja</title>
 <link rel="stylesheet" href="./styles.css?v=20261122-month-current83"><link rel="stylesheet" href="./store-hours-admin.css?v=20261116-1"><link rel="stylesheet" href="./season-virtual-packs.css?v=20261116-virtual1"><link rel="stylesheet" href="./financeiro.css?v=20261122-month-current83">
-<link rel="manifest" href="./manifest.webmanifest?v=20261119-central"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.webmanifest?v=20261201-brand108"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=20261201-brand108"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=20261201-brand108"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>.season-images-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px}.season-image-tile{border:1px solid #c9dfd0;padding:8px;border-radius:10px;background:#f8fbf8}.season-image-tile img{height:100px;width:100%;object-fit:cover;border-radius:7px}.season-image-tile .toolbar{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.season-image-tile button{padding:6px 8px}</style> <link rel="stylesheet" href="./seasonal-workspace.css?v=20261119-1">
  <link rel="stylesheet" href="./workspace-modules.css?v=20261119-1">
 <link rel="stylesheet" href="./cart-recovery.css?v=20261122-3">
@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="./central-premium.css?v=20261201-fix106">
 </head><body>
 <div class="auth-screen" id="loginScreen">
- <div class="auth"><div class="auth-brand-premium"><img src="./icons/icon-192.png" class="auth-logo" alt="Caseirinho" width="88" height="88"><span class="eyebrow">CASEIRINHO MASSAS ARTESANAIS</span><h2>Seu negócio,<br>em movimento.</h2><p>Da cozinha ao resultado: acompanhe sua operação em um único lugar.</p><div class="auth-feature-list"><span>Pedidos e clientes</span><span>Estoque e produção</span><span>Controladoria</span></div></div><div class="auth-content-premium"><h3>Entrar na Central</h3><p>Utilize seu acesso do ERP Caseirinho.</p>
+ <div class="auth"><div class="auth-brand-premium"><img src="./icons/icon-192.png?v=20261201-brand108" class="auth-logo" alt="Caseirinho" width="88" height="88"><span class="eyebrow">CASEIRINHO MASSAS ARTESANAIS</span><h2>Seu negócio,<br>em movimento.</h2><p>Da cozinha ao resultado: acompanhe sua operação em um único lugar.</p><div class="auth-feature-list"><span>Pedidos e clientes</span><span>Estoque e produção</span><span>Controladoria</span></div></div><div class="auth-content-premium"><h3>Entrar na Central</h3><p>Utilize seu acesso do ERP Caseirinho.</p>
  <form id="loginForm" autocomplete="on">
  <label for="erpUsername">👤 Usuário do ERP</label>
  <input id="erpUsername" name="username" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" autocomplete="username" placeholder="Digite seu usuário" required>
@@ -33,7 +33,7 @@
 </div>
 <div class="layout">
 <aside class="side">
- <div class="brand"><span class="emblem"><img src="./icons/icon-192.png" width="42" height="42" alt=""></span><span><b>Caseirinho</b><small>Central Insights</small></span></div>
+ <div class="brand"><span class="emblem"><img src="./icons/icon-192.png?v=20261201-brand108" width="42" height="42" alt=""></span><span><b>Caseirinho</b><small>Central Insights</small></span></div>
  <div class="central-nav-search"><span aria-hidden="true">⌕</span><input type="search" id="centralMenuSearch" aria-label="Buscar módulo" placeholder="Buscar módulo…"><button type="button" id="centralMenuClear" aria-label="Limpar busca" hidden>×</button></div>
 <button type="button" id="centralMenuToggle" aria-expanded="false" aria-controls="centralMainNav">☰ Módulos</button>
 <nav class="nav" id="centralMainNav" aria-label="Seções">
@@ -338,7 +338,7 @@
 <div id="finStatementsPanel" class="fin-panel" hidden>
  <article class="card ctrl-hero"><div><span class="eyebrow">PESSOAS • PAGAMENTOS MENSAIS</span><h2>🧾 Holerites &amp; Recibos</h2><p>Extrato de pagamentos semanais e alimentação, consolidado por competência. Nenhuma nova baixa é realizada.</p></div></article>
  <article class="card"><div class="toolbar"><label>Funcionário <select id="esEmployee" aria-label="Funcionário"></select></label><button type="button" class="btn" id="esReload">↻ Atualizar</button><button type="button" class="btn primary" id="esPdf" disabled>⬇ Gerar PDF</button></div><div class="notice" id="esStatus" role="status">Selecione a competência.</div>
- <div id="esPreview" hidden><div class="es-company"><img src="./icons/icon-192.png" alt="Caseirinho"><div><h3 id="esCompany"></h3><p id="esAddress"></p><b id="esName"></b> · <span id="esMonth"></span></div></div><div class="grid stats" id="esKpis"></div><p id="esOther"></p><p id="esPaid"></p><h3>📅 Extrato de pagamentos e benefícios</h3><div class="table-wrap"><table class="table" style="min-width:650px"><thead><tr><th>Descrição</th><th>Competência</th><th>Pagamento</th><th>Forma</th><th>Situação</th><th>Valor</th></tr></thead><tbody id="esRows"></tbody></table></div><p class="notice">Recibo gerencial interno. Alimentação inclui consumo de produtos. Valores pagos não representam nova obrigação. Não substitui folha oficial ou comprovante bancário.</p></div></article></div>
+ <div id="esPreview" hidden><div class="es-company"><img src="./icons/icon-192.png?v=20261201-brand108" alt="Caseirinho"><div><h3 id="esCompany"></h3><p id="esAddress"></p><b id="esName"></b> · <span id="esMonth"></span></div></div><div class="grid stats" id="esKpis"></div><p id="esOther"></p><p id="esPaid"></p><h3>📅 Extrato de pagamentos e benefícios</h3><div class="table-wrap"><table class="table" style="min-width:650px"><thead><tr><th>Descrição</th><th>Competência</th><th>Pagamento</th><th>Forma</th><th>Situação</th><th>Valor</th></tr></thead><tbody id="esRows"></tbody></table></div><p class="notice">Recibo gerencial interno. Alimentação inclui consumo de produtos. Valores pagos não representam nova obrigação. Não substitui folha oficial ou comprovante bancário.</p></div></article></div>
 <div id="finLossesPanel" class="fin-panel" hidden>
  <article class="card ctrl-hero"><span class="eyebrow">CASEIRINHO • ESTOQUE E CONTROLADORIA</span><h2>🗑️ Perdas e Descartes</h2><p>Registre o descarte físico de qualquer produto cadastrado e acompanhe o custo da perda no mês.</p></article>
  <article class="card"><div class="toolbar"><button class="btn" type="button" id="lossRefresh">↻ Atualizar</button></div><div id="lossStatus" class="notice" role="status">Selecione a competência.</div>
@@ -357,7 +357,7 @@
 <div id="finClosingPanel" class="fin-panel fc-premium" hidden>
  <header class="fc-hero">
   <div class="fc-hero-copy"><span class="fc-kicker">CASEIRINHO • INTELIGÊNCIA FINANCEIRA</span><h2>Controladoria<span class="fc-hero-dot">.</span></h2><p>Do fechamento do mês à visão de crescimento do negócio.</p><div class="fc-hero-meta"><span id="fcPeriod" class="fc-period">Competência selecionada</span><span id="fcState" class="badge warn">Aguardando consulta</span></div><p id="fcResult" class="fc-result-note"></p></div>
-  <div class="fc-hero-brand"><img src="./icons/icon-192.png" alt="Caseirinho"></div>
+  <div class="fc-hero-brand"><img src="./icons/icon-192.png?v=20261201-brand108" alt="Caseirinho"></div>
   <div class="fc-hero-actions"><button id="fcReload" type="button" class="btn">↻ Conferir dados do mês</button><a href="#fcReview" class="btn">↓ Conferência</a><a href="#fcAnnual" class="btn">↗ Evolução anual</a></div>
  </header>
  <div id="fcStatus" class="notice fc-status-line" role="status">Selecione a competência.</div>
@@ -864,7 +864,7 @@
  <script src="./seasonal-production-report.js?v=20261119-1" defer></script>
  <script src="./seasonal-pcp-workflow.js?v=20261119-1" defer></script>
  <script src="./seasonal-ingredients-planning.js?v=20261119-1" defer></script>
- <script src="./daily-ops-pulse.js?v=20261201-fix106" defer></script>
+ <script src="./daily-ops-pulse.js?v=20261201-brand108" defer></script>
  
  <script src="./seasonal-workspace.js?v=20261119-1" defer></script>
  <script src="./home-card-images-admin.js?v=20261119-1" defer></script>
@@ -879,7 +879,7 @@
 <script src="./financeiro.js?v=20261201-loss104" defer></script>
 <script src="./finance-closing.js?v=20261201-loss104" defer></script>
 <script src="./finance-losses.js?v=20261201-fix106" defer></script>
-<script src="./employee-statements.js?v=20261201-people102" defer></script>
+<script src="./employee-statements.js?v=20261201-brand108" defer></script>
 
 <script src="./financeiro-leitor-nfce.js?v=20261201-premium105" defer></script>
 <script src="./platform-sales.js?v=20261110-platform-1" defer></script>
