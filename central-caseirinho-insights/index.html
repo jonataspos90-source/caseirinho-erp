@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="./central-viva.css?v=20261130-fast98">
 <style>.fc-check{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0}.fc-check small{display:block;color:var(--mute);margin-top:5px}.fc-check p{margin:5px 0}.fc-choice{min-width:140px;display:grid;gap:4px}.fc-choice select{width:100%;min-height:42px;border:1px solid var(--line);background:white;border-radius:10px;padding:7px;color:var(--ink)}@media(max-width:520px){.fc-check{align-items:stretch;flex-direction:column}.fc-choice{min-width:0}}</style>
 <link rel="stylesheet" href="./controladoria-viva.css?v=20261201-ctrl103">
-<link rel="stylesheet" href="./central-premium.css?v=20261201-premium105">
+<link rel="stylesheet" href="./central-premium.css?v=20261201-fix106">
 </head><body>
 <div class="auth-screen" id="loginScreen">
  <div class="auth"><div class="auth-brand-premium"><img src="./icons/icon-192.png" class="auth-logo" alt="Caseirinho" width="88" height="88"><span class="eyebrow">CASEIRINHO MASSAS ARTESANAIS</span><h2>Seu negócio,<br>em movimento.</h2><p>Da cozinha ao resultado: acompanhe sua operação em um único lugar.</p><div class="auth-feature-list"><span>Pedidos e clientes</span><span>Estoque e produção</span><span>Controladoria</span></div></div><div class="auth-content-premium"><h3>Entrar na Central</h3><p>Utilize seu acesso do ERP Caseirinho.</p>
@@ -35,7 +35,8 @@
 <aside class="side">
  <div class="brand"><span class="emblem"><img src="./icons/icon-192.png" width="42" height="42" alt=""></span><span><b>Caseirinho</b><small>Central Insights</small></span></div>
  <div class="central-nav-search"><span aria-hidden="true">⌕</span><input type="search" id="centralMenuSearch" aria-label="Buscar módulo" placeholder="Buscar módulo…"><button type="button" id="centralMenuClear" aria-label="Limpar busca" hidden>×</button></div>
-<nav class="nav" aria-label="Seções">
+<button type="button" id="centralMenuToggle" aria-expanded="false" aria-controls="centralMainNav">☰ Módulos</button>
+<nav class="nav" id="centralMainNav" aria-label="Seções">
  <span class="nav-group-title">VISÃO GERAL</span>
  <button type="button" class="active" data-view="dashboard">📊 Visão geral</button>
  <button type="button" data-view="operations">🩺 Central Operacional</button>
@@ -853,8 +854,8 @@
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261201-premium105b" defer></script>
-<script src="./central-premium.js?v=20261201-premium105" defer></script>
+<script src="./app.js?v=20261201-fix106" defer></script>
+<script src="./central-premium.js?v=20261201-fix106" defer></script>
 <script src="./store-hours-admin.js?v=20261116-2" defer></script>
 <script src="./seasonal-merch-admin.js?v=20261117-save-verify1" defer></script>
 <script src="./seasonal-best-deal-admin.js?v=20261116-virtual3" defer></script>
@@ -862,11 +863,12 @@
  <script src="./seasonal-production-report.js?v=20261119-1" defer></script>
  <script src="./seasonal-pcp-workflow.js?v=20261119-1" defer></script>
  <script src="./seasonal-ingredients-planning.js?v=20261119-1" defer></script>
- <script src="./daily-ops-pulse.js?v=20261201-premium105" defer></script>
- <script src="./sales-margin-insights.js?v=20261119-1" defer></script>
+ <script src="./daily-ops-pulse.js?v=20261201-fix106" defer></script>
+ 
  <script src="./seasonal-workspace.js?v=20261119-1" defer></script>
  <script src="./home-card-images-admin.js?v=20261119-1" defer></script>
- <script src="./workspace-modules.js?v=20261119-1" defer></script>
+ <script src="./workspace-modules.js?v=20261201-fix106" defer></script>
+<script src="./sales-margin-insights.js?v=20261201-fix106" defer></script>
 <script src="./category-manager.js?v=20261110-1" defer></script>
 <script defer>document.addEventListener('DOMContentLoaded',()=>{document.getElementById('seasonExistingPublish')?.addEventListener('click',()=>document.getElementById('seasonSave')?.click());});</script>
 <script src="./sales-stock-levels.js?v=43-stock-visible" defer></script>
@@ -875,7 +877,7 @@
 <script src="./operations-recovery.js?v=1" defer></script>
 <script src="./financeiro.js?v=20261201-loss104" defer></script>
 <script src="./finance-closing.js?v=20261201-loss104" defer></script>
-<script src="./finance-losses.js?v=20261201-loss104" defer></script>
+<script src="./finance-losses.js?v=20261201-fix106" defer></script>
 <script src="./employee-statements.js?v=20261201-people102" defer></script>
 
 <script src="./financeiro-leitor-nfce.js?v=20261201-premium105" defer></script>
