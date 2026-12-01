@@ -41,17 +41,28 @@ async function load(force=false){
  const k=token+'|'+m;if(loading&&key===k)return;const n=++run;key=k;loading=true;
  if(session!==token){products=[];history=[];loadedAt=0;requestId='';requestSignature='';session=token;}
  $('lossSave').disabled=true;notice('Consultando produtos e perdas de '+m+'…');
- history=[];summary=null;drawHistory(null);
+ history=[];summary=null;drawHistory(null);$('lossCount').textContent='—';$('lossTotal').textContent='—';$('lossUnvalued').textContent='—';$('lossRows').innerHTML='<tr><td colspan="7">Consultando histórico…</td></tr>';
  try{
-  const [p,h]=await Promise.all([(!force&&products.length&&Date.now()-loadedAt<60000)?Promise.resolve({products,today}):api('loss-products'),api('losses?month='+encodeURIComponent(m))]);
-  if(n!==run||token!==auth()||m!==month())return;
-  products=A(p.products);today=p.today;loadedAt=Date.now();history=A(h.losses);summary=h.summary;
-  const type=$('lossType').value,types=[...new Set(products.flatMap(p=>A(p.types)))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
-  $('lossType').innerHTML='<option value="">Todos os tipos</option>'+types.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
-  if(types.includes(type))$('lossType').value=type;
-  $('lossDate').max=today;if(!$('lossDate').value||!$('lossDate').value.startsWith(m))$('lossDate').value=today.startsWith(m)?today:m+'-01';
-  $('lossDate').min=m+'-01';
-  filterProducts();drawHistory(summary);notice('Selecione o produto e confirme a quantidade efetivamente descartada.');
+  const valid=()=>n===run&&token===auth()&&m===month(),errors=[];
+  const pPromise=(!force&&products.length&&Date.now()-loadedAt<60000)?Promise.resolve({products,today}):api('loss-products');
+  const productTask=pPromise.then(p=>{
+   if(!valid())return;
+   if(!Array.isArray(p.products))throw Error('Lista de produtos incompleta');
+   products=A(p.products);today=p.today;loadedAt=Date.now();
+   const type=$('lossType').value,types=[...new Set(products.flatMap(p=>A(p.types)))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+   $('lossType').innerHTML='<option value="">Todos os tipos</option>'+types.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
+   if(types.includes(type))$('lossType').value=type;
+   $('lossDate').max=today;if(!$('lossDate').value||!$('lossDate').value.startsWith(m))$('lossDate').value=today.startsWith(m)?today:m+'-01';
+   $('lossDate').min=m+'-01';filterProducts();
+   notice('Produtos disponíveis. Consultando histórico de perdas…');
+  }).catch(e=>{errors.push('Produtos: '+e.message)});
+  const historyTask=api('losses?month='+encodeURIComponent(m)).then(h=>{
+   if(!valid())return;if(!Array.isArray(h.losses)||!h.summary)throw Error('Histórico incompleto');
+   history=A(h.losses);summary=h.summary;drawHistory(summary);
+  }).catch(e=>{errors.push('Histórico: '+e.message)});
+  await Promise.all([productTask,historyTask]);if(!valid())return;
+  notice(errors.length?'Consulta parcial: '+errors.join(' · ')+'. Toque em Atualizar para repetir.':'Selecione o produto e confirme a quantidade efetivamente descartada.',errors.length>0);
+
  }catch(e){if(n===run)notice(e.message,true)}finally{if(n===run)loading=false;}
 }
 async function save(e){
