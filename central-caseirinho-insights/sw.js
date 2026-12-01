@@ -1,20 +1,16 @@
 /* Central Caseirinho Insights — cache SOMENTE de arquivos públicos; nenhuma informação de clientes */
-const CACHE='caseirinho-insights-app-shell-v104-losses-20261201';
-const SHELL=['./','./index.html','./styles.css?v=20261122-month-current83','./app.js?v=20261130-seasonclose100','./cart-recovery.js?v=20261122-3','./cart-recovery.css?v=20261122-3','./store-hours-admin.js?v=20261116-2','./store-hours-admin.css?v=20261116-1','./seasonal-merch-admin.js?v=20261117-save-verify1','./seasonal-best-deal-admin.js?v=20261116-virtual3','./seasonal-bulk-products.js?v=20261129-complete-editor-v91','./season-virtual-packs.css?v=20261116-virtual1','./category-manager.js?v=20261110-1','./sales-stock-levels.js?v=43-stock-visible','./cashback-pending-erp.js?v=1','./order-reject.js?v=4','./financeiro.js?v=20261201-loss104','./finance-closing.js?v=20261201-loss104','./finance-losses.js?v=20261201-loss104','./employee-statements.js?v=20261201-people102','./controladoria-viva.css?v=20261201-ctrl103','./vendor/jsqr.js?v=1.4.0','./financeiro-leitor-nfce.js?v=20261130-1','./platform-sales.js?v=20261110-platform-1','./asset-registry.js?v=20261122-monthly-payment2','./finance-reports.js?v=20261122-month-current83','./rent-recurring.js?v=20261122-1','./conta-cliente-recebimentos.js?v=20261111-2','./financeiro.css?v=20261122-month-current83','./operations-recovery.js?v=1','./manifest.webmanifest?v=20261119-central','./devedores.js?v=20261119-1','./convenios-receber.js?v=20261119-1','./icon.svg','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/apple-touch-icon.png','./seasonal-production-report.js?v=20261119-1','./seasonal-pcp-workflow.js?v=20261119-1','./seasonal-ingredients-planning.js?v=20261119-1','./daily-ops-pulse.js?v=20261130-seasonclose100','./central-viva.css?v=20261130-fast98','./sales-margin-insights.js?v=20261119-1','./partner-store-directory.js?v=20261121-1','./seasonal-workspace.js?v=20261119-1','./seasonal-workspace.css?v=20261119-1','./workspace-modules.js?v=20261119-1','./workspace-modules.css?v=20261119-1','./home-card-images-admin.js?v=20261119-1'];
-// Cache apenas do app-shell público. API autenticada, pedidos, clientes e tokens nunca são armazenados.
-self.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    // Um arquivo opcional indisponível não deve impedir a instalação inteira.
-    await Promise.allSettled(SHELL.map(async path => {
-      try {
-        const request = new Request(path, {cache:'reload'});
-        const response = await fetch(request);
-        if(response.ok) await cache.put(request, response);
-      } catch (_) {}
-    }));
-    await self.skipWaiting();
-  })());
+const CACHE='caseirinho-insights-app-shell-v105-premium-20261201';
+const SHELL=['./','./index.html','./styles.css?v=20261122-month-current83','./app.js?v=20261201-premium105','./central-premium.js?v=20261201-premium105','./central-premium.css?v=20261201-premium105','./cart-recovery.js?v=20261122-3','./cart-recovery.css?v=20261122-3','./store-hours-admin.js?v=20261116-2','./store-hours-admin.css?v=20261116-1','./seasonal-merch-admin.js?v=20261117-save-verify1','./seasonal-best-deal-admin.js?v=20261116-virtual3','./seasonal-bulk-products.js?v=20261129-complete-editor-v91','./season-virtual-packs.css?v=20261116-virtual1','./category-manager.js?v=20261110-1','./sales-stock-levels.js?v=43-stock-visible','./cashback-pending-erp.js?v=1','./order-reject.js?v=4','./financeiro.js?v=20261201-loss104','./finance-closing.js?v=20261201-loss104','./finance-losses.js?v=20261201-loss104','./employee-statements.js?v=20261201-people102','./controladoria-viva.css?v=20261201-ctrl103','./vendor/jsqr.js?v=1.4.0','./financeiro-leitor-nfce.js?v=20261201-premium105','./platform-sales.js?v=20261110-platform-1','./asset-registry.js?v=20261122-monthly-payment2','./finance-reports.js?v=20261122-month-current83','./rent-recurring.js?v=20261122-1','./conta-cliente-recebimentos.js?v=20261111-2','./financeiro.css?v=20261122-month-current83','./operations-recovery.js?v=1','./manifest.webmanifest?v=20261119-central','./devedores.js?v=20261119-1','./convenios-receber.js?v=20261119-1','./icon.svg','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/apple-touch-icon.png','./seasonal-production-report.js?v=20261119-1','./seasonal-pcp-workflow.js?v=20261119-1','./seasonal-ingredients-planning.js?v=20261119-1','./daily-ops-pulse.js?v=20261201-premium105','./central-viva.css?v=20261130-fast98','./sales-margin-insights.js?v=20261119-1','./partner-store-directory.js?v=20261121-1','./seasonal-workspace.js?v=20261119-1','./seasonal-workspace.css?v=20261119-1','./workspace-modules.js?v=20261119-1','./workspace-modules.css?v=20261119-1','./home-card-images-admin.js?v=20261119-1'];
+// Pré-cache mínimo; os demais arquivos públicos entram no cache sob demanda.
+// O HTML permanece network-first e o conteúdo autenticado não é armazenado.
+const allowedShell=new Set(SHELL.map(p=>new URL(p,self.registration.scope).href));
+const essentials=SHELL.filter(p=>p==='./'||p==='./index.html'||p.startsWith('./app.js?')||p.startsWith('./styles.css?')||p.startsWith('./central-viva.css?')||p.startsWith('./controladoria-viva.css?')||p.startsWith('./central-premium.')||p==='./icons/icon-192.png');
+self.addEventListener('install',event=>{
+ event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);let next=0;
+  async function worker(){while(next<essentials.length){const path=essentials[next++];try{const req=new Request(new URL(path,self.registration.scope),{cache:'reload'}),res=await fetch(req);if(res.ok)await cache.put(req,res);}catch(_){}}}
+  await Promise.all([worker(),worker(),worker()]);await self.skipWaiting();
+ })());
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
@@ -37,18 +33,18 @@ self.addEventListener('fetch', event => {
     ));
     return;
   }
-  // Financeiro e interface: online usa sempre a versão publicada; cache só no modo offline.
-  // Stale-while-revalidate exibia no Android um HTML antigo com outra competência.
-  if(/\.(?:js|css|svg|png|webmanifest)$/.test(url.pathname)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE);
-      try {
-        const response = await fetch(request, {cache:'no-store'});
-        if(response.ok) await cache.put(request, response.clone());
+  // Cache-first EXCLUSIVAMENTE para ativos públicos versionados presentes no shell.
+  // Cada alteração de JS/CSS deve alterar sua versão no HTML e na lista SHELL.
+  // URLs não versionadas permanecem network-first para não reter conteúdo antigo.
+  if(allowedShell.has(url.href)&&/\.(?:js|css|svg|png|webmanifest)$/.test(url.pathname)) {
+    event.respondWith((async()=>{
+      const cache=await caches.open(CACHE);
+      if(url.searchParams.has('v')){const hit=await cache.match(request);if(hit)return hit;}
+      try{
+        const response=await fetch(request,{cache:'no-cache'});
+        if(response.ok)await cache.put(request,response.clone());
         return response;
-      } catch (_) {
-        return (await cache.match(request)) || Response.error();
-      }
+      }catch(_){return(await cache.match(request))||Response.error();}
     })());
   }
 });
