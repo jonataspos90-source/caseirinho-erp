@@ -36,7 +36,7 @@ function saveSession(){
  }
 }
 function logout(){
- st.token='';st.sessionExpiry=0;st.summary=null;st.contacts=[];st.requests=[];st.knownReady=false;
+ activeReads.clear();st.token='';st.sessionExpiry=0;st.summary=null;st.contacts=[];st.requests=[];st.orders=[];st.catalog=[];st.categories=[];st.drafts=[];st.fulfillment.clear();st.fichasData=null;st.sales=null;st.salesLoaded=false;st.seasonData=null;st.seasonOrders=null;st.merch={grades:[],packs:[]};st.merchLoaded=false;st.knownReady=false;
  try{sessionStorage.removeItem(ERP_SESSION_KEY);}catch(_){}
  E('erpPassword').value='';E('loginScreen').hidden=false;
  E('loginNotice').className='notice';
@@ -146,12 +146,27 @@ function setupInstall(){
   }).catch(()=>{});
  }
 }
-async function api(path,options){
+// Compartilha somente GET simultâneos; sem cache persistente de dados administrativos.
+// Uma gravação invalida as consultas compartilhadas para nunca reutilizar leitura anterior.
+const activeReads=new Map();
+function api(path,options){
+ const method=s(options?.method||'GET').toUpperCase(),token=st.token;
+ if(!token)return Promise.reject(Error('É necessário entrar com seu usuário administrativo.'));
+ if(method!=='GET'){activeReads.clear();return requestApi(path,options,token).finally(()=>activeReads.clear());}
+ const key=token+'|'+path;
+ const previous=activeReads.get(key);
+ if(previous)return previous;
+ const pending=requestApi(path,options,token).finally(()=>{if(activeReads.get(key)===pending)activeReads.delete(key)});
+ activeReads.set(key,pending);
+ return pending;
+}
+async function requestApi(path,options,sessionToken){
  if(!st.token)throw Error('É necessário entrar com seu usuário administrativo.');
  const method=s(options&&options.method||'GET').toUpperCase(),isRead=method==='GET';
  let response;
  // Apenas consultas podem ser repetidas; gravações e pagamentos nunca são reenviados.
  for(let attempt=0;attempt<(isRead?2:1);attempt++){
+  if(st.token!==sessionToken)throw Error('Sessão alterada. Consulte novamente.');
   let timer=null;
   const controller=isRead&&typeof AbortController!=='undefined'?new AbortController():null;
   try{
@@ -161,7 +176,7 @@ async function api(path,options){
    if(controller)timer=setTimeout(()=>controller.abort(),readTimeout);
    response=await fetch(st.api+'/api/v1/admin/store/insights/'+path,{
     method,cache:'no-store',credentials:'omit',
-    headers:{Authorization:'Bearer '+st.token,'Cache-Control':'no-store','Content-Type':'application/json'},
+    headers:{Authorization:'Bearer '+sessionToken,'Cache-Control':'no-store','Content-Type':'application/json'},
     body:options&&options.body?JSON.stringify(options.body):undefined,
     ...(controller?{signal:controller.signal}:{})
    });
@@ -183,17 +198,22 @@ async function api(path,options){
   break;
  }
  let data={};try{data=await response.json();}catch(_){}
+ if(st.token!==sessionToken)throw Error('Sessão alterada. Consulte novamente.');
  if(!response.ok){const err=new Error(s(data.error||('HTTP '+response.status)));err.httpStatus=response.status;throw err;}
  return data;
 }
-// Três consultas em paralelo, em vez de nove competindo na rede móvel.
-async function fetchDashboardGroups(paths,onGroup){
- const responses=new Array(paths.length);
- for(let i=0;i<paths.length;i+=3){
-  const group=await Promise.allSettled(paths.slice(i,i+3).map(path=>api(path)));
-  group.forEach((result,index)=>{responses[i+index]=result;});
-  if(typeof onGroup==='function')onGroup(group,i);
+// Fila de consultas: cada resultado é entregue assim que chega, sem esperar o grupo.
+async function fetchDashboardGroups(paths,onResult){
+ const responses=new Array(paths.length);let next=0;
+ async function worker(){
+  while(next<paths.length){
+   const i=next++;let result;
+   try{result={status:'fulfilled',value:await api(paths[i])}}catch(reason){result={status:'rejected',reason}}
+   responses[i]=result;
+   if(typeof onResult==='function')onResult(result,i);
+  }
  }
+ await Promise.all(Array.from({length:Math.min(3,paths.length)},worker));
  return responses;
 }
 function nav(tab){
@@ -204,7 +224,7 @@ function nav(tab){
  E('pageTitle').textContent=labels[tab]||'Central de Insights';
  window.scrollTo({top:0,behavior:'smooth'});
  render();
- if(tab==='sales'){window.CaseirinhoSalesStockLevels?.render?.();if(!st.salesLoaded)loadSales()}
+ if(tab==='sales'){window.CaseirinhoSalesStockLevels?.render?.();if(!st.salesLoaded&&!E('salesRefresh')?.disabled)loadSales()}
  if(tab==='merch'&&!st.merchLoaded)loadMerch();
  if(tab==='fichas'&&!st.fichasData)loadFichas();
  if(tab==='cashbacks'&&!st.cashbacksData)loadCashbacks();
@@ -467,19 +487,17 @@ async function loadOptionalDashboard(){
  optionalDashboardRequest=(async()=>{
   const sessionToken=st.token;
   const optionalPaths=['product-categories','product-drafts','merchandising','order-fulfillment','seasonal-orders'];
-  const results=await Promise.allSettled(optionalPaths.map(path=>api(path)));
-  if(!st.token||st.token!==sessionToken)return; // Não mostrar dados de sessão encerrada.
-  let updated=false;
-  results.forEach((result,index)=>{
-   if(result.status!=='fulfilled')return;
+  await fetchDashboardGroups(optionalPaths,(result,index)=>{
+   if(!st.token||st.token!==sessionToken||result.status!=='fulfilled')return;
    const key=optionalPaths[index],data=result.value;
-   if(key==='product-categories'){st.categories=data.categories||[];updated=true;}
-   if(key==='product-drafts'){st.drafts=data.drafts||[];updated=true;}
-   if(key==='merchandising'){st.merch={grades:data.grades||[],packs:data.packs||[]};st.merchLoaded=true;updated=true;}
-   if(key==='order-fulfillment'){st.fulfillment=new Map((data.orders||[]).map(x=>[s(x.code),x]));updated=true;}
-   if(key==='seasonal-orders'){st.seasonOrders=data;updated=true;}
+   if(key==='product-categories')st.categories=data.categories||[];
+   if(key==='product-drafts')st.drafts=data.drafts||[];
+   if(key==='merchandising'){st.merch={grades:data.grades||[],packs:data.packs||[]};st.merchLoaded=true;}
+   if(key==='order-fulfillment')st.fulfillment=new Map((data.orders||[]).map(x=>[s(x.code),x]));
+   if(key==='seasonal-orders')st.seasonOrders=data;
+   if(E('modal')?.hidden!==false&&['dashboard','orders','products','merch'].includes(st.view))render();
   });
-  if(updated&&E('modal')?.hidden!==false&&['dashboard','orders','products','merch'].includes(st.view))render();
+
  })();
  try{return await optionalDashboardRequest}finally{optionalDashboardRequest=null;}
 }
@@ -487,17 +505,21 @@ async function loadAll(){
  if(st.syncing||!st.token)return;
  st.syncing=true;E('refreshBtn').disabled=true;E('lastSync').textContent='Sincronizando dados do Neon…';
  const paths=['summary','orders','requests','contacts','catalog'];
- const responses=await fetchDashboardGroups(paths,(batch,index)=>{
-  if(index!==0)return;
-  // A interface aparece assim que o resumo e pedidos chegam; os demais módulos seguem carregando.
-  if(!batch.some(x=>x.status==='fulfilled'))return;
-  if(batch[0]?.status==='fulfilled')st.summary=batch[0].value;
-  if(batch[1]?.status==='fulfilled')st.orders=batch[1].value.orders||[];
-  if(batch[2]?.status==='fulfilled')updateRequestData(batch[2].value);
-  E('lastSync').textContent='Pedidos disponíveis · preparando outros módulos…';
+ const sessionToken=st.token;
+ let renderQueued=false;
+ const responses=await fetchDashboardGroups(paths,(result,index)=>{
+  if(st.token!==sessionToken||result.status!=='fulfilled')return;
+  const key=paths[index],v=result.value;
+  if(key==='summary')st.summary=v;
+  if(key==='orders')st.orders=v.orders||[];
+  if(key==='requests')updateRequestData(v);
+  if(key==='contacts')st.contacts=v.contacts||[];
+  if(key==='catalog')st.catalog=v.items||[];
+  E('lastSync').textContent='Dados chegando • sincronização em andamento…';
   E('loginScreen').hidden=true;
-  render();
+  if(!renderQueued){renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;if(st.token===sessionToken&&E('modal')?.hidden!==false)render()});}
  });
+ if(st.token!==sessionToken){st.syncing=false;E('refreshBtn').disabled=false;return;}
  if(responses.slice(0,5).every(x=>x.status==='rejected'&&x.reason?.httpStatus===401)){
   logout();E('loginNotice').textContent='Sua sessão expirou. Entre novamente com o usuário e senha do ERP.';
   st.syncing=false;E('refreshBtn').disabled=false;return;
@@ -518,7 +540,7 @@ async function loadAll(){
  if(key==='product-drafts')st.drafts=val.drafts||[];
  if(key==='merchandising'){st.merch={grades:val.grades||[],packs:val.packs||[]};st.merchLoaded=true;}
  if(key==='order-fulfillment')st.fulfillment=new Map((val.orders||[]).map(x=>[s(x.code),x]));
- if(key==='requests')updateRequestData(val);
+ if(key==='requests'&&st.requests!==val.requests)updateRequestData(val);
  }
  const loadedCore=responses.slice(0,5).filter(x=>x.status==='fulfilled').length;
  const loaded=responses.filter(x=>x.status==='fulfilled').length;
@@ -536,8 +558,8 @@ async function loadAll(){
   :failedCore.length?'⚠️ Falha temporária em '+missing.join(', ')+'. Os outros módulos foram atualizados. Toque em Atualizar para tentar novamente.'
   :'Dados consultados pela API autenticada. Os pings não representam visitas nem instalações confirmadas.';
  E('loginScreen').hidden=true;
- st.syncing=false;E('refreshBtn').disabled=false;render();
- // As quatro consultas auxiliares continuam em paralelo, sem travar o painel.
+ st.syncing=false;E('refreshBtn').disabled=false;if(E('modal')?.hidden!==false)render();
+ // As consultas de apoio usam fila independente, com entrega progressiva.
  void loadOptionalDashboard();
 }
 async function refreshOrdersAfterRejection(event){
@@ -3059,7 +3081,7 @@ function bind(){
 }
 async function init(){
  tokenSetup();bind();
- if(st.token){await loadAll();{const params=new URLSearchParams(location.search),requested=params.get('view');if(['blackfriday','sazonais','products','operations','financeiro','sales','receivables','settings'].includes(requested))nav(requested);if(requested==='products'&&params.get('product')){const id=params.get('product');if(st.catalog.some(x=>s(x.id)===s(id)))editProduct(id);}}}else E('loginScreen').hidden=false;
+ if(st.token){E('loginScreen').hidden=true;await loadAll();{const params=new URLSearchParams(location.search),requested=params.get('view');if(['blackfriday','sazonais','products','operations','financeiro','sales','receivables','settings'].includes(requested))nav(requested);if(requested==='products'&&params.get('product')){const id=params.get('product');if(st.catalog.some(x=>s(x.id)===s(id)))editProduct(id);}}}else E('loginScreen').hidden=false;
  setInterval(loadRequests,90000);
  setInterval(()=>{if(document.visibilityState!=='hidden')loadAll();},300000);
  await pollNewOrders();
