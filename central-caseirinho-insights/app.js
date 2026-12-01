@@ -2720,8 +2720,8 @@ function renderSeasonAdmin(){
  E('seasonStats').innerHTML=[
   statsCard('🎄','Campanhas',campaigns.length,'Datas sazonais cadastradas'),
   statsCard('📅','Em aberto',campaigns.filter(c=>c.status==='ABERTA').length,'Aceitando encomendas'),
-  statsCard('💚','Sinal pendente',orders.filter(o=>o.seasonal?.campaignId&&o.seasonal?.depositStatus!=='PAID'&&!['CANCELADO','REJEITADO'].includes(s(o.status).toUpperCase())).length,'Pedidos sazonais, não carrinhos'),
-  statsCard('💰','Saldo pendente',brl(orders.reduce((sum,o)=>sum+(o.seasonal?.balanceStatus==='PAID'?0:n(o.seasonal?.balanceDue)),0)),'Valor a receber na entrega')
+  statsCard('💚','Sinal pendente',orders.filter(o=>o.seasonal?.campaignId&&seasonOpen(o)&&o.seasonal?.depositStatus!=='PAID').length,'Pedidos sazonais, não carrinhos'),
+  statsCard('💰','Saldo pendente',brl(orders.filter(o=>o.seasonal?.campaignId&&seasonOpen(o)).reduce((sum,o)=>sum+Math.max(0,n(o.total)-n(o.seasonal?.depositPaid)-n(o.seasonal?.balancePaid)),0)),'Saldo em aberto dos pedidos ativos')
  ].join('');
  const current=E('seasonCampaignSelect').value;
  E('seasonCampaignSelect').innerHTML='<option value="">➕ Nova campanha</option>'+
@@ -2788,27 +2788,62 @@ function seasonOrderDetails(id){
  '<br><strong>Status do pedido:</strong> '+esc(order.status||'—')+'</p>'+
  '<h3>Itens da encomenda</h3>'+itemHtml+
  '<p><strong>Total:</strong> '+brl(order.total)+
- '<br><strong>Sinal (50%):</strong> '+brl(info.depositDue)+' · '+esc(info.depositStatus==='PAID'?'Confirmado':'Pendente')+
- '<br><strong>Saldo:</strong> '+brl(info.balanceDue)+' · '+esc(info.balanceStatus==='PAID'?'Quitado':'Pendente')+'</p>'+
+ '<br><strong>Sinal (50%):</strong> '+brl(info.depositDue)+' · '+esc(seasonRejected(order)?'Encerrado':info.depositStatus==='PAID'?'Confirmado':'Pendente')+
+ '<br><strong>Saldo:</strong> '+brl(info.balanceDue)+' · '+esc(seasonRejected(order)?'Encerrado':info.balanceStatus==='PAID'?'Quitado':'Pendente')+'</p>'+
  '<p class="notice">A confirmação de pagamento exige a conferência do dinheiro recebido. Abrir esta ficha não altera nem baixa o pedido.</p>');
 }
+const seasonRejected=o=>['CANCELADO','CANCELLED','REJEITADO','RECUSADO','REJECTED','ESTORNADO'].includes(s(o.status).toUpperCase());
+const seasonCompleted=o=>['ENTREGUE','RETIRADO','CONCLUIDO','CONCLUÍDO','FINALIZADO','COMPLETED','DELIVERED'].includes(s(o.status).toUpperCase());
+const seasonOpen=o=>!seasonRejected(o)&&!seasonCompleted(o);
+const seasonHasReceipt=o=>{const f=o.seasonal||{};return n(f.depositPaid)>0||n(f.balancePaid)>0||f.depositStatus==='PAID'||f.balanceStatus==='PAID'||['PARCIAL','QUITADO'].includes(s(f.financialStatus).toUpperCase())};
 function seasonOrderFilter(){
  const q=s(E('seasonOrderSearch').value).toLowerCase(),filter=E('seasonOrderFilter').value;
  return(st.seasonOrders?.orders||[]).filter(o=>!!s(o.seasonal?.campaignId)).filter(o=>(s(o.code)+' '+s(o.name)+' '+s(o.phone)+' '+s(o.seasonal?.campaignTitle)).toLowerCase().includes(q)&&
- (filter==='all'||filter==='deposit'&&o.seasonal?.depositStatus!=='PAID'||filter==='paid'&&o.seasonal?.depositStatus==='PAID'||filter==='balance'&&o.seasonal?.depositStatus==='PAID'&&o.seasonal?.balanceStatus!=='PAID'||filter==='completed'&&['ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(s(o.status).toUpperCase())));
+ (filter==='history'?seasonRejected(o):filter==='completed'?seasonCompleted(o):seasonOpen(o)&&(filter==='all'||filter==='deposit'&&o.seasonal?.depositStatus!=='PAID'||filter==='paid'&&o.seasonal?.depositStatus==='PAID'||filter==='balance'&&o.seasonal?.depositStatus==='PAID'&&o.seasonal?.balanceStatus!=='PAID')));
 }
 function renderSeasonOrders(){
  const holder=E('seasonOrderList');if(!st.seasonOrders){holder.innerHTML=cellEmpty('Toque em Atualizar encomendas para consultar os pedidos.');return;}
  const items=seasonOrderFilter();
  holder.innerHTML=items.length?'<div class="mobile-list">'+items.map(o=>{
-  const f=o.seasonal||{},depositOk=f.depositStatus==='PAID',balanceOk=f.balanceStatus==='PAID',delivered=['ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO','CANCELADO','REJEITADO'].includes(s(o.status).toUpperCase());
-  return '<article class="mobile-record season-order-card" data-season-order-card="'+esc(o.id)+'" tabindex="0" role="group" aria-label="Encomenda '+esc(o.code)+'"><div class="mobile-record-head"><b>🎄 '+esc(o.code)+'</b><span class="badge '+(balanceOk?'good':'warn')+'">'+esc(balanceOk?'Quitado':depositOk?'Sinal pago':'Sinal pendente')+'</span></div>'+
+  const f=o.seasonal||{},depositOk=f.depositStatus==='PAID',balanceOk=f.balanceStatus==='PAID',rejected=seasonRejected(o),completed=seasonCompleted(o),open=seasonOpen(o),archive=o.rejectionAction==='ARCHIVE';
+  const label=rejected?(archive?'Excluída da operação':s(o.status).toUpperCase()==='CANCELADO'?'Cancelada':'Rejeitada'):completed?'Concluída':balanceOk?'Quitado':depositOk?'Sinal pago':'Sinal pendente';
+  const canReject=open&&!seasonHasReceipt(o);
+  return '<article class="mobile-record season-order-card" data-season-order-card="'+esc(o.id)+'" tabindex="0" role="group" aria-label="Encomenda '+esc(o.code)+'"><div class="mobile-record-head"><b>🎄 '+esc(o.code)+'</b><span class="badge '+(rejected?'bad':completed||balanceOk||depositOk?'good':'warn')+'">'+esc(label)+'</span></div>'+
   '<p><b>'+esc(o.name)+'</b> · '+esc(o.phone)+'<br>'+esc(f.campaignTitle)+' · '+esc(seasonTextDate(o.deliveryDate))+' · '+esc(o.mode==='ENTREGA'?'Entrega':'Retirada')+'</p>'+
-  '<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal mínimo: <b>'+brl(f.depositDue)+'</b> · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>'+
-  '<div class="record-actions">'+(!depositOk?'<button class="btn small primary" data-season-settle="'+esc(o.id)+'" data-stage="DEPOSIT">💚 Confirmar sinal recebido</button>':'<span class="badge good">✅ Sinal confirmado</span>')+
-  (depositOk&&!delivered?'<button class="btn small gold" data-season-settle="'+esc(o.id)+'" data-stage="BALANCE">'+(balanceOk?'📦 Confirmar entrega (já quitado)':'💰 Confirmar saldo na entrega')+'</button>':'')+
-  (balanceOk?'<span class="badge good">✅ Saldo quitado</span>':'')+'<button class="btn small" type="button" data-season-message="'+esc(o.id)+'">📋 Mensagem para cliente</button><button class="btn small" type="button" data-season-details="'+esc(o.id)+'">🔎 Ver detalhes</button></div></article>';
+  (rejected?'<p><b>Valor original:</b> '+brl(o.total)+' · <b>Encerrada, sem cobrança pendente.</b></p>'+(o.rejectionReason?'<p>Motivo: '+esc(o.rejectionReason)+'</p>':''):'<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal mínimo: <b>'+brl(f.depositDue)+'</b> · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>')+
+  '<div class="record-actions">'+(open?(!depositOk?'<button class="btn small primary" data-season-settle="'+esc(o.id)+'" data-stage="DEPOSIT">💚 Confirmar sinal recebido</button>':'<span class="badge good">✅ Sinal confirmado</span>')+
+  (depositOk?'<button class="btn small gold" data-season-settle="'+esc(o.id)+'" data-stage="BALANCE">'+(balanceOk?'📦 Confirmar entrega (já quitado)':'💰 Confirmar saldo na entrega')+'</button>':'')+
+  (balanceOk?'<span class="badge good">✅ Saldo quitado</span>':'')+'<button class="btn small" type="button" data-season-message="'+esc(o.id)+'">📋 Mensagem para cliente</button>':'')+
+  '<button class="btn small" type="button" data-season-details="'+esc(o.id)+'">🔎 Ver detalhes</button>'+
+  (canReject?'<button class="btn small danger" type="button" data-season-close="'+esc(o.id)+'" data-close-action="REJECT">🚫 Rejeitar</button><button class="btn small danger" type="button" data-season-close="'+esc(o.id)+'" data-close-action="ARCHIVE">🗑 Excluir da lista</button>':'')+
+  '</div>'+(open&&!canReject?'<small class="muted">Recebimento registrado: concilie o pagamento antes de encerrar.</small>':'')+'</article>';
  }).join('')+'</div>':cellEmpty('Nenhuma encomenda encontrada neste filtro.');
+}
+function openSeasonClose(id,action){
+ const o=(st.seasonOrders?.orders||[]).find(x=>s(x.id)===s(id));
+ if(!o||!seasonOpen(o)||seasonHasReceipt(o))return toast('Pedido encerrado ou com recebimento registrado. Atualize a lista.',true);
+ const archive=action==='ARCHIVE',label=archive?'Excluir da lista':'Rejeitar encomenda';
+ modal(label+' #'+esc(o.code),'<form id="seasonCloseForm" class="product-form"><p>Pedido de <b>'+esc(o.name)+'</b> · '+brl(o.total)+'</p><p class="notice">O pedido sairá dos sinais pendentes, da produção e dos valores a receber. O histórico será preservado. Não há estorno automático.</p><label>Motivo<select id="seasonCloseReason" required><option value="">Selecione</option><option>Pedido de teste</option><option>Pedido duplicado</option><option>Cliente desistiu</option><option>Pagamento não recebido</option><option>Outro motivo</option></select></label><label id="seasonCloseOtherLabel" hidden>Descreva o motivo<textarea id="seasonCloseOther" maxlength="400" rows="3"></textarea></label><label style="display:flex;gap:9px;align-items:flex-start;margin:14px 0"><input id="seasonCloseConfirmed" type="checkbox" required> Confirmo que não recebi nenhum pagamento e que o pedido não foi entregue.</label><p id="seasonCloseFeedback" role="alert"></p><button class="btn danger" type="submit" id="seasonCloseSubmit">'+esc(label)+'</button></form>');
+ E('seasonCloseReason').onchange=()=>{const custom=E('seasonCloseReason').value==='Outro motivo';E('seasonCloseOtherLabel').hidden=!custom;E('seasonCloseOther').required=custom;};
+ E('seasonCloseForm').onsubmit=async e=>{
+  e.preventDefault();const btn=E('seasonCloseSubmit'),feedback=E('seasonCloseFeedback');
+  const reason=E('seasonCloseReason').value==='Outro motivo'?s(E('seasonCloseOther').value).trim():E('seasonCloseReason').value;
+  if(reason.length<8||reason.length>400||!E('seasonCloseConfirmed').checked){feedback.textContent='Informe o motivo (mínimo 8 caracteres) e confirme a ausência de recebimento.';return;}
+  btn.disabled=true;btn.textContent='Encerrando…';
+  try{
+   const result=await api('orders/'+encodeURIComponent(o.code)+'/reject',{method:'POST',body:{reason,confirmReject:true,action:archive?'ARCHIVE':'REJECT'}});
+   if(!result?.ok||!['REJEITADO','RECUSADO','CANCELADO'].includes(s(result.status).toUpperCase()))throw Error('Servidor não confirmou o encerramento.');
+   const status=result.status;
+   const current=(st.seasonOrders?.orders||[]).find(x=>s(x.id)===s(id));
+   if(current){current.status=status;current.integration=status;if(!result.reused){current.rejectionAction=archive?'ARCHIVE':'REJECT';current.rejectionReason=reason;}}
+   const general=st.orders.find(x=>s(x.code)===s(o.code));if(general){general.status=status;general.integration_status=status;}
+   st.fulfillment.delete(s(o.code));st.salesLoaded=false;st.sales=null;
+   hideModal();renderSeasonAdmin();renderSeasonOrders();
+   window.dispatchEvent(new CustomEvent('caseirinho:seasonal-closed',{detail:{code:o.code,id:o.id,status}}));
+   toast('✅ Encomenda #'+o.code+' encerrada e removida das pendências.');
+   void seasonLoadOrders();
+  }catch(err){feedback.textContent='Não foi possível encerrar: '+err.message;btn.disabled=false;btn.textContent=label;}
+ };
 }
 function seasonAdminTab(tab){
  st.seasonAdminTab=tab;E('seasonCampaignsPanel').hidden=tab!=='campaigns';E('seasonOrdersPanel').hidden=tab!=='orders';
@@ -2958,6 +2993,7 @@ function bindSeasonAdmin(){
  E('seasonOrderFilter').addEventListener('change',renderSeasonOrders);
  document.addEventListener('click',e=>{
   const edit=e.target.closest('[data-season-edit]');if(edit){E('seasonCampaignSelect').value=edit.dataset.seasonEdit;seasonChooseCampaign(edit.dataset.seasonEdit);E('seasonCampaignSelect').scrollIntoView({behavior:'smooth',block:'center'});seasonAlert('✏️ Campanha selecionada para edição. Altere os campos e clique em Salvar e publicar para gravar.');return;}
+  const closing=e.target.closest('[data-season-close]');if(closing){openSeasonClose(closing.dataset.seasonClose,closing.dataset.closeAction);return;}
   const settle=e.target.closest('[data-season-settle]');if(settle){seasonConfirmPayment(settle.dataset.seasonSettle,settle.dataset.stage);return;}
    const message=e.target.closest('[data-season-message]');if(message){seasonCopyClientMessage(message.dataset.seasonMessage);return;}
   const details=e.target.closest('[data-season-details]');
