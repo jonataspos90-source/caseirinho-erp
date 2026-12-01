@@ -224,6 +224,7 @@ function nav(tab){
  E('pageTitle').textContent=labels[tab]||'Central de Insights';
  window.scrollTo({top:0,behavior:'smooth'});
  render();
+ if(tab==='dashboard'&&(!st.lastUpdated||Date.now()-st.lastUpdated.getTime()>300000)&&!st.syncing)void loadAll();
  if(tab==='sales'){window.CaseirinhoSalesStockLevels?.render?.();if(!st.salesLoaded&&!E('salesRefresh')?.disabled)loadSales()}
  if(tab==='merch'&&!st.merchLoaded)loadMerch();
  if(tab==='fichas'&&!st.fichasData)loadFichas();
@@ -231,7 +232,7 @@ function nav(tab){
  if(tab==='coupons'&&!st.couponsData)loadCoupons();
  if(tab==='blackfriday'&&!st.bfData)loadBlackFriday();
  if(tab==='sazonais'&&!st.seasonData)loadSeasonAdmin();
- if(tab==='financeiro'){window.CaseirinhoFinance?.ensureCurrentMonth?.();window.CaseirinhoFinance?.load?.();window.CaseirinhoFinance?.updateSidebar?.();}
+ if(tab==='financeiro'){window.CaseirinhoFinance?.ensureCurrentMonth?.();(window.CaseirinhoFinance?.loadOnOpen||window.CaseirinhoFinance?.load)?.();window.CaseirinhoFinance?.updateSidebar?.();}
  if(tab==='receivables')window.CaseirinhoReceivables?.load?.(true);
  if(tab==='receivables')window.CaseirinhoConvenios?.load?.();
  if(tab==='operations')loadOpsAudit();
@@ -2994,7 +2995,12 @@ function bind(){
   event.preventDefault();
   nav(action.dataset.view);
  });
- E('refreshBtn').addEventListener('click',async()=>{await loadAll();if(st.view==='sales')await loadSales();if(st.view==='operations')await loadOpsAudit();});
+ E('refreshBtn').addEventListener('click',async()=>{
+  const tab=st.view,btn=E('refreshBtn');
+  const action={sales:loadSales,operations:loadOpsAudit,fichas:loadFichas,merch:loadMerch,cashbacks:loadCashbacks,coupons:loadCoupons,blackfriday:loadBlackFriday,sazonais:async()=>{await loadSeasonAdmin();if(st.seasonAdminTab==='orders')await seasonLoadOrders()},financeiro:()=>window.CaseirinhoFinance?.load?.(),receivables:async()=>{await Promise.allSettled([window.CaseirinhoReceivables?.load?.(true),window.CaseirinhoConvenios?.load?.(true)])},carts:()=>window.CaseirinhoCartRecovery?.load?.(false),settings:()=>window.CaseirinhoStoreHoursAdmin?.load?.()}[tab];
+  if(!action)return loadAll();
+  btn.disabled=true;try{await action()}finally{btn.disabled=false;}
+ });
  document.addEventListener('click',e=>{if(e.target?.id==='verifyProductTerms')verifyProductTerms();});
  E('logoutBtn').addEventListener('click',logout);
  E('clearSession').addEventListener('click',logout);
@@ -3083,7 +3089,7 @@ async function init(){
  tokenSetup();bind();
  if(st.token){E('loginScreen').hidden=true;await loadAll();{const params=new URLSearchParams(location.search),requested=params.get('view');if(['blackfriday','sazonais','products','operations','financeiro','sales','receivables','settings'].includes(requested))nav(requested);if(requested==='products'&&params.get('product')){const id=params.get('product');if(st.catalog.some(x=>s(x.id)===s(id)))editProduct(id);}}}else E('loginScreen').hidden=false;
  setInterval(loadRequests,90000);
- setInterval(()=>{if(document.visibilityState!=='hidden')loadAll();},300000);
+ setInterval(()=>{if(document.visibilityState!=='hidden'&&['dashboard','orders','contacts','ranking','products','menu','requests','reports'].includes(st.view))loadAll();},300000);
  await pollNewOrders();
  setInterval(pollNewOrders,30000);
 }
