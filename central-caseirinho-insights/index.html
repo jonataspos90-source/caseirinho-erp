@@ -12,6 +12,48 @@
 <link rel="stylesheet" href="./controladoria-viva.css?v=20261201-ctrl103">
 <link rel="stylesheet" href="./central-premium.css?v=20261201-fix106">
 <link rel="stylesheet" href="./seasonal-draw.css?v=20261201-draw110">
+
+<style id="orders-compact-style">
+/* Pedidos: show only the essential summary; expand secondary actions in place. */
+#orders,#ordersTable,#ordersTable .table-wrap{min-width:0;max-width:100%}
+#ordersTable .table{table-layout:fixed;width:100%;min-width:0}
+#ordersTable .table th:nth-child(1){width:9%}#ordersTable .table th:nth-child(2){width:8%}#ordersTable .table th:nth-child(3){width:15%}#ordersTable .table th:nth-child(4){width:8%}#ordersTable .table th:nth-child(5){width:9%}#ordersTable .table th:nth-child(6){width:12%}#ordersTable .table th:nth-child(7){width:18%}#ordersTable .table th:nth-child(8){width:21%}
+#ordersTable .table th,#ordersTable .table td{padding:10px 8px;white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
+#ordersTable .table td .badge,#ordersTable .table td small{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#ordersTable .table td .badge{display:inline-block;margin:2px 0}
+#ordersTable .table td.actions-cell{white-space:normal}
+#ordersTable .order-item-count{font-weight:650;color:#486658}
+#ordersTable .order-total{font-weight:800;font-variant-numeric:tabular-nums}
+#ordersTable .order-actions-compact{display:flex;flex-direction:column;gap:5px;min-width:0;max-width:100%}
+#ordersTable .order-actions-compact .btn{white-space:normal;overflow-wrap:anywhere;line-height:1.25;min-height:34px;max-width:100%;margin:0;justify-content:center}
+#ordersTable .order-more{min-width:0;width:100%;margin:0}
+#ordersTable .order-more summary{cursor:pointer;list-style:none;color:#275b49;border:1px solid #d6e6dd;border-radius:9px;padding:8px 9px;background:#f7fbf8;text-align:center;font-size:12px;font-weight:750;overflow-wrap:anywhere}
+#ordersTable .order-more summary::-webkit-details-marker{display:none}
+#ordersTable .order-more summary:after{content:" ▾"}
+#ordersTable .order-more[open] summary:after{content:" ▴"}
+#ordersTable .order-more summary:focus-visible{outline:2px solid #08795a;outline-offset:2px}
+#ordersTable .order-more-list{display:grid;gap:6px;margin-top:6px;padding:7px;background:#f4f8f5;border:1px solid #dce9e3;border-radius:10px}
+#ordersTable .order-more-list .btn{width:100%;justify-content:flex-start;text-align:left}
+#ordersTable .order-more-list .badge{white-space:normal}
+#ordersTable .order-more-list .ops-reject-button{color:#a53526}
+#ordersTable .order-duplicate{font-size:11px;line-height:1.4;margin:6px 0;padding:7px}
+#orders .order-help{margin:10px 0 14px;font-size:12px;color:#486658}
+#orders .order-help summary{cursor:pointer;font-weight:750;padding:9px 11px;border:1px solid #dce9e3;border-radius:9px;background:#f7fbf8}
+#orders .order-help .notice{margin:6px 0 0}
+#ordersTable .order-card-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+#ordersTable .order-compact-card{min-width:0;display:flex;flex-direction:column;gap:10px}
+#ordersTable .order-compact-card .mobile-record-head{flex-wrap:wrap}
+#ordersTable .order-card-info{display:flex;justify-content:space-between;gap:12px;min-width:0}
+#ordersTable .order-card-info>div{min-width:0;overflow-wrap:anywhere}
+#ordersTable .order-card-info small{display:block;margin-top:3px;color:#63786c;font-size:12px}
+#ordersTable .order-card-total{text-align:right}
+#ordersTable .order-card-total strong{font-size:17px;color:#075b46}
+#ordersTable .order-card-payment{font-size:13px;line-height:1.5;padding:9px;background:#f5f9f6;border-radius:9px;overflow-wrap:anywhere}
+#ordersTable .order-compact-card .order-actions-compact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:auto}
+#ordersTable .order-compact-card .order-more{grid-column:1/-1}
+#ordersTable .order-compact-card .order-more-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:390px){#ordersTable .order-compact-card .order-more-list{grid-template-columns:1fr}}
+</style>
 </head><body>
 <div class="auth-screen" id="loginScreen">
  <div class="auth"><div class="auth-brand-premium"><img src="./icons/icon-192.png?v=20261201-brand108" class="auth-logo" alt="Caseirinho" width="88" height="88"><span class="eyebrow">CASEIRINHO MASSAS ARTESANAIS</span><h2>Seu negócio,<br>em movimento.</h2><p>Da cozinha ao resultado: acompanhe sua operação em um único lugar.</p><div class="auth-feature-list"><span>Pedidos e clientes</span><span>Estoque e produção</span><span>Controladoria</span></div></div><div class="auth-content-premium"><h3>Entrar na Central</h3><p>Utilize seu acesso do ERP Caseirinho.</p>
@@ -106,7 +148,7 @@
   <div class="notice">O aceite da política de privacidade não autoriza campanhas. Use mensagens promocionais somente com consentimento próprio. O botão WhatsApp abre a conversa para sua revisão; não dispara mensagens sozinho.</div>
  </section>
  <section id="ranking" class="section"><div class="section-head"><div><h2>🏆 Mais acessados</h2><p>Ranking dos últimos 7 dias, usando apenas visitas associadas a clientes identificados.</p></div></div><div id="rankingTable"></div></section>
- <section id="orders" class="section"><div class="section-head"><div><h2>🛒 Pedidos da loja</h2><button class="btn small" type="button" id="orderAlertToggle">🔔 Ativar alerta sonoro</button><p>Histórico recente de pedidos feitos no aplicativo e situação da integração com o ERP.</p></div></div><div class="toolbar"><input type="search" id="orderSearch" placeholder="Buscar pedido, nome ou telefone..."><select id="orderFilter"><option value="all">Todos</option><option value="NEW">🆕 Novos — aceitar</option><option value="PENDENTE">Integração pendente</option><option value="IMPORTANDO">Importando</option><option value="READY">📦 Aguardando entrega / retirada</option><option value="CASHBACK_PENDING">💚 Cashback a decidir</option><option value="CASHBACK_GRANTED">✅ Cashback liberado</option><option value="COMPLETED">✅ Pedidos concluídos</option></select><button id="orderQuickNewFilter" type="button" class="btn">🆕 Ver novos pedidos</button><button id="refreshFulfillment" type="button" class="btn">↻ Atualizar entregas</button></div><div class="grid stats" id="orderFulfillmentKpis"></div><div class="notice"><b>Fluxo simples:</b> confira o <b>pagamento Mercado Pago</b> na coluna Pagamento (Pix ou cartão) e use <b>🔄 Conferir MP</b> para atualizar o status pela operadora. <b>ACEITO</b> significa pedido aceito, não pagamento confirmado.  pedidos <b>NOVO</b> têm o botão <b>✅ Aceitar pedido</b>; pedidos <b>ACEITO</b> têm <b>📦 Finalizar (confirmar)</b>. Abra a janela, escolha cashback, confirme entrega e pagamento e clique em <b>CONFIRMAR E FINALIZAR AGORA</b>. Só então o status muda; a receita entrará nas vendas e no DRE sem duplicar lançamentos. Pelo botão <b>💚 Decidir cashback</b>, escolha <b>Aprovar cashback</b> ou <b>Não liberar</b> antes de finalizar; o saldo só é creditado após a conclusão e conforme as regras do programa.</div><div id="ordersTable"></div></section>
+ <section id="orders" class="section"><div class="section-head"><div><h2>🛒 Pedidos da loja</h2><button class="btn small" type="button" id="orderAlertToggle">🔔 Ativar alerta sonoro</button><p>Histórico recente de pedidos feitos no aplicativo e situação da integração com o ERP.</p></div></div><div class="toolbar"><input type="search" id="orderSearch" placeholder="Buscar pedido, nome ou telefone..."><select id="orderFilter"><option value="all">Todos</option><option value="NEW">🆕 Novos — aceitar</option><option value="PENDENTE">Integração pendente</option><option value="IMPORTANDO">Importando</option><option value="READY">📦 Aguardando entrega / retirada</option><option value="CASHBACK_PENDING">💚 Cashback a decidir</option><option value="CASHBACK_GRANTED">✅ Cashback liberado</option><option value="COMPLETED">✅ Pedidos concluídos</option></select><button id="orderQuickNewFilter" type="button" class="btn">🆕 Ver novos pedidos</button><button id="refreshFulfillment" type="button" class="btn">↻ Atualizar entregas</button></div><div class="grid stats" id="orderFulfillmentKpis"></div><details class="order-help"><summary>Como aceitar, receber e finalizar pedidos</summary><div class="notice"><b>Fluxo simples:</b> confira o <b>pagamento Mercado Pago</b> na coluna Pagamento (Pix ou cartão) e use <b>🔄 Conferir MP</b> para atualizar o status pela operadora. <b>ACEITO</b> significa pedido aceito, não pagamento confirmado.  pedidos <b>NOVO</b> têm o botão <b>✅ Aceitar pedido</b>; pedidos <b>ACEITO</b> têm <b>📦 Finalizar (confirmar)</b>. Abra a janela, escolha cashback, confirme entrega e pagamento e clique em <b>CONFIRMAR E FINALIZAR AGORA</b>. Só então o status muda; a receita entrará nas vendas e no DRE sem duplicar lançamentos. Pelo botão <b>💚 Decidir cashback</b>, escolha <b>Aprovar cashback</b> ou <b>Não liberar</b> antes de finalizar; o saldo só é creditado após a conclusão e conforme as regras do programa.</div></details><div id="ordersTable"></div></section>
  <section id="carts" class="section" aria-labelledby="crTitle">
  <div class="section-head"><div><h2 id="crTitle">🛒 Recuperação de Sacolas</h2><p>Veja quem colocou produtos na sacola e ainda não finalizou a compra. A identificação é liberada somente com autorização de contato.</p></div>
  <button type="button" id="crRefresh" class="btn">↻ Atualizar agora</button></div>
@@ -867,7 +909,7 @@
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261201-login109" defer></script>
+<script src="./app.js?v=20261201-orders111" defer></script>
 <script src="./central-premium.js?v=20261201-fix106" defer></script>
 <script src="./store-hours-admin.js?v=20261116-2" defer></script>
 <script src="./seasonal-merch-admin.js?v=20261117-save-verify1" defer></script>
@@ -887,7 +929,7 @@
 <script defer>document.addEventListener('DOMContentLoaded',()=>{document.getElementById('seasonExistingPublish')?.addEventListener('click',()=>document.getElementById('seasonSave')?.click());});</script>
 <script src="./sales-stock-levels.js?v=43-stock-visible" defer></script>
 <script src="./cashback-pending-erp.js?v=1" defer></script>
-<script src="./order-reject.js?v=4" defer></script>
+<script src="./order-reject.js?v=20261201-orders111" defer></script>
 <script src="./operations-recovery.js?v=1" defer></script>
 <script src="./financeiro.js?v=20261201-loss104" defer></script>
 <script src="./finance-closing.js?v=20261201-loss104" defer></script>
