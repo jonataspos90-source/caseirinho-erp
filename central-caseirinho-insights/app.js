@@ -139,7 +139,7 @@ function setupInstall(){
    sessionStorage.setItem(refreshKey,'1');
    window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=20261202-fiado-visivel117',{
+  navigator.serviceWorker.register('./sw.js?v=20261202-status119',{
    scope:'./',updateViaCache:'none'
   }).then(reg=>{
    let lastUpdate=0;
@@ -250,7 +250,21 @@ function nav(tab){
  if(tab==='carts')window.CaseirinhoCartRecovery?.load?.(true);
  if(tab==='settings')window.CaseirinhoStoreHoursAdmin?.load?.();
 }
-function badge(x){const v=s(x).toUpperCase();return '<span class="badge '+(v.includes('PENDENTE')?'warn':v.includes('IMPORTANDO')?'light':v.includes('NOVO')?'light':v.includes('IMPORTADO')||v.includes('CONCLU')||v.includes('APROV')?'good':'')+'">'+esc(x||'—')+'</span>';}
+// Cores semânticas compartilhadas entre pedidos, CRM, integrações e pagamentos.
+const STATUS_TONES=Object.freeze({
+ NOVO:'new',NOVOS:'new',ACEITO:'accepted',ABERTO:'accepted',EM_ANDAMENTO:'accepted',
+ SEPARANDO:'production',EM_SEPARACAO:'production',EM_PRODUCAO:'production',PRODUCAO:'production',PREPARANDO:'production',
+ PRONTO:'ready',PRONTO_PARA_RETIRADA:'ready',SAIU_PARA_ENTREGA:'transit',EM_ENTREGA:'transit',
+ RETIRADO:'pickup',ENTREGUE:'delivered',CONCLUIDO:'completed',FINALIZADO:'completed',
+ FIADO:'credit',CONTA_CLIENTE:'credit',A_RECEBER:'credit',
+ PAGO:'paid',QUITADO:'paid',RECEBIDO:'paid',CONFIRMADO:'paid',
+ PARCIAL:'partial',PAGAMENTO_PARCIAL:'partial',SINAL_RECEBIDO:'partial',SINAL_PENDENTE:'deposit',
+ PENDENTE:'pending',AGUARDANDO_ANALISE:'pending',AGUARDANDO_COTACAO_FRETE:'pending',SEM_CONFIRMACAO:'pending',
+ CANCELADO:'cancelled',REJEITADO:'rejected',RECUSADO:'rejected',ESTORNADO:'refunded',
+ IMPORTADO:'imported',IMPORTANDO:'importing',APROVADO:'approved',ERRO:'rejected'
+});
+function statusTone(x){const v=s(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase().replace(/[\s/-]+/g,'_');return STATUS_TONES[v]||(v.includes('PENDENTE')?'pending':v.includes('CONCLU')?'completed':v.includes('APROV')?'approved':'neutral');}
+function badge(x,label=x){return '<span class="badge status-badge status-'+statusTone(x)+'">'+esc(label||'—')+'</span>';}
 function cellEmpty(title){return '<div class="empty">'+esc(title)+'</div>';}
 function table(headers,rows){if(!rows.length)return cellEmpty('Nenhum registro encontrado para este filtro.');return '<div class="table-wrap"><table class="table"><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';}
 function statsCard(icon,label,num,note){return '<div class="stat"><span class="icon">'+icon+'</span><strong>'+esc(label)+'</strong><div class="n">'+esc(num)+'</div><small>'+esc(note||'')+'</small></div>';}
@@ -1003,27 +1017,27 @@ function seasonalForOrder(order){return (st.seasonOrders?.orders||[]).find(x=>s(
 function isSeasonalOrder(order){return !!seasonalForOrder(order)||s(order?.payment)==='PIX_SINAL_50_MANUAL';}
 function paymentBadge(order){
  const original=paymentBadgeBase(order),lucky=order?.luckyNumber??seasonalForOrder(order)?.seasonal?.numeroSorte;
- return (order.fiado?'<span class="badge warn">☑ Fiado</span> ':'')+(Number.isInteger(lucky)&&lucky>=1&&lucky<=100?'<span class="badge good">🍀 Nº '+String(lucky).padStart(2,'0')+'</span> ':'')+original;
+ return (order.fiado?badge('FIADO','☑ Fiado')+' ':'')+(Number.isInteger(lucky)&&lucky>=1&&lucky<=100?'<span class="badge good">🍀 Nº '+String(lucky).padStart(2,'0')+'</span> ':'')+original;
 }
 function paymentBadgeBase(order){
  const season=seasonalForOrder(order)?.seasonal;
- if(season){const paid=n(season.depositPaid)+n(season.balancePaid),due=Math.max(0,n(order.total)-paid);return '<span class="badge '+(due<=0?'good':'warn')+'">'+(due<=0?'Quitado':paid>0?'Sinal recebido':'Sinal pendente')+'</span><br><small>Recebido '+brl(paid)+' · A receber '+brl(due)+' · Sinal solicitado '+brl(season.depositDue)+'</small>';}
+ if(season){const paid=n(season.depositPaid)+n(season.balancePaid),due=Math.max(0,n(order.total)-paid);return badge(due<=0?'QUITADO':paid>0?'SINAL_RECEBIDO':'SINAL_PENDENTE',due<=0?'Quitado':paid>0?'Sinal recebido':'Sinal pendente')+'<br><small>Recebido '+brl(paid)+' · A receber '+brl(due)+' · Sinal solicitado '+brl(season.depositDue)+'</small>';}
  if(isSeasonalOrder(order))return '<small>Encomenda · consulte o sinal em Recebimentos da encomenda.</small>';
  const balance=order?.receivables;
  if(balance&&Number.isFinite(Number(balance.receivedCents))&&Number.isFinite(Number(balance.balanceCents))){
   const received=Number(balance.receivedCents)/100,due=Number(balance.balanceCents)/100;
-  return '<span class="badge '+(due<=0?'good':'warn')+'">'+(due<=0?'✅ Quitado':'💳 Conta Cliente')+'</span>'+
+  return badge(due<=0?'QUITADO':received>0?'PARCIAL':'CONTA_CLIENTE',due<=0?'✅ Quitado':received>0?'💳 Parcial · Conta Cliente':'💳 Conta Cliente')+
     '<br><small>Recebido '+brl(received)+' · A receber '+brl(due)+'</small>';
  }
  if(order?.manualPayment?.status==='CONFIRMADO')
-  return '<span class="badge good">✅ RECEBIDO MANUAL '+brl(order.manualPayment.valor)+'</span><br><small>'+esc(order.manualPayment.nome||order.payment)+' • confirmado por '+esc(order.manualPayment.conferidoPor||'admin')+'</small>'+
+  return badge('PAGO','✅ RECEBIDO MANUAL '+brl(order.manualPayment.valor))+'<br><small>'+esc(order.manualPayment.nome||order.payment)+' • confirmado por '+esc(order.manualPayment.conferidoPor||'admin')+'</small>'+
    (order.paymentStatus?'<br><small>MP original: '+esc(order.paymentStatus)+' (não é confirmação MP)</small>':'');
  if(!isMercadoPagoOrder(order))return '<small>💵 '+esc(order?.payment||'Forma de pagamento não informada')+' • conferência manual</small>';
  const status=s(order.paymentStatus).toUpperCase(),label=order.verifiedPaymentMethod||'Mercado Pago (método a conferir)';
- if(status==='APROVADO')return '<span class="badge good">✅ PAGO MP '+brl(order.providerPaidAmount)+'</span><br><small>'+esc(label)+'</small>';
- if(status==='ESTORNADO')return '<span class="badge warn">⚠️ ESTORNADO</span>';
- if(status==='REJEITADO'||status==='RECUSADO'||status==='CANCELADO')return '<span class="badge warn">⛔ '+esc(status)+'</span>';
- return '<span class="badge warn">⏳ MP: '+esc(status||'SEM CONFIRMAÇÃO')+'</span><br><small>Não aceitar como pago sem conciliar</small>';
+ if(status==='APROVADO')return badge('PAGO','✅ PAGO MP '+brl(order.providerPaidAmount))+'<br><small>'+esc(label)+'</small>';
+ if(status==='ESTORNADO')return badge(status,'⚠️ ESTORNADO');
+ if(status==='REJEITADO'||status==='RECUSADO'||status==='CANCELADO')return badge(status,'⛔ '+status);
+ return badge(status||'SEM CONFIRMAÇÃO','⏳ MP: '+(status||'SEM CONFIRMAÇÃO'))+'<br><small>Não aceitar como pago sem conciliar</small>';
 }
 const paymentChecks=new Set();
 async function verifyOrderPayment(code){
