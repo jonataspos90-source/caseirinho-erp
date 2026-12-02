@@ -21,7 +21,7 @@ function card(label,value,note,target,sub='',warn=false){
  'Total encomendado':['🎁','purple'],'Recebido registrado':['✓','green'],'Saldo em aberto':['◷','orange'],'Sinais pendentes':['!','coral'],'Produção ativa':['🍝','blue'],'Prontas':['📦','teal'],
  'Acabados sem ficha':['📋','orange'],'Fichas com custo incompleto':['🧮','purple'],'Abaixo do mínimo':['📦','coral'],'Margem estimada abaixo de 40%':['%','blue'],'Publicação pendente':['🏷','teal']
  };
- const [icon,tone]=appearance[label]||['↗','green'];
+ const [icon,tone]=appearance[label]||(/fiado|excluídos|cancelados/i.test(label)?['◷','coral']:/cliente|ticket|pedidos/i.test(label)?['↗','blue']:/despesas|custos|gastos|parcelas/i.test(label)?['↘','orange']:['↗','green']);
  return '<button type="button" class="stat" style="text-align:left;cursor:pointer;min-width:0" data-tone="'+tone+'" data-alert="'+Boolean(warn)+'" data-cc2-go="'+esc(target)+'" data-cc2-sub="'+esc(sub)+'"><span class="cc2-icon" aria-hidden="true">'+icon+'</span><strong>'+esc(label)+'</strong><div class="n" style="overflow-wrap:anywhere">'+esc(value)+'</div><small>'+esc(note)+'</small><small class="cc2-open">Ver detalhes →</small></button>'
 }
 function chart(data){
@@ -37,26 +37,99 @@ function go(target,sub){
  const sel='[data-view="'+target+'"]'+(target==='financeiro'&&sub?'[data-fin-tab="'+sub+'"]':'');
  const button=document.querySelector('.side .nav '+sel)||document.querySelector(sel);if(!button){$('cc2Status').textContent='Atalho indisponível. Utilize o menu de módulos.';return;}button.click();
  if(target==='fichas'&&sub){const input=$('fichaFilter');if(input){input.value=sub;input.dispatchEvent(new Event('change',{bubbles:true}));}}
+ if(target==='receivables'&&sub)document.querySelector('#receivables button[data-area="'+sub+'"]')?.click();
  if(target==='sales'&&sub)document.querySelector('#sales button[data-area="'+sub+'"]')?.click();
  if(target==='sazonais'&&sub)document.querySelector('[data-workspace="'+sub+'"]')?.click();
+}
+function dashboardTabs(panel){
+ const body=panel.querySelector('.cc2-body'),tabs=document.createElement('nav');tabs.className='cw-tabs';tabs.setAttribute('aria-label','Dashboards gerenciais');
+ const groups=[
+ ['overview','📊 Visão geral',['cc2Finance','cc2Chart']],
+ ['commercial','🛒 Comercial',[]],
+ ['finance','💰 Financeiro',[]],
+ ['customers','👥 Clientes e fiados',[]],
+ ['season','🎁 Encomendas',['cc2Season','cc2Dates']],
+ ['stock','📦 Estoque e produção',['cc2Alerts','cc2Details']]
+ ];
+ const panes=new Map();
+ for(const [key,label,ids] of groups){
+  const button=document.createElement('button');button.type='button';button.className='cw-tab';button.dataset.dashArea=key;button.textContent=label;tabs.append(button);
+  const pane=document.createElement('section');pane.dataset.dashPane=key;pane.setAttribute('aria-label',label);pane.style.minWidth='0';
+  const first=ids.length?$(ids[0]):null;
+  if(first){let before=first.previousElementSibling;const move=[];while(before&&(/^(H3|P)$/.test(before.tagName))){move.unshift(before);before=before.previousElementSibling;}move.forEach(el=>pane.append(el));ids.forEach(id=>pane.append($(id)));}
+  else{const heading=document.createElement('h3');heading.className='cc2-section-title';heading.textContent=label;pane.append(heading);const content=document.createElement('div');content.id='cc2Dash-'+key;pane.append(content);}
+  if(key==='overview'){const extra=document.createElement('div');extra.id='cc2Dash-overview';pane.insertBefore(extra,$('cc2Chart'));}
+  body.insertBefore(pane,body.lastElementChild);panes.set(key,pane);
+ }
+ $('cc2Status').insertAdjacentElement('afterend',tabs);
+ function choose(key){for(const [name,pane] of panes){pane.hidden=name!==key;pane.style.display=name===key?'':'none';}for(const b of tabs.children){const active=b.dataset.dashArea===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}}
+ tabs.addEventListener('click',e=>{const b=e.target.closest('button[data-dash-area]');if(b)choose(b.dataset.dashArea);});
+ choose('overview');
+}
+function bars(title,rows,get,format){
+ const valid=A(rows).filter(x=>num(get(x))!==null&&Number(get(x))>=0).slice(0,8),max=Math.max(1,...valid.map(x=>Number(get(x))));
+ return '<div class="cc2-chart" style="min-width:0"><h4>'+esc(title)+'</h4>'+ (valid.length?valid.map(x=>'<div style="margin:12px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow-wrap:anywhere">'+esc(x.name||x.abc||'Sem identificação')+'</b><strong style="white-space:nowrap">'+esc(format(get(x)))+'</strong></div><div style="height:8px;background:#e5e7eb;border-radius:8px;overflow:hidden;margin-top:5px"><div style="height:100%;background:#16856b;width:'+Math.min(100,Number(get(x))/max*100)+'%"></div></div></div>').join(''):'<p class="notice">Sem registros para exibir.</p>')+'</div>';
+}
+function renderDashboards(stateText){
+ const f=results.finance?.summary,sales=results.sales,t=sales?.totals,c=results.customers?.summary,customers=results.customers?.customers;
+ const wrap=cards=>'<div class="grid stats">'+cards.join('')+'</div>';
+ const note=txt=>'<p class="subtitle">'+esc(txt)+'</p>';
+ const missing=key=>'<p class="notice">'+esc(stateText(key))+'</p>';
+ const ticket=(value,count,formatter)=>num(value)!==null&&num(count)>0?formatter(Number(value)/Number(count)):'—';
+ const sumKnown=(...v)=>v.some(x=>num(x)===null)?null:v.reduce((a,b)=>a+Number(b),0);
+ $('cc2Dash-overview').innerHTML=f?wrap([
+ card('Vendas realizadas',cents(f.confirmedCents),'App + ERP; pedidos concluídos','financeiro','revenue'),
+ card('Pedidos concluídos',qty(f.orders),'Competência selecionada','financeiro','revenue'),
+ card('Ticket médio realizado',ticket(f.confirmedCents,f.orders,cents),'Vendas realizadas ÷ pedidos concluídos','financeiro','revenue'),
+ card('Saldo fiado',c?cents(c.debtCents):stateText('customers'),'Saldo atual de todas as datas','receivables','accounts',num(c?.debtCents)>0)
+ ]):missing('finance');
+ $('cc2Dash-commercial').innerHTML=t?note('Competência selecionada • pedidos confirmados do e-commerce; não equivale à receita realizada do DRE.')+wrap([
+ card('Receita de itens',money(t.itemRevenue),'Sem frete e sem rateio de cupons','sales','performance'),
+ card('Pedidos confirmados',qty(t.orders),'Pedidos considerados no relatório','sales','performance'),
+ card('Ticket médio dos pedidos',ticket(t.ordersTotal,t.orders,money),'Valor total dos pedidos ÷ quantidade','sales','performance'),
+ card('Quantidade vendida',qty(t.quantity),'Soma das quantidades em suas unidades de venda','sales','performance'),
+ card('Produtos com saída',qty(t.products),'Produtos distintos no período','sales','analysis'),
+ card('Pendentes excluídos',qty(t.pendingExcluded),'Fora do relatório comercial','orders'),
+ card('Cancelados / rejeitados',qty(t.canceledExcluded),'Fora do relatório comercial','orders')
+ ])+'<div class="grid two" style="margin-top:12px">'+bars('Top produtos por receita',sales.topRevenue,x=>x.revenue,money)+bars('Top produtos por quantidade',sales.topQuantity,x=>x.quantity,qty)+bars('Receita por categoria',sales.categories,x=>x.revenue,money)+bars('Curva ABC • receita',A(sales.abcSummary).map(x=>({...x,name:'Classe '+x.abc})),x=>x.revenue,money)+'</div>':missing('sales');
+ $('cc2Dash-finance').innerHTML=f?note('DRE gerencial por competência. Gastos a pagar já estão considerados no resultado; não deduzir novamente.')+wrap([
+ card('Receita total',cents(f.revenueCents),'Inclui receitas avulsas e plataformas registradas','financeiro','revenue'),
+ card('Custos e revenda',cents(f.costCents),'Compras lançadas na competência','financeiro','dre'),
+ card('Resultado bruto',cents(f.grossCents),'Receita menos custos e revenda','financeiro','dre'),
+ card('Despesas e tributos',cents(sumKnown(f.fixedCents,f.variableCents,f.taxesCents)),'Sem despesas com pessoal','financeiro','dre'),
+ card('Gastos com pessoal',cents(sumKnown(f.payrollCents,f.employeeExpensesCents)),'Pagamentos e despesas de funcionários','financeiro','dre'),
+ card('Parcelas de ativos',cents(f.assetInstallmentExpenseCents),'Despesa gerencial da competência','financeiro','assets'),
+ card('Resultado gerencial',cents(f.netCents),'Não equivale ao lucro contábil','financeiro','dre',num(f.netCents)<0),
+ card('Margem gerencial',num(f.marginPercent)===null?'—':qty(f.marginPercent)+'%','Resultado gerencial sobre receita','financeiro','dre')
+ ])+bars('Composição dos gastos registrados',[
+ {name:'Custos e revenda',v:f.costCents},{name:'Despesas fixas',v:f.fixedCents},{name:'Despesas variáveis',v:f.variableCents},{name:'Pessoal',v:sumKnown(f.payrollCents,f.employeeExpensesCents)},{name:'Tributos',v:f.taxesCents},{name:'Parcelas de ativos',v:f.assetInstallmentExpenseCents}
+ ],x=>x.v,cents):missing('finance');
+ $('cc2Dash-customers').innerHTML=c&&Array.isArray(customers)?note('Histórico de todas as datas • compras concluídas e saldo fiado atual. Não é filtrado pela competência. '+(results.customers.truncated?'Atenção: histórico limitado pela API.':''))+wrap([
+ card('Clientes',qty(c.customers),'Contas correntes identificadas','receivables','accounts'),
+ card('Total comprado',cents(c.totalCents),'Compras concluídas no histórico','receivables','accounts'),
+ card('Clientes com saldo fiado',qty(customers.filter(x=>num(x.debtCents)>0).length),'Contas com saldo positivo','receivables','debts'),
+ card('Saldo fiado total',cents(c.debtCents),'A receber, conforme conta corrente','receivables','debts',num(c.debtCents)>0),
+ card('Clientes recorrentes',qty(customers.filter(x=>num(x.purchases)>1).length),'Duas ou mais compras concluídas','receivables','accounts')
+ ])+'<div class="grid two" style="margin-top:12px">'+bars('Top clientes por compras',[...customers].sort((a,b)=>Number(b.totalCents||0)-Number(a.totalCents||0)),x=>x.totalCents,cents)+bars('Maiores saldos fiados',customers.filter(x=>num(x.debtCents)>0).sort((a,b)=>Number(b.debtCents)-Number(a.debtCents)),x=>x.debtCents,cents)+'</div>':missing('customers');
 }
 function mount(){
  const root=$('dashboard');if(!root||$('caseirinhoTodayOps'))return;
  const panel=document.createElement('article');panel.id='caseirinhoTodayOps';panel.className='card';panel.style.cssText='margin-bottom:16px;border:1px solid #b8d6be';
  panel.innerHTML='<div class="cc2-hero"><div><span class="cc2-kicker">Gestão inteligente • Central 2.0</span><h2>Seu Caseirinho,<br>em movimento.</h2><p>Tenha o controle da cozinha, das vendas e dos resultados em um único lugar.</p></div><img class="cc2-hero-mark" src="./icons/icon-192.png?v=20261201-brand108" alt="Caseirinho"></div><div class="cc2-body"><div class="toolbar cc2-filter"><label>Competência <input id="cc2Month" type="month" aria-label="Competência gerencial"></label><button class="btn primary" id="cc2Refresh" type="button">↻ Atualizar indicadores</button></div><div class="notice cc2-status" id="cc2Status" role="status">Entre na Central para consultar.</div><h3 class="cc2-section-title"><span aria-hidden="true">💰</span> Resultado do negócio</h3><div class="grid stats" id="cc2Finance"></div><div id="cc2Chart"></div><h3 class="cc2-section-title cc2-season-title"><span aria-hidden="true">🎁</span> Encomendas e produção</h3><p class="subtitle">Encomendas de todas as datas de entrega, exceto canceladas; não somar ao DRE.</p><div class="grid stats" id="cc2Season"></div><div id="cc2Dates"></div><h3 class="cc2-section-title cc2-alert-title"><span aria-hidden="true">⚡</span> Prioridades e oportunidades</h3><div class="grid stats" id="cc2Alerts"></div><div id="cc2Details"></div><div class="toolbar"><button class="btn primary" data-cc2-go="sazonais" data-cc2-sub="production" type="button">👩‍🍳 Produção e insumos</button><button class="btn" data-cc2-go="operations" type="button">🩺 Integração da loja</button><button class="btn" data-cc2-go="receivables" type="button">💳 Conta Cliente</button></div></div>';
- root.prepend(panel);
+ root.prepend(panel);dashboardTabs(panel);
  $('cc2Month').value=today().slice(0,7);$('cc2Month').max=today().slice(0,7);
  $('cc2Refresh').onclick=()=>load(true);
  $('cc2Month').onchange=()=>load(true);
  panel.addEventListener('click',e=>{const b=e.target.closest('[data-cc2-go]');if(b)go(b.dataset.cc2Go,b.dataset.cc2Sub||'')});
 }
-function clear(){results={};last=0;loadedMonth='';pendingKeys.clear();failedKeys.clear();for(const id of ['cc2Finance','cc2Chart','cc2Season','cc2Dates','cc2Alerts','cc2Details'])$(id)?.replaceChildren();if($('cc2Status'))$('cc2Status').textContent='Entre na Central para consultar.'}
+function clear(){results={};last=0;loadedMonth='';pendingKeys.clear();failedKeys.clear();for(const id of ['cc2Finance','cc2Chart','cc2Season','cc2Dates','cc2Alerts','cc2Details','cc2Dash-overview','cc2Dash-commercial','cc2Dash-finance','cc2Dash-customers'])$(id)?.replaceChildren();if($('cc2Status'))$('cc2Status').textContent='Entre na Central para consultar.'}
 function render(){
  const f=results.finance?.summary,orders=results.orders?.orders,health=results.health,fp=results.fichas?.products,sales=results.sales?.products;
  const stateText=key=>pendingKeys.has(key)?'Carregando…':failedKeys.has(key)?'Tente atualizar':'A consultar';
+ renderDashboards(stateText);
  const statusMsg=key=>pendingKeys.has(key)?'Carregando indicadores…':failedKeys.has(key)?'Consulta indisponível. Toque em atualizar para tentar novamente.':'Aguardando consulta.';
  $('cc2Finance').innerHTML=f?[
- card('Receita gerencial',cents(f.revenueCents),'Vendas concluídas e receitas avulsas','financeiro','revenue'),
+ card('Receita gerencial',cents(f.revenueCents),'Vendas concluídas, plataformas e receitas avulsas registradas','financeiro','revenue'),
  card('Resultado gerencial',cents(f.netCents),'Critério do DRE atual, não lucro contábil','financeiro','dre',num(f.netCents)<0),
  card('Margem gerencial',num(f.marginPercent)===null?'—':qty(f.marginPercent)+'%','Conforme competência selecionada','financeiro','dre'),
  card('Gastos a pagar',cents(f.unpaidOperatingCents),'Competência já incluída no DRE','financeiro','entries'),
@@ -104,7 +177,8 @@ async function load(force=false){
  ['orders','seasonal-orders',x=>x?.ok&&Array.isArray(x.orders)],
  ['health','seasonal-operation-health',x=>x?.ok&&!!x.products],
  ['fichas','fichas',x=>x?.ok&&Array.isArray(x.products)],
- ['sales','product-sales-abc?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to),x=>Array.isArray(x?.products)]
+ ['sales','product-sales-abc?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to),x=>Array.isArray(x?.products)],
+ ['customers','customer-accounts',x=>!!x?.summary&&Array.isArray(x.customers)]
  ];
  pendingKeys=new Set(tasks.map(x=>x[0]));render();
  const failed=[];let next=0,framePending=false;
@@ -114,7 +188,7 @@ async function load(force=false){
  }
  // Consultas independentes: cada resposta aparece imediatamente.
  // Aproveita dados da sessão enquanto atualiza, sem gravar dados no dispositivo.
- const ordered=[tasks[0],tasks[3],tasks[1],tasks[4],tasks[2]];
+ const ordered=[tasks[0],tasks[4],tasks[5],tasks[1],tasks[3],tasks[2]];
  async function worker(){
   while(next<ordered.length&&run===generation&&bridge()?.st?.token===token){
    const [key,path,check]=ordered[next++];
@@ -132,7 +206,7 @@ async function load(force=false){
  await Promise.all(Array.from({length:3},worker));
  busy=false;$('cc2Refresh').disabled=false;$('cc2Month').disabled=false;
  if(run!==generation||bridge()?.st?.token!==token){clear();return}
- render();last=Date.now();const labels={finance:'financeiro',orders:'encomendas',health:'publicação',fichas:'fichas técnicas',sales:'vendas/estoque'};
+ render();last=Date.now();const labels={finance:'financeiro',orders:'encomendas',health:'publicação',fichas:'fichas técnicas',sales:'vendas/estoque',customers:'contas de clientes'};
  $('cc2Status').textContent='Consultado em '+new Date().toLocaleString('pt-BR')+' · Competência '+month+(failed.length?' · Consulta parcial: '+failed.map(x=>labels[x]).join(', ')+'. Valores anteriores, quando disponíveis, foram mantidos; atualize para tentar novamente.':' · Todos os indicadores consultados.');
 }
 function start(){
