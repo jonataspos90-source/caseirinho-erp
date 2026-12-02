@@ -1676,6 +1676,7 @@ function quickFinishOrder(code){
  const ledgerSettled=order.receivables?.status==='QUITADO'&&previousCents>0;
  const confirmedAlready=mpConfirmed||legacyConfirmed||ledgerSettled;
  const cashEligible=f.canApprove===true||f.eligible===true;
+ const existingFiado=order.fiado===true&&!confirmedAlready;
  const decision='<div class="quick-finish-step"><h3>1️⃣ Escolha o cashback</h3>'+
   '<p>Para pagamento parcial ou Conta Cliente, o cashback fica pendente até o pedido ser quitado.</p>'+
   '<div class="fulfillment-options quick-finalize">'+
@@ -1686,16 +1687,17 @@ function quickFinishOrder(code){
  const details=(order.items||[]).map(x=>'<li>'+esc(n(x.quantity)+'× '+s(x.name))+'</li>').join('');
  const options=confirmedAlready
   ?'<option value="CONFIRMADO">'+(mpConfirmed?'Mercado Pago — pagamento aprovado':'Pagamento manual já confirmado')+'</option>'
-  :'<option value="PIX">Pix</option><option value="CREDITO">Cartão de crédito</option><option value="DEBITO">Cartão de débito</option><option value="CONTA_CLIENTE">Conta Cliente (a prazo)</option><option value="DINHEIRO">Dinheiro</option><option value="TRANSFERENCIA">Transferência</option>';
- const payAmount=confirmedAlready?'0.00':(alreadyDue/100).toFixed(2);
+  :'<option value="PIX">Pix</option><option value="CREDITO">Cartão de crédito</option><option value="DEBITO">Cartão de débito</option><option value="CONTA_CLIENTE">Fiado / Conta Cliente — sem recebimento agora</option><option value="DINHEIRO">Dinheiro</option><option value="TRANSFERENCIA">Transferência</option>';
+ const payAmount=confirmedAlready||existingFiado?'0.00':(alreadyDue/100).toFixed(2);
  modal('📦 Finalização do pedido #'+code,
   '<div class="notice warn"><b>⏳ PEDIDO AINDA NÃO FINALIZADO.</b> Confirme a entrega e o pagamento real, ou indique Conta Cliente. A venda e os recebimentos ficarão separados no financeiro.</div>'+
   '<p><b>'+esc(order.name||'Cliente')+'</b> • '+brl(order.total)+' • '+(pickup?'Retirada':'Entrega')+'</p>'+
   '<details><summary>Ver itens do pedido</summary><ul>'+details+'</ul></details>'+
   decision+
-  '<div class="quick-finish-step"><h3>2️⃣ Confirme entrega e pagamento</h3>'+
+  '<div class="quick-finish-step"><h3>2️⃣ Confirme entrega ou retirada</h3>'+
+  (existingFiado?'<div class="notice warn"><b>☑ Pedido já marcado como Fiado.</b> Você pode concluir sem receber agora. O saldo permanece em Conta Cliente; nenhum pagamento será lançado.</div>':'')+
   '<label class="quick-check"><input type="checkbox" id="fulfillmentDelivered"> ✅ Confirmo que o cliente '+(pickup?'retirou':'recebeu')+' o pedido</label>'+
-  '<div class="form-grid"><label>Como o cliente pagou?<select id="quickPaymentMethod"'+(confirmedAlready?' disabled':'')+'>'+options+'</select></label>'+
+  '<div class="form-grid"><label>Recebimento nesta finalização<select id="quickPaymentMethod"'+(confirmedAlready?' disabled':'')+'>'+options+'</select></label>'+
   '<label>Valor efetivamente recebido agora (R$)<input type="number" id="quickPaymentAmount" min="0" step="0.01" max="'+(alreadyDue/100).toFixed(2)+'" value="'+payAmount+'" '+(confirmedAlready?'disabled':'')+'></label></div>'+
   '<label class="form-label" for="quickPaymentReference">Comprovante / referência (se houver)</label>'+
   '<input id="quickPaymentReference" maxlength="140" placeholder="Pix, NSU do cartão, número do comprovante" '+(confirmedAlready?'disabled':'')+'>'+
@@ -1709,9 +1711,13 @@ function quickFinishOrder(code){
   '<button id="quickFinishSubmit" class="btn primary" type="button" data-action="quickConfirmOrder" data-order="'+esc(code)+'">✅ CONFIRMAR '+(pickup?'RETIRADA':'ENTREGA')+' E FINALIZAR AGORA</button>'+
   '<p class="muted">A venda será registrada uma única vez no DRE. Cada pagamento gera seu cartão em Conta Cliente, sem nova receita na DRE.</p>');
  const methodInput=E('quickPaymentMethod'),amountInput=E('quickPaymentAmount');
+ if(existingFiado&&methodInput)methodInput.value='CONTA_CLIENTE';
  function updatePayment(){
   if(!methodInput)return;
-  if(methodInput.value==='CONTA_CLIENTE'&&amountInput){amountInput.value='0.00';}
+  const noReceipt=methodInput.value==='CONTA_CLIENTE';
+  if(amountInput){if(noReceipt)amountInput.value='0.00';amountInput.disabled=confirmedAlready||noReceipt;}
+  const reference=E('quickPaymentReference');if(reference){reference.disabled=confirmedAlready||noReceipt;if(noReceipt)reference.value='';}
+  const submit=E('quickFinishSubmit');if(submit)submit.textContent='✅ CONFIRMAR '+(pickup?'RETIRADA':'ENTREGA')+(noReceipt?' SEM RECEBIMENTO':' E FINALIZAR AGORA');
   const cents=confirmedAlready?0:Math.round((Number(amountInput?.value)||0)*100);
   const total=Math.round(Number(order.total)*100),effectivePrior=confirmedAlready?total:previousCents;
   const balance=Math.max(0,total-effectivePrior-cents);
@@ -1743,7 +1749,7 @@ function quickConfirmOrder(code){
  if(!Number.isSafeInteger(amount)||amount<0)return showFinishAlert('Informe corretamente o valor recebido.',true);
  if(amount>0&&!paid)return showFinishAlert('Confirme que o valor recebido realmente entrou no caixa ou na conta.',true);
  if(amount===0&&!['CONTA_CLIENTE','CONFIRMADO'].includes(method))
-  return showFinishAlert('Sem valor recebido, selecione Conta Cliente. O sistema criará o saldo a receber.',true);
+  return showFinishAlert('Sem valor recebido, selecione Fiado / Conta Cliente. O saldo permanecerá a receber, sem lançar pagamento.',true);
  const decision=document.querySelector('input[name="quickCashbackDecision"]:checked')?.value;
  if(!['APROVADO','REJEITADO','PENDENTE'].includes(decision))
   return showFinishAlert('Escolha a decisão de cashback, inclusive Aguardar quitação.',true);
