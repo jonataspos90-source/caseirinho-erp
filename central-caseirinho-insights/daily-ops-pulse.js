@@ -10,6 +10,7 @@ const money=x=>num(x)===null?'—':Number(x).toLocaleString('pt-BR',{style:'curr
 const cents=x=>num(x)===null?'—':money(Number(x)/100);
 const esc=x=>S(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const bridge=()=>window.CaseirinhoSeasonMerchBridge;
+const biCache=new Map(),biInFlight=new Map();const BI_TTL=180000;
 const terminal=new Set(['CANCELADO','CANCELLED','RECUSADO','REJEITADO','REJECTED','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO','CONCLUÍDO']);
 const cancelled=new Set(['CANCELADO','CANCELLED','RECUSADO','REJEITADO','REJECTED']);
 let busy=false,last=0,session='',generation=0,results={},loadedMonth='',pendingKeys=new Set(),failedKeys=new Set();
@@ -95,6 +96,7 @@ function renderBI(stateText){
  const days=A(results.finance?.days),prior=A(results.previousFinance?.days),old=new Map(prior.map(x=>[S(x.day).slice(-2),x]));
  const daily=x=>num(x?.completedCents)===null||num(x?.manualCents)===null?null:Number(x.completedCents)+Number(x.manualCents);
  const pairs=days.filter(x=>daily(x)!==null&&daily(old.get(S(x.day).slice(-2)))!==null),nowSum=pairs.length?pairs.reduce((a,x)=>a+daily(x),0):null,prevSum=pairs.length?pairs.reduce((a,x)=>a+daily(old.get(S(x.day).slice(-2))),0):null;
+ if(biArea==='overview'){
  $('biCompare').innerHTML='';
  const chartDays=days.filter(x=>daily(x)!==null&&daily(x)>=0),max=Math.max(1,...chartDays.flatMap(x=>[daily(x),daily(old.get(S(x.day).slice(-2)))||0]));
  $('biTrend').innerHTML=chartDays.length?biBox('Evolução diária da receita','<p><span style="color:#2864d7">■ Atual</span>　<span style="color:#879bbd">■ Anterior</span></p><div class="bi-daychart">'+chartDays.map(x=>{const v=daily(old.get(S(x.day).slice(-2)));return '<div class="bi-day" title="'+esc(x.day+' | Atual '+cents(daily(x))+' | Anterior '+cents(v))+'"><i style="height:'+daily(x)/max*100+'%"></i><i style="height:'+Math.max(0,(v||0)/max*100)+'%"></i></div>'}).join('')+'</div>','Compare os dias equivalentes. Passe o cursor para consultar os valores.'):'';
@@ -105,21 +107,23 @@ function renderBI(stateText){
  biMetric('Pedidos concluídos',qty(f.orders),complete?biDelta(f.orders,p?.orders):'','App + ERP, competência')
  ]):'<p class="notice">'+esc(stateText('finance'))+'</p>';
  $('cc2Chart').innerHTML='';
+ }
  const [from,to]=biRange(m),[pf,pe]=biPrev(from,to);
  $('biCommercial').innerHTML='';
  const products=A(results.sales?.products),cats=[...new Set(products.map(x=>S(x.category||'Sem categoria')))].sort();if(!cats.includes(biCategory))biCategory='all';
- $('biCategory').innerHTML='<option value="all">Todas</option>'+cats.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');$('biCategory').value=biCategory;
+ if(biArea==='profit')$('biCategory').innerHTML='<option value="all">Todas</option>'+cats.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');if(biArea==='profit')$('biCategory').value=biCategory;
  const chosen=products.filter(x=>biCategory==='all'||S(x.category||'Sem categoria')===biCategory);
  const valid=chosen.filter(x=>num(x.unitCost)!==null&&num(x.estimatedTotalCost)!==null&&num(x.estimatedMargin)!==null&&num(x.revenue)>0),sum=(a,k)=>a.reduce((v,x)=>v+(num(x[k])??0),0),r=sum(valid,'revenue'),cost=sum(valid,'estimatedTotalCost'),profit=sum(valid,'estimatedMargin'),total=sum(chosen,'revenue'),negative=valid.filter(x=>Number(x.estimatedMargin)<0);
- $('cc2Dash-profit').innerHTML=results.sales?biBox('Rentabilidade dos produtos',biGrid([biMetric('Receita com custo conhecido',valid.length?money(r):'—'),biMetric('Custo estimado',valid.length?money(cost):'—'),biMetric('Resultado bruto estimado',valid.length?money(profit):'—'),biMetric('Margem bruta',r>0?biPct(profit/r*100):'—'),biMetric('Cobertura de receita',total>0?biPct(r/total*100):'—','',chosen.length-valid.length+' itens sem margem confiável'),biMetric('Itens abaixo do custo',qty(negative.length))])+table(['Produto','Receita','Custo','Resultado bruto','Margem %'],valid.slice().sort((a,b)=>Number(b.estimatedMargin)-Number(a.estimatedMargin)).map(x=>[x.name,money(x.revenue),money(x.estimatedTotalCost),money(x.estimatedMargin),biPct(Number(x.estimatedMargin)/Number(x.revenue)*100)])),'Período '+from+' a '+to+'. Margem estimada pelas fichas técnicas, antes de taxas, fretes e despesas; não é lucro líquido nem margem de contribuição.'):'<p class="notice">'+esc(stateText('sales'))+'</p>';
+ if(biArea==='profit')$('cc2Dash-profit').innerHTML=results.sales?biBox('Rentabilidade dos produtos',biGrid([biMetric('Receita com custo conhecido',valid.length?money(r):'—'),biMetric('Custo estimado',valid.length?money(cost):'—'),biMetric('Resultado bruto estimado',valid.length?money(profit):'—'),biMetric('Margem bruta',r>0?biPct(profit/r*100):'—'),biMetric('Cobertura de receita',total>0?biPct(r/total*100):'—','',chosen.length-valid.length+' itens sem margem confiável'),biMetric('Itens abaixo do custo',qty(negative.length))])+table(['Produto','Receita','Custo','Resultado bruto','Margem %'],valid.slice().sort((a,b)=>Number(b.estimatedMargin)-Number(a.estimatedMargin)).map(x=>[x.name,money(x.revenue),money(x.estimatedTotalCost),money(x.estimatedMargin),biPct(Number(x.estimatedMargin)/Number(x.revenue)*100)])),'Período '+from+' a '+to+'. Margem estimada pelas fichas técnicas, antes de taxas, fretes e despesas; não é lucro líquido nem margem de contribuição.'):'<p class="notice">'+esc(stateText('sales'))+'</p>';
  const cust=results.customers?.customers,cb=results.cashbacks?.totals,dated=A(cust).filter(x=>num(x.purchases)>0&&Number.isFinite(Date.parse(x.lastPurchase))),inactive=dated.filter(x=>Date.parse(x.lastPurchase)<Date.parse(biShift(today(),-15)+'T00:00:00-03:00'));
- $('biCRM').innerHTML=Array.isArray(cust)?biBox('Relacionamento e recompra',biGrid([biMetric('Sem compra há mais de 15 dias',qty(inactive.length),'','Última compra conhecida'),biMetric('Cashback disponível',cb?money(cb.available):'—')])+'<button class="btn" type="button" data-cc2-go="contacts">Abrir clientes</button> <button class="btn" type="button" data-cc2-go="cashbacks">Consultar cashback</button>','Histórico atual, independente da competência.'):'';
+ if(biArea==='customers')$('biCRM').innerHTML=Array.isArray(cust)?biBox('Relacionamento e recompra',biGrid([biMetric('Sem compra há mais de 15 dias',qty(inactive.length),'','Última compra conhecida'),biMetric('Cashback disponível',cb?money(cb.available):'—')])+'<button class="btn" type="button" data-cc2-go="contacts">Abrir clientes</button> <button class="btn" type="button" data-cc2-go="cashbacks">Consultar cashback</button>','Histórico atual, independente da competência.'):'';
+ if(biArea!=='intelligence')return;
  const goal=biGet('goal-'+m),actual=num(f?.revenueCents)===null?null:Number(f.revenueCents)/100;
  if(document.activeElement!==$('biGoal'))$('biGoal').value=goal??'';
  $('biGoalResult').innerHTML=num(goal)>0&&actual!==null?biGrid([biMetric('Realizado',money(actual)),biMetric('Meta',money(goal)),biMetric('Atingimento',biPct(actual/goal*100),'','Falta: '+money(Math.max(0,goal-actual)))])+'<div class="bi-track"><i style="width:'+Math.min(100,Math.max(0,actual/goal*100))+'%"></i></div>':'<p class="notice">'+(num(goal)>0?'Receita indisponível.':'Cadastre uma meta mensal.')+'</p>';
  const active=A(results.orders?.orders).filter(o=>o.seasonal?.campaignId&&!terminal.has(S(o.status).toUpperCase())),low=products.filter(x=>num(x.stockAvailable)!==null&&num(x.stockMinimum)>0&&Number(x.stockAvailable)<Number(x.stockMinimum)),bad=valid.filter(x=>Number(x.estimatedMargin)/Number(x.revenue)<.4),debt=results.customers?.summary?.debtCents,alerts=[];
  const add=(condition,title,detail,target,sub='')=>{if(condition)alerts.push([title,detail,target,sub])};
- add(num(f?.netCents)<0,'Resultado gerencial negativo',cents(f.netCents),'financeiro','dre');
+ add(num(f?.netCents)<0,'Resultado gerencial negativo',cents(f?.netCents),'financeiro','dre');
  add(num(debt)>0,'Saldo fiado em aberto',cents(debt),'receivables','debts');
  add(low.length,'Estoque abaixo do mínimo',low.length+' itens do relatório comercial','sales','stock');
  add(negative.length,'Itens abaixo do custo',negative.length+' produtos com margem negativa','sales','profit');
@@ -157,7 +161,7 @@ function dashboardTabs(panel){
  }
  $('cc2Status').insertAdjacentElement('afterend',tabs);
  function choose(key){biArea=key;const month=$('cc2Month');if(month?.parentElement)month.parentElement.hidden=!['overview','finance','intelligence','commercial','profit','stock'].includes(key);for(const [name,pane] of panes){pane.hidden=name!==key;pane.style.display=name===key?'':'none';}for(const b of tabs.children){const active=b.dataset.dashArea===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}}
- tabs.addEventListener('click',e=>{const b=e.target.closest('button[data-dash-area]');if(b)choose(b.dataset.dashArea);});
+ tabs.addEventListener('click',e=>{const b=e.target.closest('button[data-dash-area]');if(b&&b.dataset.dashArea!==biArea){choose(b.dataset.dashArea);void load(false);}});
  choose('overview');
  // Preserve original operational widgets, but show them only in their dedicated dashboard.
  const digital=$('cc2Dash-digital'),root=$('dashboard');
@@ -174,10 +178,10 @@ function renderDashboards(stateText){
  const ticket=(v,n,fmt)=>num(v)!==null&&num(n)>0?fmt(Number(v)/Number(n)):'—';
  const sumKnown=(...v)=>v.some(x=>num(x)===null)?null:v.reduce((a,b)=>a+Number(b),0);
  const link=(label,target,sub='')=>'<button class="btn" type="button" data-cc2-go="'+esc(target)+'" data-cc2-sub="'+esc(sub)+'">'+esc(label)+' →</button>';
- $('cc2Dash-overview').innerHTML=f?'<p class="subtitle">Quatro indicadores para acompanhar a saúde do negócio. Detalhes nas abas especializadas.</p>':missing('finance');
+ if(biArea==='overview')$('cc2Dash-overview').innerHTML=f?'<p class="subtitle">Quatro indicadores para acompanhar a saúde do negócio. Detalhes nas abas especializadas.</p>':'';
  const pt=results.previousSales?.totals;
  const [from,to]=biRange(m),[pf,pe]=biPrev(from,to);
- $('cc2Dash-commercial').innerHTML=t?'<p class="subtitle">E-commerce: pedidos confirmados de '+esc(from)+' a '+esc(to)+'. Comparação com '+esc(pf)+' a '+esc(pe)+' (mesma duração).</p>'+biGrid([
+ if(biArea==='commercial')$('cc2Dash-commercial').innerHTML=t?'<p class="subtitle">E-commerce: pedidos confirmados de '+esc(from)+' a '+esc(to)+'. Comparação com '+esc(pf)+' a '+esc(pe)+' (mesma duração).</p>'+biGrid([
  biMetric('Pedidos confirmados',qty(t.orders),biDelta(t.orders,pt?.orders),'Volume de pedidos'),
  biMetric('Ticket médio',ticket(t.ordersTotal,t.orders,money),biDelta(num(t.ordersTotal)!==null&&num(t.orders)>0?Number(t.ordersTotal)/Number(t.orders):null,num(pt?.ordersTotal)!==null&&num(pt?.orders)>0?Number(pt.ordersTotal)/Number(pt.orders):null),'Total dos pedidos ÷ pedidos'),
  biMetric('Receita de itens',money(t.itemRevenue),biDelta(t.itemRevenue,pt?.itemRevenue),'Sem frete ou rateio de cupons'),
@@ -188,7 +192,7 @@ function renderDashboards(stateText){
  const entries=results.finance?.entries,operating=A(entries).filter(x=>!['RECEITA_AVULSA','ATIVO'].includes(S(x.kind))&&x.status==='PENDENTE'),overdue=operating.filter(x=>x.dueDate&&S(x.dueDate).slice(0,10)<today());
  const overdueTotal=Array.isArray(entries)&&overdue.every(x=>num(x.amountCents)!==null)?overdue.reduce((a,x)=>a+Number(x.amountCents),0):null;
  const dre=[['Receita operacional',f?.revenueCents],['(-) Custos de produção',f?.productionCents],['(-) Compras para revenda',f?.resaleCents],['(=) Resultado bruto',f?.grossCents],['(-) Despesas fixas',f?.fixedCents],['(-) Despesas variáveis',f?.variableCents],['(-) Pessoal',sumKnown(f?.payrollCents,f?.employeeExpensesCents)],['(-) Tributos',f?.taxesCents],['(-) Parcelas de ativos',f?.assetInstallmentExpenseCents],['(=) Resultado gerencial',f?.netCents]];
- $('cc2Dash-finance').innerHTML=f?'<p class="subtitle">Competência '+esc(m)+' • despesas, obrigações e composição do DRE. Não deduza os gastos a pagar novamente do resultado.</p>'+wrap([
+ if(biArea==='finance')$('cc2Dash-finance').innerHTML=f?'<p class="subtitle">Competência '+esc(m)+' • despesas, obrigações e composição do DRE. Não deduza os gastos a pagar novamente do resultado.</p>'+wrap([
  card('Gastos a pagar',cents(f.unpaidOperatingCents),'Obrigações da competência','financeiro','entries',num(f.unpaidOperatingCents)>0),
  card('Despesas vencidas',cents(overdueTotal),'Lançamentos operacionais pendentes da competência','financeiro','entries',num(overdueTotal)>0),
  card('Gastos com pessoal',cents(sumKnown(f.payrollCents,f.employeeExpensesCents)),'Pagamentos e despesas de funcionários','financeiro','payroll'),
@@ -197,14 +201,14 @@ function renderDashboards(stateText){
  {name:'Produção e revenda',v:f.costCents},{name:'Despesas fixas',v:f.fixedCents},{name:'Despesas variáveis',v:f.variableCents},{name:'Pessoal',v:sumKnown(f.payrollCents,f.employeeExpensesCents)},{name:'Tributos',v:f.taxesCents},{name:'Parcelas de ativos',v:f.assetInstallmentExpenseCents}
  ],x=>x.v,cents)+'</div>'+link('Abrir DRE completo','financeiro','dre'):missing('finance');
  const recurring=A(customers).filter(x=>num(x.purchases)>1),one=A(customers).filter(x=>num(x.purchases)===1),buyers=A(customers).filter(x=>num(x.purchases)>0);
- $('cc2Dash-customers').innerHTML=c&&Array.isArray(customers)?'<p class="subtitle">Relacionamento, frequência e fidelização • histórico atual. '+esc(results.customers.truncated?'Histórico limitado pela API.':'')+'</p>'+wrap([
+ if(biArea==='customers')$('cc2Dash-customers').innerHTML=c&&Array.isArray(customers)?'<p class="subtitle">Relacionamento, frequência e fidelização • histórico atual. '+esc(results.customers.truncated?'Histórico limitado pela API.':'')+'</p>'+wrap([
  card('Clientes com compras',qty(buyers.length),'Pelo menos uma compra concluída','receivables','accounts'),
  card('Clientes recorrentes',qty(recurring.length),'Duas ou mais compras concluídas','contacts'),
  card('Taxa de recompra',buyers.length?biPct(recurring.length/buyers.length*100):'—','Recorrentes ÷ clientes compradores','contacts'),
  card('Clientes de compra única',qty(one.length),'Oportunidade de segunda compra','contacts')
  ])+bars('Clientes por frequência de compra',buyers.slice().sort((a,b)=>Number(b.purchases)-Number(a.purchases)),x=>x.purchases,qty):missing('customers');
  const debtors=A(customers).filter(x=>num(x.debtCents)>0).sort((a,b)=>Number(b.debtCents)-Number(a.debtCents));
- $('cc2Dash-credit').innerHTML=c&&Array.isArray(customers)?'<p class="subtitle">Conta corrente de clientes • posição atual de todas as datas. '+esc(results.customers.truncated?'Histórico limitado pela API.':'')+'</p>'+wrap([
+ if(biArea==='credit')$('cc2Dash-credit').innerHTML=c&&Array.isArray(customers)?'<p class="subtitle">Conta corrente de clientes • posição atual de todas as datas. '+esc(results.customers.truncated?'Histórico limitado pela API.':'')+'</p>'+wrap([
  card('Saldo fiado total',cents(c.debtCents),'Saldo a receber conforme conta corrente','receivables','debts',num(c.debtCents)>0),
  card('Clientes com saldo devedor',qty(debtors.length),'Contas com saldo positivo','receivables','debts'),
  card('Saldo médio por devedor',ticket(c.debtCents,debtors.length,cents),'Saldo total ÷ devedores','receivables','debts'),
@@ -222,13 +226,14 @@ function mount(){
  biMount(panel);
  panel.addEventListener('click',e=>{const b=e.target.closest('[data-cc2-go]');if(b)go(b.dataset.cc2Go,b.dataset.cc2Sub||'')});
 }
-function clear(){results={};last=0;loadedMonth='';pendingKeys.clear();failedKeys.clear();for(const id of ['cc2Finance','cc2Chart','cc2Season','cc2Dates','cc2Alerts','cc2Details','cc2Dash-overview','cc2Dash-commercial','cc2Dash-finance','cc2Dash-customers','cc2Dash-credit','cc2Dash-profit','cc2Dash-intelligence','biCompare','biTrend','biCommercial','biSeason','biCRM','biGoalResult'])$(id)?.replaceChildren();if($('cc2Status'))$('cc2Status').textContent='Entre na Central para consultar.'}
+function clear(){results={};last=0;busy=false;loadedMonth='';biCache.clear();biInFlight.clear();pendingKeys.clear();failedKeys.clear();for(const id of ['cc2Finance','cc2Chart','cc2Season','cc2Dates','cc2Alerts','cc2Details','cc2Dash-overview','cc2Dash-commercial','cc2Dash-finance','cc2Dash-customers','cc2Dash-credit','cc2Dash-profit','cc2Dash-intelligence','biCompare','biTrend','biCommercial','biSeason','biCRM','biGoalResult'])$(id)?.replaceChildren();if($('cc2Status'))$('cc2Status').textContent='Entre na Central para consultar.'}
 function render(){
  const f=results.finance?.summary,orders=results.orders?.orders,health=results.health,fp=results.fichas?.products,sales=results.sales?.products;
  const stateText=key=>pendingKeys.has(key)?'Carregando…':failedKeys.has(key)?'Tente atualizar':'A consultar';
  renderDashboards(stateText);renderBI(stateText);
  const statusMsg=key=>pendingKeys.has(key)?'Carregando indicadores…':failedKeys.has(key)?'Consulta indisponível. Toque em atualizar para tentar novamente.':'Aguardando consulta.';
  // Executive summary is rendered by renderBI; no second set of financial cards or chart.
+ if(biArea==='season'){
  const campaigns=new Map(A(orders).filter(o=>o.seasonal?.campaignId).map(o=>[S(o.seasonal.campaignId),o.seasonal.campaignTitle||o.seasonal.campaignId]));if(!campaigns.has(biCampaign))biCampaign='all';$('biCampaign').innerHTML='<option value="all">Todas as campanhas</option>'+[...campaigns].map(([id,label])=>'<option value="'+esc(id)+'">'+esc(label)+'</option>').join('');$('biCampaign').value=biCampaign;
  const valid=A(orders).filter(o=>o.seasonal?.campaignId&&!cancelled.has(S(o.status).toUpperCase())&&(biCampaign==='all'||S(o.seasonal.campaignId)===biCampaign));
  const open=valid.filter(o=>!terminal.has(S(o.status).toUpperCase()));
@@ -246,6 +251,8 @@ function render(){
  $('biSeason').innerHTML=Array.isArray(orders)?biBox('Operação e campanha',biGrid([biMetric('Concluídas',qty(valid.filter(o=>terminal.has(S(o.status).toUpperCase())).length),'','Entregues ou retiradas'),biMetric('Números da sorte registrados',qty(valid.filter(o=>Number.isInteger(o.seasonal.numeroSorte)&&o.seasonal.numeroSorte>=1&&o.seasonal.numeroSorte<=100).length),'','Não substitui a apuração oficial'),biMetric('Entregas pendentes',qty(open.filter(o=>o.mode==='ENTREGA').length)),biMetric('Retiradas pendentes',qty(open.filter(o=>o.mode==='RETIRADA').length)),biMetric('Publicação pendente',health?.products?qty(health.products.pending):'—','','Produtos sazonais')])+'<button class="btn" type="button" data-cc2-go="sazonais" data-cc2-sub="production">Planejamento de produção →</button>'):'';
  const byDate=new Map();for(const o of open){const d=/^\d{4}-\d{2}-\d{2}/.test(S(o.deliveryDate))?S(o.deliveryDate).slice(0,10):'Sem data';const a=byDate.get(d)||[];a.push(o);byDate.set(d,a)}
  $('cc2Dates').innerHTML=Array.isArray(orders)&&open.length?'<h4>Agenda de entregas e retiradas</h4>'+table(['Data','Pedidos ativos','Sinal pendente','Saldo a receber'],[...byDate].sort((a,b)=>a[0].localeCompare(b[0])).map(([d,a])=>[/^\d/.test(d)?d.split('-').reverse().join('/'):d,qty(a.length),qty(a.filter(o=>o.seasonal.depositStatus!=='PAID').length),money(sum(a,due))])):'';
+ }
+ if(biArea!=='stock')return;
  const missing=A(fp).filter(p=>A(p.types).some(t=>S(t).toLowerCase().includes('produto acabado'))&&p.costStatus==='SEM_FICHA_TECNICA');
  const incomplete=A(fp).filter(p=>p.hasFicha&&p.costStatus!=='CUSTO_CALCULADO');
  const low=A(sales).filter(p=>num(p.stockAvailable)!==null&&num(p.stockMinimum)>0&&Number(p.stockAvailable)<Number(p.stockMinimum));
@@ -262,52 +269,75 @@ function render(){
  $('cc2Details').innerHTML=biBox('Reposição e cobertura de estoque',table(['Produto','Saldo','Mínimo','Déficit'],low.slice(0,20).map(p=>[p.name,qty(p.stockAvailable),qty(p.stockMinimum),qty(Number(p.stockMinimum)-Number(p.stockAvailable))]))+table(['Produto','Saldo','Cobertura estimada (dias)'],coverage.slice(0,12).map(p=>[p.name,qty(p.stockAvailable),qty(Math.max(0,p.days))])),'A cobertura usa o giro histórico de 42 dias. A análise abrange apenas produtos retornados pelo relatório; não representa todo o estoque.');
 
 }
+const BI_AREAS={
+ overview:['finance','previousFinance'],commercial:['sales','previousSales'],profit:['sales'],finance:['finance'],
+ customers:['customers','cashbacks'],credit:['customers'],season:['orders','health'],stock:['sales','fichas'],
+ intelligence:['finance','customers','orders','sales','previousSales'],digital:[]
+};
+const BI_LABELS={finance:'financeiro',orders:'encomendas',health:'publicação',fichas:'fichas técnicas',sales:'vendas/estoque',customers:'contas de clientes',previousFinance:'comparativo financeiro',previousSales:'comparativo comercial',cashbacks:'cashback'};
+function biTasks(month){
+ const [from,to]=biRange(month),[pf,pe]=biPrev(from,to),pm=biMonth(month);
+ return {
+ finance:['finance/overview?month='+encodeURIComponent(month),x=>x?.month===month&&!!x.summary],
+ orders:['seasonal-orders',x=>x?.ok&&Array.isArray(x.orders)],
+ health:['seasonal-operation-health',x=>x?.ok&&!!x.products],
+ fichas:['fichas',x=>x?.ok&&Array.isArray(x.products)],
+ sales:['product-sales-abc?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to),x=>Array.isArray(x?.products)],
+ customers:['customer-accounts',x=>!!x?.summary&&Array.isArray(x.customers)],
+ previousFinance:['finance/overview?month='+encodeURIComponent(pm),x=>x?.month===pm&&!!x.summary],
+ previousSales:['product-sales-abc?from='+encodeURIComponent(pf)+'&to='+encodeURIComponent(pe),x=>Array.isArray(x?.products)],
+ cashbacks:['cashback-customers',x=>!!x?.totals]
+ };
+}
+function biReadRequest(b,token,path,check){
+ const existing=biInFlight.get(path);if(existing)return existing;
+ // Time budget for the dashboard UI; existing API networking/retry logic is unchanged.
+ let timer;const remote=Promise.resolve().then(()=>b.api(path)).then(data=>{
+  if(!check(data))throw Error('Resposta incompleta');
+  if(bridge()?.st?.token===token){biCache.set(path,{value:data,at:Date.now()});if(biCache.size>40)biCache.delete(biCache.keys().next().value);}
+  return data;
+ });
+ const timed=Promise.race([remote,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tempo limite da consulta')),18000)})]).finally(()=>{clearTimeout(timer);if(biInFlight.get(path)===timed)biInFlight.delete(path);});
+ biInFlight.set(path,timed);return timed;
+}
+function biButtons(loading){
+ busy=loading;$('cc2Refresh').disabled=loading;$('cc2Month').disabled=loading;
+ for(const e of document.querySelectorAll('#biRange button,#biApply,#biFrom,#biTo'))e.disabled=loading;
+}
 async function load(force=false){
- mount();const b=bridge(),token=b?.st?.token;if(!token){clear();return}
- if(busy||(!force&&Date.now()-last<180000))return;
+ mount();const b=bridge(),token=b?.st?.token;if(!token){clear();biButtons(false);return}
  const month=$('cc2Month').value;
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month>today().slice(0,7)){$('cc2Status').textContent='Selecione uma competência válida.';return}
- const [from,to]=biRange(month),[pf,pe]=biPrev(from,to),pm=biMonth(month),run=++generation;
- busy=true;if(loadedMonth!==month){delete results.finance;delete results.previousFinance;}const rk=from+'|'+to;if(results.salesRange!==rk){delete results.sales;delete results.previousSales;}results.salesRange=rk;loadedMonth=month;failedKeys.clear();$('cc2Refresh').disabled=true;$('cc2Month').disabled=true;for(const e of document.querySelectorAll('#biRange button,#biApply,#biFrom,#biTo'))e.disabled=true;$('cc2Status').textContent='Consultando indicadores reais…';
- const tasks=[
- ['finance','finance/overview?month='+encodeURIComponent(month),x=>x?.month===month&&!!x.summary],
- ['orders','seasonal-orders',x=>x?.ok&&Array.isArray(x.orders)],
- ['health','seasonal-operation-health',x=>x?.ok&&!!x.products],
- ['fichas','fichas',x=>x?.ok&&Array.isArray(x.products)],
- ['sales','product-sales-abc?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to),x=>Array.isArray(x?.products)],
- ['customers','customer-accounts',x=>!!x?.summary&&Array.isArray(x.customers)],
- ['previousFinance','finance/overview?month='+encodeURIComponent(pm),x=>x?.month===pm&&!!x.summary],
- ['previousSales','product-sales-abc?from='+encodeURIComponent(pf)+'&to='+encodeURIComponent(pe),x=>Array.isArray(x?.products)],
- ['cashbacks','cashback-customers',x=>!!x?.totals]
- ];
- pendingKeys=new Set(tasks.map(x=>x[0]));render();
- const failed=[];let next=0,framePending=false;
- function repaint(){
-  if(framePending)return;framePending=true;
-  requestAnimationFrame(()=>{framePending=false;if(run===generation&&bridge()?.st?.token===token)render()});
- }
- // Consultas independentes: cada resposta aparece imediatamente.
- // Aproveita dados da sessão enquanto atualiza, sem gravar dados no dispositivo.
- const ordered=[tasks[0],tasks[4],tasks[5],tasks[1],tasks[3],tasks[2],tasks[6],tasks[7],tasks[8]];
+ const area=biArea,run=++generation,all=biTasks(month),keys=BI_AREAS[area]||[],active=()=>run===generation&&bridge()?.st?.token===token;
+ // Rebind all known cached results to the exact selected date range, never display another period.
+ results={};for(const [key,[path]] of Object.entries(all)){const cached=biCache.get(path);if(cached)results[key]=cached.value}
+ const todo=keys.filter(key=>{const cached=biCache.get(all[key][0]);return force||!cached||Date.now()-cached.at>=BI_TTL});
+ pendingKeys=new Set(todo);failedKeys.clear();last=0;biButtons(todo.length>0);
+ let renderError=false;
+ const paint=()=>{try{render()}catch(e){renderError=true;console.error('BI: falha de apresentação',e)}};
+ $('cc2Status').textContent=todo.length?'Consultando somente esta aba… ('+todo.length+' consulta(s))':'Indicadores disponíveis nesta sessão.';
+ paint();
+ if(!todo.length){last=Date.now();$('cc2Status').textContent=renderError?'Falha ao exibir indicadores. Toque em atualizar.':area==='digital'?'Loja digital • utiliza a sincronização principal da Central.':'Indicadores da sessão • toque em atualizar para consultar novamente.';return}
+ let cursor=0;
  async function worker(){
-  while(next<ordered.length&&run===generation&&bridge()?.st?.token===token){
-   const [key,path,check]=ordered[next++];
-   try{
-    const r=await b.api(path);
-    if(!check(r))throw Error('Resposta incompleta');
-    if(run!==generation||bridge()?.st?.token!==token)return;
-    results[key]=r;
-    if(key==='fichas'&&!b.st.fichasData)b.st.fichasData=r;
-   }catch(_){if(run!==generation||bridge()?.st?.token!==token)return;failed.push(key);failedKeys.add(key);}
-   pendingKeys.delete(key);repaint();
-   if(run===generation&&bridge()?.st?.token===token)$('cc2Status').textContent='Atualizando indicadores • '+(tasks.length-pendingKeys.size)+' de '+tasks.length+' consultas concluídas'+(failed.length?' • '+failed.length+' falha(s)':'')+'…';
+  while(active()&&cursor<todo.length){
+   const key=todo[cursor++],[path,check]=all[key];
+   try{const value=await biReadRequest(b,token,path,check);if(!active())return;results[key]=value;if(key==='fichas'&&!b.st.fichasData)b.st.fichasData=value}
+   catch(e){if(!active())return;failedKeys.add(key)}
+   if(!active())return;
+   pendingKeys.delete(key);paint();
+   $('cc2Status').textContent='Esta aba: '+(todo.length-pendingKeys.size)+' de '+todo.length+' consultas concluídas'+(failedKeys.size?' • '+failedKeys.size+' indisponível(is)':'')+'…';
   }
  }
- await Promise.all(Array.from({length:3},worker));
- busy=false;$('cc2Refresh').disabled=false;$('cc2Month').disabled=false;for(const e of document.querySelectorAll('#biRange button,#biApply,#biFrom,#biTo'))e.disabled=false;
- if(run!==generation||bridge()?.st?.token!==token){clear();return}
- render();last=Date.now();const labels={finance:'financeiro',orders:'encomendas',health:'publicação',fichas:'fichas técnicas',sales:'vendas/estoque',customers:'contas de clientes',previousFinance:'comparativo financeiro',previousSales:'comparativo comercial',cashbacks:'cashback'};
- $('cc2Status').textContent='Consultado em '+new Date().toLocaleString('pt-BR')+' · Competência '+month+(failed.length?' · Consulta parcial: '+failed.map(x=>labels[x]).join(', ')+'. Valores anteriores, quando disponíveis, foram mantidos; atualize para tentar novamente.':' · Todos os indicadores consultados.');
+ try{
+  // The opening dashboard prioritizes its main financial result; comparison follows.
+  await Promise.all(Array.from({length:Math.min(area==='overview'?1:2,todo.length)},worker));
+ }finally{
+  if(active()){
+   biButtons(false);last=Date.now();
+   $('cc2Status').textContent=renderError?'Falha ao exibir parte dos indicadores. Atualize para tentar novamente.':failedKeys.size?'Consulta parcial: '+[...failedKeys].map(k=>BI_LABELS[k]).join(', ')+'. Dados anteriores, quando existentes, foram mantidos. Toque em atualizar.':'Atualizado às '+new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'})+' • somente esta aba.';
+  }
+ }
 }
 function start(){
  window.addEventListener('caseirinho:seasonal-closed',e=>{
@@ -317,10 +347,10 @@ function start(){
    results.orders={...results.orders,orders:results.orders.orders.map(o=>String(o.id)===id?{...o,status:e.detail.status}:o)};
    if($('caseirinhoTodayOps'))render();
   }
-  last=0;
+  biCache.delete('seasonal-orders');last=0;
  });
  mount();
- document.addEventListener('click',e=>{if(e.target.closest('[data-view="dashboard"]'))load();else if(e.target.closest('#refreshBtn')&&$('dashboard')?.classList.contains('active'))load(true)});
+ document.addEventListener('click',e=>{if(e.target.closest('[data-view="dashboard"]')&&!busy)load();else if(e.target.closest('#refreshBtn')&&$('dashboard')?.classList.contains('active'))load(true)});
  // Observe only the existing auth state; no repeated API calls while logged in.
  setInterval(()=>{const token=bridge()?.st?.token||'';if(token!==session){session=token;generation++;clear();if(token&&$('dashboard')?.classList.contains('active'))load(true)}else if(token&&!busy&&!last&&$('dashboard')?.classList.contains('active'))load()},1500);
 }
