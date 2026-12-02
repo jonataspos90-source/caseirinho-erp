@@ -41,15 +41,105 @@ function go(target,sub){
  if(target==='sales'&&sub)document.querySelector('#sales button[data-area="'+sub+'"]')?.click();
  if(target==='sazonais'&&sub)document.querySelector('[data-workspace="'+sub+'"]')?.click();
 }
+let biArea='overview',biRangeOverride=null,biCategory='all',biCampaign='all';
+const biShift=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const biRange=m=>biRangeOverride||monthRange(m);
+const biPrev=(from,to)=>[biShift(from,-(Math.round((Date.parse(to)-Date.parse(from))/86400000)+1)),biShift(from,-1)];
+const biMonth=m=>biShift(m+'-01',-1).slice(0,7);
+const biGet=(k,def=null)=>{try{return JSON.parse(localStorage.getItem('caseirinho-bi-'+k)||'null')??def}catch(_){return def}};
+const biSet=(k,v)=>{try{localStorage.setItem('caseirinho-bi-'+k,JSON.stringify(v));return true}catch(_){return false}};
+const biPct=x=>num(x)===null?'—':qty(x)+'%';
+function biMetric(l,v,d='',detail=''){return '<div class="bi-metric"><small>'+esc(l)+'</small><b>'+esc(v)+'</b>'+d+'<small>'+esc(detail)+'</small></div>'}
+function biDelta(a,b,points=false){if(num(a)===null||num(b)===null||(!points&&Number(b)<=0))return '<small>Sem base comparável</small>';const d=points?Number(a)-Number(b):(Number(a)-Number(b))/Number(b)*100;return '<small class="'+(d>0?'bi-up':d<0?'bi-down':'')+'">'+(d>0?'↑ +':d<0?'↓ ':'→ ')+esc(qty(d))+(points?' p.p.':'%')+'</small>'}
+const biGrid=a=>'<div class="bi-metrics">'+a.join('')+'</div>';
+function biBox(title,body,desc=''){return '<div class="bi-box"><h4>'+esc(title)+'</h4>'+(desc?'<p class="subtitle">'+esc(desc)+'</p>':'')+body+'</div>'}
+function biSync(){const [a,b]=biRange($('cc2Month').value);$('biFrom').value=a;$('biTo').value=b;$('biFrom').max=today();$('biTo').max=today()}
+function biExport(pdf){
+ if(!bridge()?.st?.token||busy||!last){$('cc2Status').textContent='Conclua a consulta antes de exportar.';return}
+ const pane=document.querySelector('[data-dash-pane="'+biArea+'"]');if(!pane)return;
+ const title=pane.getAttribute('aria-label'),month=$('cc2Month').value,period=biRange(month).join(' a ');
+ const rows=[['Caseirinho Insights BI',title],['Competência',month],['Período comercial',period],['Consulta',$('cc2Status').textContent],['Indicador','Valor','Detalhes']];
+ pane.querySelectorAll('.stat,.bi-metric').forEach(e=>{const label=e.querySelector('.n')?e.querySelector('strong'):e.querySelector('small'),v=e.querySelector('.n')||e.querySelector('b');rows.push([label?.textContent,v?.textContent,[...e.querySelectorAll('small')].map(x=>x.textContent).join(' | ')])});
+ pane.querySelectorAll('table tr').forEach(tr=>rows.push([...tr.cells].map(x=>x.textContent)));
+ pane.querySelectorAll('.cc2-chart div[style*="justify-content:space-between"]').forEach(e=>rows.push([e.querySelector('b')?.textContent,e.querySelector('strong')?.textContent]));
+ if(biArea==='overview')A(results.finance?.days).forEach(d=>rows.push([d.day,cents(num(d.completedCents)===null?null:Number(d.completedCents)+(num(d.manualCents)??0))]));
+ if(!pdf){const safe=x=>{let v=S(x);if(/^[\s]*[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(safe).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='caseirinho-bi-'+biArea+'-'+month+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return}
+ const w=window.open('','_blank');if(!w){$('cc2Status').textContent='Permita janelas para imprimir.';return}
+ const clone=pane.cloneNode(true);clone.querySelectorAll('form,input,select,.bi-filter,.cc2-open,.bi-alert button').forEach(x=>x.remove());clone.hidden=false;clone.style.display='block';
+ w.document.write('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Caseirinho BI</title><style>body{font:13px Arial;color:#17263e;margin:24px}h1{font-size:24px}.grid,.bi-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat,.bi-metric,.bi-box,.cc2-chart{display:block;text-align:left;border:1px solid #dbe4f0;border-radius:10px;padding:12px;break-inside:avoid;margin:5px 0;background:white;color:#17263e}.stat .n,.bi-metric>b{display:block;font-size:20px;font-weight:bold}small{display:block;color:#526782}table{width:100%;border-collapse:collapse;font-size:11px}td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left;white-space:normal!important}button{font:inherit}button:not(.stat){display:none}.cc2-bars,.bi-daychart{display:none}@page{margin:12mm}</style><body><h1>Caseirinho Insights BI</h1><h2>'+esc(title)+'</h2><p>Competência: '+esc(month)+' · Comercial: '+esc(period)+'</p><p>'+esc($('cc2Status').textContent)+'</p>'+clone.outerHTML+'</body></html>');w.document.close();w.focus();w.print();
+}
+function biMount(panel){
+ panel.querySelector('.cc2-filter').insertAdjacentHTML('beforeend','<button class="btn" type="button" id="biCSV">↓ Excel (CSV)</button><button class="btn" type="button" id="biPDF">▤ Imprimir / PDF</button><button class="btn" type="button" id="biTheme" aria-pressed="false">◐ Tema</button><button class="btn" type="button" id="biFull">⛶ Tela cheia</button>');
+ $('cc2Dash-overview').insertAdjacentHTML('afterend','<div id="biCompare"></div><div id="biTrend"></div>');
+ $('cc2Dash-commercial').insertAdjacentHTML('beforebegin','<div class="bi-box bi-filter"><h4>Período comercial • independente do DRE mensal</h4><div class="toolbar" id="biRange"><button class="btn small" type="button" data-bi-range="today">Hoje</button><button class="btn small" type="button" data-bi-range="yesterday">Ontem</button><button class="btn small" type="button" data-bi-range="7">7 dias</button><button class="btn small" type="button" data-bi-range="30">30 dias</button><button class="btn small" type="button" data-bi-range="month">Competência</button></div><div class="toolbar"><label>De <input type="date" id="biFrom"></label><label>Até <input type="date" id="biTo"></label><button type="button" class="btn primary" id="biApply">Consultar</button></div></div>');
+ $('cc2Dash-commercial').insertAdjacentHTML('afterend','<div id="biCommercial"></div>');
+ $('cc2Dash-profit').insertAdjacentHTML('beforebegin','<div class="toolbar bi-filter"><label>Categoria <select id="biCategory"><option value="all">Todas</option></select></label></div>');
+ $('cc2Season').insertAdjacentHTML('beforebegin','<div class="toolbar bi-filter"><label>Campanha <select id="biCampaign"><option value="all">Todas</option></select></label></div>');
+ $('cc2Dates').insertAdjacentHTML('beforebegin','<div id="biSeason"></div>');
+ $('cc2Dash-customers').insertAdjacentHTML('afterend','<div id="biCRM"></div>');
+ $('cc2Dash-intelligence').insertAdjacentHTML('beforebegin','<div class="bi-box"><h4>Meta de receita mensal</h4><p class="subtitle">Meta por competência, salva neste dispositivo.</p><form class="toolbar" id="biGoalForm"><label>Meta (R$) <input type="number" step="0.01" min="0.01" id="biGoal" required></label><button type="submit" class="btn primary">Salvar meta</button><button type="button" class="btn" id="biClearGoal">Limpar</button></form><div id="biGoalResult"></div></div>');
+ const theme=()=>{panel.classList.toggle('bi-dark',!!biGet('theme',false));$('biTheme').setAttribute('aria-pressed',String(panel.classList.contains('bi-dark')))};theme();
+ $('biTheme').onclick=()=>{if(biSet('theme',!panel.classList.contains('bi-dark')))theme();else panel.classList.toggle('bi-dark')};
+ $('biFull').onclick=async()=>{try{if(document.fullscreenElement===panel)await document.exitFullscreen();else await panel.requestFullscreen()}catch(_){$('cc2Status').textContent='Tela cheia indisponível neste navegador.'}};
+ $('biCSV').onclick=()=>biExport(false);$('biPDF').onclick=()=>biExport(true);
+ $('biRange').onclick=e=>{const b=e.target.closest('[data-bi-range]');if(!b||busy)return;const k=b.dataset.biRange,n=today();biRangeOverride=k==='month'?null:k==='today'?[n,n]:k==='yesterday'?[biShift(n,-1),biShift(n,-1)]:[biShift(n,1-Number(k)),n];biSync();load(true)};
+ $('biApply').onclick=()=>{if(busy)return;const a=$('biFrom').value,b=$('biTo').value;if(!a||!b||a>b||b>today()||Date.parse(b)-Date.parse(a)>366*86400000){$('cc2Status').textContent='Período inválido (máximo 367 dias, sem datas futuras).';return}biRangeOverride=[a,b];load(true)};
+ $('biCategory').onchange=()=>{biCategory=$('biCategory').value;render()};
+ $('biCampaign').onchange=()=>{biCampaign=$('biCampaign').value;render()};
+ $('biGoalForm').onsubmit=e=>{e.preventDefault();const v=Number($('biGoal').value);if(!Number.isFinite(v)||v<=0)return;if(!biSet('goal-'+$('cc2Month').value,v)){$('cc2Status').textContent='Meta não salva neste dispositivo.';return}render()};
+ $('biClearGoal').onclick=()=>{biSet('goal-'+$('cc2Month').value,null);$('biGoal').value='';render()};
+ biSync();
+}
+function renderBI(stateText){
+ const f=results.finance?.summary,p=results.previousFinance?.summary,t=results.sales?.totals,pt=results.previousSales?.totals,m=$('cc2Month').value,complete=m!==today().slice(0,7),pm=biMonth(m);
+ const days=A(results.finance?.days),prior=A(results.previousFinance?.days),old=new Map(prior.map(x=>[S(x.day).slice(-2),x]));
+ const daily=x=>num(x?.completedCents)===null||num(x?.manualCents)===null?null:Number(x.completedCents)+Number(x.manualCents);
+ const pairs=days.filter(x=>daily(x)!==null&&daily(old.get(S(x.day).slice(-2)))!==null),nowSum=pairs.length?pairs.reduce((a,x)=>a+daily(x),0):null,prevSum=pairs.length?pairs.reduce((a,x)=>a+daily(old.get(S(x.day).slice(-2))),0):null;
+ $('biCompare').innerHTML=biBox('Comparativo de desempenho',biGrid([
+ biMetric(complete?'Receita mensal':'Receita • dias em comum',cents(complete?f?.revenueCents:nowSum),biDelta(complete?f?.revenueCents:nowSum,complete?p?.revenueCents:prevSum),'Base anterior: '+cents(complete?p?.revenueCents:prevSum)),
+ biMetric('Resultado gerencial',cents(f?.netCents),complete?biDelta(f?.netCents,p?.netCents):'<small>Mês em andamento</small>','Mês anterior: '+cents(p?.netCents)),
+ biMetric('Margem gerencial',biPct(f?.marginPercent),complete?biDelta(f?.marginPercent,p?.marginPercent,true):'<small>Mês em andamento</small>','Mês anterior: '+biPct(p?.marginPercent)),
+ biMetric('Pedidos concluídos',qty(f?.orders),complete?biDelta(f?.orders,p?.orders):'<small>Mês em andamento</small>','Mês anterior: '+qty(p?.orders))
+ ]),complete?m+' × '+pm:'Receita diária apenas nos '+pairs.length+' dias presentes em ambos os relatórios; demais valores não comparados com mês completo.');
+ const chartDays=days.filter(x=>daily(x)!==null&&daily(x)>=0),max=Math.max(1,...chartDays.flatMap(x=>[daily(x),daily(old.get(S(x.day).slice(-2)))||0]));
+ $('biTrend').innerHTML=chartDays.length?biBox('Receita diária • atual × anterior','<p><span style="color:#2864d7">■ Atual</span>　<span style="color:#879bbd">■ Anterior</span></p><div class="bi-daychart">'+chartDays.map(x=>{const v=daily(old.get(S(x.day).slice(-2)));return '<div class="bi-day" title="'+esc(x.day+' | Atual '+cents(daily(x))+' | Anterior '+cents(v))+'"><i style="height:'+daily(x)/max*100+'%"></i><i style="height:'+Math.max(0,(v||0)/max*100)+'%"></i></div>'}).join('')+'</div>','Passe o cursor sobre as barras. Sem registro anterior, não há barra comparativa.'):'';
+ const [from,to]=biRange(m),[pf,pe]=biPrev(from,to);
+ $('biCommercial').innerHTML=t?biBox('Desempenho comercial • comparação',biGrid([biMetric('Receita de itens',money(t.itemRevenue),biDelta(t.itemRevenue,pt?.itemRevenue),'Anterior: '+money(pt?.itemRevenue)),biMetric('Pedidos',qty(t.orders),biDelta(t.orders,pt?.orders),'Anterior: '+qty(pt?.orders)),biMetric('Quantidade',qty(t.quantity),biDelta(t.quantity,pt?.quantity),'Anterior: '+qty(pt?.quantity))]),from+' a '+to+' × '+pf+' a '+pe+' (mesma duração)'):'';
+ const products=A(results.sales?.products),cats=[...new Set(products.map(x=>S(x.category||'Sem categoria')))].sort();if(!cats.includes(biCategory))biCategory='all';
+ $('biCategory').innerHTML='<option value="all">Todas</option>'+cats.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');$('biCategory').value=biCategory;
+ const chosen=products.filter(x=>biCategory==='all'||S(x.category||'Sem categoria')===biCategory);
+ const valid=chosen.filter(x=>num(x.unitCost)!==null&&num(x.estimatedTotalCost)!==null&&num(x.estimatedMargin)!==null&&num(x.revenue)>0),sum=(a,k)=>a.reduce((v,x)=>v+(num(x[k])??0),0),r=sum(valid,'revenue'),cost=sum(valid,'estimatedTotalCost'),profit=sum(valid,'estimatedMargin'),total=sum(chosen,'revenue'),negative=valid.filter(x=>Number(x.estimatedMargin)<0);
+ $('cc2Dash-profit').innerHTML=results.sales?biBox('Rentabilidade dos produtos',biGrid([biMetric('Receita com custo conhecido',valid.length?money(r):'—'),biMetric('Custo estimado',valid.length?money(cost):'—'),biMetric('Resultado bruto estimado',valid.length?money(profit):'—'),biMetric('Margem bruta',r>0?biPct(profit/r*100):'—'),biMetric('Cobertura de receita',total>0?biPct(r/total*100):'—','',chosen.length-valid.length+' itens sem margem confiável'),biMetric('Itens abaixo do custo',qty(negative.length))])+table(['Produto','Receita','Custo','Resultado bruto','Margem %'],valid.slice().sort((a,b)=>Number(b.estimatedMargin)-Number(a.estimatedMargin)).map(x=>[x.name,money(x.revenue),money(x.estimatedTotalCost),money(x.estimatedMargin),biPct(Number(x.estimatedMargin)/Number(x.revenue)*100)])),'Período '+from+' a '+to+'. Margem estimada pelas fichas técnicas, antes de taxas, fretes e despesas; não é lucro líquido nem margem de contribuição.'):'<p class="notice">'+esc(stateText('sales'))+'</p>';
+ const cust=results.customers?.customers,cb=results.cashbacks?.totals,dated=A(cust).filter(x=>num(x.purchases)>0&&Number.isFinite(Date.parse(x.lastPurchase))),inactive=dated.filter(x=>Date.parse(x.lastPurchase)<Date.parse(biShift(today(),-15)+'T00:00:00-03:00'));
+ $('biCRM').innerHTML=Array.isArray(cust)?biBox('Relacionamento e recompra',biGrid([biMetric('Compra única',qty(cust.filter(x=>num(x.purchases)===1).length)),biMetric('Sem compra há mais de 15 dias',qty(inactive.length),'','Última compra conhecida'),biMetric('Cashback disponível',cb?money(cb.available):'—')])+'<button class="btn" type="button" data-cc2-go="contacts">Abrir clientes</button> <button class="btn" type="button" data-cc2-go="cashbacks">Consultar cashback</button>','Histórico atual, independente da competência.'):'';
+ const goal=biGet('goal-'+m),actual=num(f?.revenueCents)===null?null:Number(f.revenueCents)/100;
+ if(document.activeElement!==$('biGoal'))$('biGoal').value=goal??'';
+ $('biGoalResult').innerHTML=num(goal)>0&&actual!==null?biGrid([biMetric('Realizado',money(actual)),biMetric('Meta',money(goal)),biMetric('Atingimento',biPct(actual/goal*100),'','Falta: '+money(Math.max(0,goal-actual)))])+'<div class="bi-track"><i style="width:'+Math.min(100,Math.max(0,actual/goal*100))+'%"></i></div>':'<p class="notice">'+(num(goal)>0?'Receita indisponível.':'Cadastre uma meta mensal.')+'</p>';
+ const active=A(results.orders?.orders).filter(o=>o.seasonal?.campaignId&&!terminal.has(S(o.status).toUpperCase())),low=products.filter(x=>num(x.stockAvailable)!==null&&num(x.stockMinimum)>0&&Number(x.stockAvailable)<Number(x.stockMinimum)),bad=valid.filter(x=>Number(x.estimatedMargin)/Number(x.revenue)<.4),debt=results.customers?.summary?.debtCents,alerts=[];
+ const add=(condition,title,detail,target,sub='')=>{if(condition)alerts.push([title,detail,target,sub])};
+ add(num(f?.netCents)<0,'Resultado gerencial negativo',cents(f.netCents),'financeiro','dre');
+ add(num(debt)>0,'Saldo fiado em aberto',cents(debt),'receivables','debts');
+ add(low.length,'Estoque abaixo do mínimo',low.length+' itens do relatório comercial','sales','stock');
+ add(negative.length,'Itens abaixo do custo',negative.length+' produtos com margem negativa','sales','profit');
+ add(bad.length,'Margem abaixo de 40%',bad.length+' itens da categoria selecionada','sales','profit');
+ const pending=active.filter(o=>o.seasonal.depositStatus!=='PAID'),prod=active.filter(o=>o.seasonal.depositStatus==='PAID'&&S(o.seasonal.productionStatus).toUpperCase()!=='PRONTO');
+ add(pending.length,'Sinais pendentes',pending.length+' encomendas','sazonais','orders');
+ add(prod.length,'Produção pendente',prod.length+' encomendas com sinal','sazonais','production');
+ add(inactive.length,'Oportunidade de recompra',inactive.length+' clientes','contacts');
+ add(num(t?.itemRevenue)!==null&&num(pt?.itemRevenue)>0&&Number(t.itemRevenue)<Number(pt.itemRevenue),'Receita comercial em queda','Frente ao período anterior equivalente','sales','performance');
+ $('cc2Dash-intelligence').innerHTML=biBox('Alertas e oportunidades',alerts.length?alerts.map(([a,b,c,d])=>'<div class="bi-alert"><div><b>'+esc(a)+'</b><small>'+esc(b)+'</small></div><button class="btn small" type="button" data-cc2-go="'+esc(c)+'" data-cc2-sub="'+esc(d)+'">Analisar →</button></div>').join(''):'<p class="notice">Nenhum alerta nos dados disponíveis. Confira o estado das consultas.</p>','Regras automáticas sobre dados consultados; não modifica cadastros ou pedidos.');
+}
 function dashboardTabs(panel){
  const body=panel.querySelector('.cc2-body'),tabs=document.createElement('nav');tabs.className='cw-tabs';tabs.setAttribute('aria-label','Dashboards gerenciais');
  const groups=[
  ['overview','📊 Visão geral',['cc2Finance','cc2Chart']],
  ['commercial','🛒 Comercial',[]],
+ ['profit','📈 Rentabilidade',[]],
  ['finance','💰 Financeiro',[]],
  ['customers','👥 Clientes e fiados',[]],
  ['season','🎁 Encomendas',['cc2Season','cc2Dates']],
- ['stock','📦 Estoque e produção',['cc2Alerts','cc2Details']]
+ ['stock','📦 Estoque e produção',['cc2Alerts','cc2Details']],
+ ['intelligence','⚡ Metas e alertas',[]]
  ];
  const panes=new Map();
  for(const [key,label,ids] of groups){
@@ -62,7 +152,7 @@ function dashboardTabs(panel){
   body.insertBefore(pane,body.lastElementChild);panes.set(key,pane);
  }
  $('cc2Status').insertAdjacentElement('afterend',tabs);
- function choose(key){for(const [name,pane] of panes){pane.hidden=name!==key;pane.style.display=name===key?'':'none';}for(const b of tabs.children){const active=b.dataset.dashArea===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}}
+ function choose(key){biArea=key;for(const [name,pane] of panes){pane.hidden=name!==key;pane.style.display=name===key?'':'none';}for(const b of tabs.children){const active=b.dataset.dashArea===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}}
  tabs.addEventListener('click',e=>{const b=e.target.closest('button[data-dash-area]');if(b)choose(b.dataset.dashArea);});
  choose('overview');
 }
@@ -83,7 +173,7 @@ function renderDashboards(stateText){
  card('Ticket médio realizado',ticket(f.confirmedCents,f.orders,cents),'Vendas realizadas ÷ pedidos concluídos','financeiro','revenue'),
  card('Saldo fiado',c?cents(c.debtCents):stateText('customers'),'Saldo atual de todas as datas','receivables','accounts',num(c?.debtCents)>0)
  ]):missing('finance');
- $('cc2Dash-commercial').innerHTML=t?note('Competência selecionada • pedidos confirmados do e-commerce; não equivale à receita realizada do DRE.')+wrap([
+ $('cc2Dash-commercial').innerHTML=t?note('Período comercial selecionado • pedidos confirmados do e-commerce; não equivale à receita realizada do DRE.')+wrap([
  card('Receita de itens',money(t.itemRevenue),'Sem frete e sem rateio de cupons','sales','performance'),
  card('Pedidos confirmados',qty(t.orders),'Pedidos considerados no relatório','sales','performance'),
  card('Ticket médio dos pedidos',ticket(t.ordersTotal,t.orders,money),'Valor total dos pedidos ÷ quantidade','sales','performance'),
@@ -115,18 +205,19 @@ function renderDashboards(stateText){
 function mount(){
  const root=$('dashboard');if(!root||$('caseirinhoTodayOps'))return;
  const panel=document.createElement('article');panel.id='caseirinhoTodayOps';panel.className='card';panel.style.cssText='margin-bottom:16px;border:1px solid #b8d6be';
- panel.innerHTML='<div class="cc2-hero"><div><span class="cc2-kicker">Gestão inteligente • Central 2.0</span><h2>Seu Caseirinho,<br>em movimento.</h2><p>Tenha o controle da cozinha, das vendas e dos resultados em um único lugar.</p></div><img class="cc2-hero-mark" src="./icons/icon-192.png?v=20261201-brand108" alt="Caseirinho"></div><div class="cc2-body"><div class="toolbar cc2-filter"><label>Competência <input id="cc2Month" type="month" aria-label="Competência gerencial"></label><button class="btn primary" id="cc2Refresh" type="button">↻ Atualizar indicadores</button></div><div class="notice cc2-status" id="cc2Status" role="status">Entre na Central para consultar.</div><h3 class="cc2-section-title"><span aria-hidden="true">💰</span> Resultado do negócio</h3><div class="grid stats" id="cc2Finance"></div><div id="cc2Chart"></div><h3 class="cc2-section-title cc2-season-title"><span aria-hidden="true">🎁</span> Encomendas e produção</h3><p class="subtitle">Encomendas de todas as datas de entrega, exceto canceladas; não somar ao DRE.</p><div class="grid stats" id="cc2Season"></div><div id="cc2Dates"></div><h3 class="cc2-section-title cc2-alert-title"><span aria-hidden="true">⚡</span> Prioridades e oportunidades</h3><div class="grid stats" id="cc2Alerts"></div><div id="cc2Details"></div><div class="toolbar"><button class="btn primary" data-cc2-go="sazonais" data-cc2-sub="production" type="button">👩‍🍳 Produção e insumos</button><button class="btn" data-cc2-go="operations" type="button">🩺 Integração da loja</button><button class="btn" data-cc2-go="receivables" type="button">💳 Conta Cliente</button></div></div>';
+ panel.innerHTML='<div class="cc2-hero"><div><span class="cc2-kicker">Business Intelligence • Gestão estratégica</span><h2>Caseirinho Insights BI</h2><p>Desempenho, rentabilidade e decisões em um único painel executivo.</p></div><img class="cc2-hero-mark" src="./icons/icon-192.png?v=20261201-brand108" alt="Caseirinho"></div><div class="cc2-body"><div class="toolbar cc2-filter"><label>Competência <input id="cc2Month" type="month" aria-label="Competência gerencial"></label><button class="btn primary" id="cc2Refresh" type="button">↻ Atualizar indicadores</button></div><div class="notice cc2-status" id="cc2Status" role="status">Entre na Central para consultar.</div><h3 class="cc2-section-title"><span aria-hidden="true">💰</span> Resultado do negócio</h3><div class="grid stats" id="cc2Finance"></div><div id="cc2Chart"></div><h3 class="cc2-section-title cc2-season-title"><span aria-hidden="true">🎁</span> Encomendas e produção</h3><p class="subtitle">Encomendas de todas as datas de entrega, exceto canceladas; não somar ao DRE.</p><div class="grid stats" id="cc2Season"></div><div id="cc2Dates"></div><h3 class="cc2-section-title cc2-alert-title"><span aria-hidden="true">⚡</span> Prioridades e oportunidades</h3><div class="grid stats" id="cc2Alerts"></div><div id="cc2Details"></div><div class="toolbar"><button class="btn primary" data-cc2-go="sazonais" data-cc2-sub="production" type="button">👩‍🍳 Produção e insumos</button><button class="btn" data-cc2-go="operations" type="button">🩺 Integração da loja</button><button class="btn" data-cc2-go="receivables" type="button">💳 Conta Cliente</button></div></div>';
  root.prepend(panel);dashboardTabs(panel);
  $('cc2Month').value=today().slice(0,7);$('cc2Month').max=today().slice(0,7);
  $('cc2Refresh').onclick=()=>load(true);
- $('cc2Month').onchange=()=>load(true);
+ $('cc2Month').onchange=()=>{biRangeOverride=null;biCategory='all';biSync();$('biGoal').value='';load(true)};
+ biMount(panel);
  panel.addEventListener('click',e=>{const b=e.target.closest('[data-cc2-go]');if(b)go(b.dataset.cc2Go,b.dataset.cc2Sub||'')});
 }
-function clear(){results={};last=0;loadedMonth='';pendingKeys.clear();failedKeys.clear();for(const id of ['cc2Finance','cc2Chart','cc2Season','cc2Dates','cc2Alerts','cc2Details','cc2Dash-overview','cc2Dash-commercial','cc2Dash-finance','cc2Dash-customers'])$(id)?.replaceChildren();if($('cc2Status'))$('cc2Status').textContent='Entre na Central para consultar.'}
+function clear(){results={};last=0;loadedMonth='';pendingKeys.clear();failedKeys.clear();for(const id of ['cc2Finance','cc2Chart','cc2Season','cc2Dates','cc2Alerts','cc2Details','cc2Dash-overview','cc2Dash-commercial','cc2Dash-finance','cc2Dash-customers','cc2Dash-profit','cc2Dash-intelligence','biCompare','biTrend','biCommercial','biSeason','biCRM','biGoalResult'])$(id)?.replaceChildren();if($('cc2Status'))$('cc2Status').textContent='Entre na Central para consultar.'}
 function render(){
  const f=results.finance?.summary,orders=results.orders?.orders,health=results.health,fp=results.fichas?.products,sales=results.sales?.products;
  const stateText=key=>pendingKeys.has(key)?'Carregando…':failedKeys.has(key)?'Tente atualizar':'A consultar';
- renderDashboards(stateText);
+ renderDashboards(stateText);renderBI(stateText);
  const statusMsg=key=>pendingKeys.has(key)?'Carregando indicadores…':failedKeys.has(key)?'Consulta indisponível. Toque em atualizar para tentar novamente.':'Aguardando consulta.';
  $('cc2Finance').innerHTML=f?[
  card('Receita gerencial',cents(f.revenueCents),'Vendas concluídas, plataformas e receitas avulsas registradas','financeiro','revenue'),
@@ -136,7 +227,8 @@ function render(){
  card('Pedidos em andamento',cents(f.pendingCents),'Ainda não realizados no DRE','orders')
  ].join(''):'<p class="notice">'+statusMsg('finance')+'</p>';
  $('cc2Chart').innerHTML=chart(results.finance);
- const valid=A(orders).filter(o=>o.seasonal?.campaignId&&!cancelled.has(S(o.status).toUpperCase()));
+ const campaigns=new Map(A(orders).filter(o=>o.seasonal?.campaignId).map(o=>[S(o.seasonal.campaignId),o.seasonal.campaignTitle||o.seasonal.campaignId]));if(!campaigns.has(biCampaign))biCampaign='all';$('biCampaign').innerHTML='<option value="all">Todas as campanhas</option>'+[...campaigns].map(([id,label])=>'<option value="'+esc(id)+'">'+esc(label)+'</option>').join('');$('biCampaign').value=biCampaign;
+ const valid=A(orders).filter(o=>o.seasonal?.campaignId&&!cancelled.has(S(o.status).toUpperCase())&&(biCampaign==='all'||S(o.seasonal.campaignId)===biCampaign));
  const open=valid.filter(o=>!terminal.has(S(o.status).toUpperCase()));
  const paid=o=>{const a=num(o.seasonal?.depositPaid),b=num(o.seasonal?.balancePaid);return a===null||b===null?null:a+b};
  const sum=(arr,get)=>{const values=arr.map(get);return values.some(v=>v===null)?null:values.reduce((a,b)=>a+b,0)};
@@ -149,6 +241,7 @@ function render(){
  card('Produção ativa',qty(open.filter(o=>o.seasonal.depositStatus==='PAID'&&!['PRONTO'].includes(S(o.seasonal.productionStatus).toUpperCase())).length),'Encomendas com sinal, ainda em preparação','sazonais','production'),
  card('Prontas',qty(open.filter(o=>o.seasonal.productionStatus==='PRONTO').length),'Aguardam entrega/retirada','sazonais','production')
  ].join(''):'<p class="notice">'+statusMsg('orders')+'</p>';
+ $('biSeason').innerHTML=Array.isArray(orders)?biBox('Operação e campanha',biGrid([biMetric('Encomendas não canceladas',qty(valid.length)),biMetric('Números da sorte registrados',qty(valid.filter(o=>Number.isInteger(o.seasonal.numeroSorte)&&o.seasonal.numeroSorte>=1&&o.seasonal.numeroSorte<=100).length),'','Não substitui a apuração oficial'),biMetric('Entregas pendentes',qty(open.filter(o=>o.mode==='ENTREGA').length)),biMetric('Retiradas pendentes',qty(open.filter(o=>o.mode==='RETIRADA').length))])+'<button class="btn" type="button" data-cc2-go="sazonais" data-cc2-sub="production">Planejamento de produção →</button>'):'';
  const byDate=new Map();for(const o of open){const d=/^\d{4}-\d{2}-\d{2}/.test(S(o.deliveryDate))?S(o.deliveryDate).slice(0,10):'Sem data';const a=byDate.get(d)||[];a.push(o);byDate.set(d,a)}
  $('cc2Dates').innerHTML=Array.isArray(orders)&&open.length?'<h4>Agenda de entregas e retiradas</h4>'+table(['Data','Pedidos ativos','Sinal pendente','Saldo a receber'],[...byDate].sort((a,b)=>a[0].localeCompare(b[0])).map(([d,a])=>[/^\d/.test(d)?d.split('-').reverse().join('/'):d,qty(a.length),qty(a.filter(o=>o.seasonal.depositStatus!=='PAID').length),money(sum(a,due))])):'';
  const missing=A(fp).filter(p=>A(p.types).some(t=>S(t).toLowerCase().includes('produto acabado'))&&p.costStatus==='SEM_FICHA_TECNICA');
@@ -170,15 +263,18 @@ async function load(force=false){
  if(busy||(!force&&Date.now()-last<180000))return;
  const month=$('cc2Month').value;
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||month>today().slice(0,7)){$('cc2Status').textContent='Selecione uma competência válida.';return}
- const [from,to]=monthRange(month),run=++generation;
- busy=true;if(loadedMonth!==month){delete results.finance;delete results.sales;}loadedMonth=month;failedKeys.clear();$('cc2Refresh').disabled=true;$('cc2Month').disabled=true;$('cc2Status').textContent='Consultando indicadores reais…';
+ const [from,to]=biRange(month),[pf,pe]=biPrev(from,to),pm=biMonth(month),run=++generation;
+ busy=true;if(loadedMonth!==month){delete results.finance;delete results.previousFinance;}const rk=from+'|'+to;if(results.salesRange!==rk){delete results.sales;delete results.previousSales;}results.salesRange=rk;loadedMonth=month;failedKeys.clear();$('cc2Refresh').disabled=true;$('cc2Month').disabled=true;for(const e of document.querySelectorAll('#biRange button,#biApply,#biFrom,#biTo'))e.disabled=true;$('cc2Status').textContent='Consultando indicadores reais…';
  const tasks=[
  ['finance','finance/overview?month='+encodeURIComponent(month),x=>x?.month===month&&!!x.summary],
  ['orders','seasonal-orders',x=>x?.ok&&Array.isArray(x.orders)],
  ['health','seasonal-operation-health',x=>x?.ok&&!!x.products],
  ['fichas','fichas',x=>x?.ok&&Array.isArray(x.products)],
  ['sales','product-sales-abc?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to),x=>Array.isArray(x?.products)],
- ['customers','customer-accounts',x=>!!x?.summary&&Array.isArray(x.customers)]
+ ['customers','customer-accounts',x=>!!x?.summary&&Array.isArray(x.customers)],
+ ['previousFinance','finance/overview?month='+encodeURIComponent(pm),x=>x?.month===pm&&!!x.summary],
+ ['previousSales','product-sales-abc?from='+encodeURIComponent(pf)+'&to='+encodeURIComponent(pe),x=>Array.isArray(x?.products)],
+ ['cashbacks','cashback-customers',x=>!!x?.totals]
  ];
  pendingKeys=new Set(tasks.map(x=>x[0]));render();
  const failed=[];let next=0,framePending=false;
@@ -188,7 +284,7 @@ async function load(force=false){
  }
  // Consultas independentes: cada resposta aparece imediatamente.
  // Aproveita dados da sessão enquanto atualiza, sem gravar dados no dispositivo.
- const ordered=[tasks[0],tasks[4],tasks[5],tasks[1],tasks[3],tasks[2]];
+ const ordered=[tasks[0],tasks[4],tasks[5],tasks[1],tasks[3],tasks[2],tasks[6],tasks[7],tasks[8]];
  async function worker(){
   while(next<ordered.length&&run===generation&&bridge()?.st?.token===token){
    const [key,path,check]=ordered[next++];
@@ -204,9 +300,9 @@ async function load(force=false){
   }
  }
  await Promise.all(Array.from({length:3},worker));
- busy=false;$('cc2Refresh').disabled=false;$('cc2Month').disabled=false;
+ busy=false;$('cc2Refresh').disabled=false;$('cc2Month').disabled=false;for(const e of document.querySelectorAll('#biRange button,#biApply,#biFrom,#biTo'))e.disabled=false;
  if(run!==generation||bridge()?.st?.token!==token){clear();return}
- render();last=Date.now();const labels={finance:'financeiro',orders:'encomendas',health:'publicação',fichas:'fichas técnicas',sales:'vendas/estoque',customers:'contas de clientes'};
+ render();last=Date.now();const labels={finance:'financeiro',orders:'encomendas',health:'publicação',fichas:'fichas técnicas',sales:'vendas/estoque',customers:'contas de clientes',previousFinance:'comparativo financeiro',previousSales:'comparativo comercial',cashbacks:'cashback'};
  $('cc2Status').textContent='Consultado em '+new Date().toLocaleString('pt-BR')+' · Competência '+month+(failed.length?' · Consulta parcial: '+failed.map(x=>labels[x]).join(', ')+'. Valores anteriores, quando disponíveis, foram mantidos; atualize para tentar novamente.':' · Todos os indicadores consultados.');
 }
 function start(){

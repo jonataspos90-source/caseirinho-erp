@@ -1,0 +1,37 @@
+/* Caseirinho Insights BI — isolated executive dashboard */
+#caseirinhoTodayOps{--bi-bg:#f3f6fb;--bi-card:#fff;--bi-ink:#17263e;--bi-muted:#526782;--bi-line:#dbe4f0;--bi-blue:#255ac9;--bi-good:#087c60;--bi-bad:#bc354e;background:var(--bi-bg)!important;color:var(--bi-ink);border:1px solid var(--bi-line)!important;overflow:hidden}
+#caseirinhoTodayOps.bi-dark{--bi-bg:#111d31;--bi-card:#1b2b43;--bi-ink:#f1f5ff;--bi-muted:#b7c7df;--bi-line:#3a4b64;--bi-blue:#91b6ff;--bi-good:#6ee7bd;--bi-bad:#ff9cae}
+#caseirinhoTodayOps>.cc2-hero{background:linear-gradient(125deg,#0e2448,#174485 63%,#127f83)!important;padding:24px 28px!important}
+#caseirinhoTodayOps .cc2-hero-mark{transform:none!important;border-radius:20px}
+#caseirinhoTodayOps .cc2-body{padding:clamp(12px,2vw,26px)}
+#caseirinhoTodayOps .cw-tabs{display:flex;flex-wrap:wrap;gap:6px;background:var(--bi-card);border:1px solid var(--bi-line);padding:8px;border-radius:14px;margin:10px 0 20px}
+#caseirinhoTodayOps .cw-tab{flex:1 1 auto;color:var(--bi-muted);background:transparent;border:0;font-weight:750;padding:10px 12px;border-radius:9px;white-space:normal}
+#caseirinhoTodayOps .cw-tab.active{background:#204eae;color:white}
+#caseirinhoTodayOps .grid.stats{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important;gap:12px}
+#caseirinhoTodayOps .grid.two{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#caseirinhoTodayOps .stat,#caseirinhoTodayOps .cc2-chart,#caseirinhoTodayOps .bi-box,#caseirinhoTodayOps .bi-metric{background:var(--bi-card)!important;border:1px solid var(--bi-line)!important;color:var(--bi-ink)!important;border-radius:14px!important;box-shadow:0 4px 15px #172c5210;padding:15px!important;min-width:0}
+#caseirinhoTodayOps .stat:hover{border-color:var(--bi-blue)!important}
+#caseirinhoTodayOps .stat .n{font-size:clamp(18px,2vw,28px)!important;font-variant-numeric:tabular-nums;line-height:1.2}
+#caseirinhoTodayOps h3,#caseirinhoTodayOps h4{color:var(--bi-ink)!important}
+#caseirinhoTodayOps small,#caseirinhoTodayOps .subtitle,#caseirinhoTodayOps label,#caseirinhoTodayOps .cc2-chart p{color:var(--bi-muted)}
+#caseirinhoTodayOps input,#caseirinhoTodayOps select,#caseirinhoTodayOps .btn:not(.primary){background:var(--bi-card);color:var(--bi-ink);border:1px solid var(--bi-line)}
+#caseirinhoTodayOps .notice{background:var(--bi-card)!important;color:var(--bi-muted)!important;border-color:var(--bi-line)!important}
+#caseirinhoTodayOps table,#caseirinhoTodayOps th,#caseirinhoTodayOps td{color:var(--bi-ink);background:var(--bi-card);border-color:var(--bi-line)}
+#caseirinhoTodayOps .bi-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:10px 0 16px}
+#caseirinhoTodayOps .bi-metric{display:grid;gap:5px}
+#caseirinhoTodayOps .bi-metric>b{font-size:23px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#caseirinhoTodayOps .bi-up{color:var(--bi-good)!important;font-weight:800}
+#caseirinhoTodayOps .bi-down{color:var(--bi-bad)!important;font-weight:800}
+#caseirinhoTodayOps .bi-box{margin:12px 0}
+#caseirinhoTodayOps .bi-box h4{margin:0 0 8px}
+#caseirinhoTodayOps .bi-track{height:11px;background:var(--bi-line);border-radius:99px;overflow:hidden;margin:8px 0}
+#caseirinhoTodayOps .bi-track i{display:block;height:100%;background:linear-gradient(90deg,#235ac7,#15a888)}
+#caseirinhoTodayOps .bi-alert{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--bi-line)}
+#caseirinhoTodayOps .bi-alert div{flex:1;min-width:0}
+#caseirinhoTodayOps .bi-alert b,#caseirinhoTodayOps .bi-alert small{display:block}
+#caseirinhoTodayOps .bi-daychart{display:flex;align-items:end;gap:3px;overflow-x:auto;height:170px;padding:6px 0 0;border-bottom:1px solid var(--bi-line)}
+#caseirinhoTodayOps .bi-day{display:flex;flex:1 0 15px;align-items:end;gap:2px;height:100%}
+#caseirinhoTodayOps .bi-day i{flex:1;border-radius:4px 4px 0 0;min-width:4px;background:#2864d7}
+#caseirinhoTodayOps .bi-day i:nth-child(2){background:#879bbd}
+#caseirinhoTodayOps:fullscreen{overflow:auto;padding:0;max-height:100vh}
+@media(max-width:720px){#caseirinhoTodayOps .grid.two{grid-template-columns:1fr!important}#caseirinhoTodayOps .bi-alert{align-items:start;flex-wrap:wrap}#caseirinhoTodayOps .cw-tab{font-size:12px}#caseirinhoTodayOps .cc2-hero-mark{width:60px;height:60px;flex-basis:60px}}
