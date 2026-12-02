@@ -35,3 +35,10 @@
 #caseirinhoTodayOps .bi-day i:nth-child(2){background:#879bbd}
 #caseirinhoTodayOps:fullscreen{overflow:auto;padding:0;max-height:100vh}
 @media(max-width:720px){#caseirinhoTodayOps .grid.two{grid-template-columns:1fr!important}#caseirinhoTodayOps .bi-alert{align-items:start;flex-wrap:wrap}#caseirinhoTodayOps .cw-tab{font-size:12px}#caseirinhoTodayOps .cc2-hero-mark{width:60px;height:60px;flex-basis:60px}}
+
+/* V124: defer layout/paint of long offscreen lists without hiding controls. */
+@supports (content-visibility:auto){
+#productsList .product-card,#contactTable .mobile-record,#ordersTable .mobile-record,#seasonOrderList .mobile-record,#cashbackList .mobile-record,#fichas .mobile-record,#salesTable .mobile-record{content-visibility:auto;contain-intrinsic-size:auto 210px}
+#productsList .product-card{contain-intrinsic-size:auto 370px}
+}
+@media(prefers-reduced-motion:reduce){#caseirinhoTodayOps *, .product-card,.mobile-record{animation:none!important;transition:none!important}}

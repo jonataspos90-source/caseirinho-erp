@@ -161,7 +161,7 @@ function dashboardTabs(panel){
  }
  $('cc2Status').insertAdjacentElement('afterend',tabs);
  function choose(key){biArea=key;const month=$('cc2Month');if(month?.parentElement)month.parentElement.hidden=!['overview','finance','intelligence','commercial','profit','stock'].includes(key);for(const [name,pane] of panes){pane.hidden=name!==key;pane.style.display=name===key?'':'none';}for(const b of tabs.children){const active=b.dataset.dashArea===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}}
- tabs.addEventListener('click',e=>{const b=e.target.closest('button[data-dash-area]');if(b&&b.dataset.dashArea!==biArea){choose(b.dataset.dashArea);void load(false);}});
+ tabs.addEventListener('click',e=>{const b=e.target.closest('button[data-dash-area]');if(b&&b.dataset.dashArea!==biArea){choose(b.dataset.dashArea);window.dispatchEvent(new CustomEvent('caseirinho:bi-area',{detail:{area:biArea}}));void load(false);}});
  choose('overview');
  // Preserve original operational widgets, but show them only in their dedicated dashboard.
  const digital=$('cc2Dash-digital'),root=$('dashboard');
@@ -314,7 +314,7 @@ async function load(force=false){
  const todo=keys.filter(key=>{const cached=biCache.get(all[key][0]);return force||!cached||Date.now()-cached.at>=BI_TTL});
  pendingKeys=new Set(todo);failedKeys.clear();last=0;biButtons(todo.length>0);
  let renderError=false;
- const paint=()=>{try{render()}catch(e){renderError=true;console.error('BI: falha de apresentação',e)}};
+ const paint=()=>{if(!$('dashboard')?.classList.contains('active'))return;try{render()}catch(e){renderError=true;console.error('BI: falha de apresentação',e)}};
  $('cc2Status').textContent=todo.length?'Consultando somente esta aba… ('+todo.length+' consulta(s))':'Indicadores disponíveis nesta sessão.';
  paint();
  if(!todo.length){last=Date.now();$('cc2Status').textContent=renderError?'Falha ao exibir indicadores. Toque em atualizar.':area==='digital'?'Loja digital • utiliza a sincronização principal da Central.':'Indicadores da sessão • toque em atualizar para consultar novamente.';return}
@@ -340,6 +340,7 @@ async function load(force=false){
  }
 }
 function start(){
+ window.addEventListener('caseirinho:write-completed',()=>{biCache.clear();last=0;});
  window.addEventListener('caseirinho:seasonal-closed',e=>{
   const id=String(e.detail?.id||'');
   if(!id)return;
@@ -352,7 +353,7 @@ function start(){
  mount();
  document.addEventListener('click',e=>{if(e.target.closest('[data-view="dashboard"]')&&!busy)load();else if(e.target.closest('#refreshBtn')&&$('dashboard')?.classList.contains('active'))load(true)});
  // Observe only the existing auth state; no repeated API calls while logged in.
- setInterval(()=>{const token=bridge()?.st?.token||'';if(token!==session){session=token;generation++;clear();if(token&&$('dashboard')?.classList.contains('active'))load(true)}else if(token&&!busy&&!last&&$('dashboard')?.classList.contains('active'))load()},1500);
+ setInterval(()=>{const token=bridge()?.st?.token||'';if(token!==session){session=token;generation++;clear();if(token&&$('dashboard')?.classList.contains('active'))load(true)}else if(token&&!busy&&!last&&$('dashboard')?.classList.contains('active')&&document.visibilityState!=='hidden')load()},1500);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
