@@ -28,7 +28,7 @@
   const byCustomer = new Map(), unsettled = [];
   for(const order of orders){
    const amount = number(order.balanceCents);
-   if(!order.completed || !order.eligible || !(amount>0) || order.onlinePending)continue;
+   if(!order.eligible || !(amount>0) || order.onlinePending || (!order.completed && !(order.fiado && !order.seasonal && ['ACEITO','ABERTO','PRONTO'].includes(order.status))))continue;
    if(order.reconciled !== true){unsettled.push(order);continue;}
    const phone=digits(order.customerPhone);
    // Nunca junte homônimos sem telefone verificável.
@@ -53,7 +53,7 @@
   const customerCount=entries.length,orderCount=entries.reduce((sum,x)=>sum+x.orders.length,0);
   summary.innerHTML='<div class="grid stats debt-stats">'+
    '<div class="stat"><strong>👤 Clientes com saldo</strong><div class="n">'+customerCount+'</div><small>Identificados por telefone quando disponível</small></div>'+
-   '<div class="stat"><strong>🧾 Pedidos com saldo</strong><div class="n">'+orderCount+'</div><small>Pedidos concluídos e conciliados</small></div>'+
+   '<div class="stat"><strong>🧾 Pedidos com saldo</strong><div class="n">'+orderCount+'</div><small>Pedidos concluídos ou fiados aceitos</small></div>'+
    '<div class="stat"><strong>💳 Total a receber</strong><div class="n">'+escapeHtml(money(total))+'</div><small>Não se soma novamente à receita da DRE</small></div></div>';
   const view=entries.filter(x=>(x.name+' '+x.phone+' '+x.orders.map(y=>y.code).join(' ')).toLowerCase().includes(query));
   results.innerHTML=view.length?view.map((x,i)=>{
@@ -70,7 +70,7 @@
   if(busy || !bridge()?.api)return;
   busy=true;
   const button=el('debtRefresh');if(button){button.disabled=true;button.textContent='Consultando contas…';}
-  notice('Consultando os pagamentos confirmados dos pedidos concluídos…');
+  notice('Consultando saldos de pedidos concluídos e fiados aceitos…');
   try{
    const orders=[],pageSize=100,maxPages=25;
    let total=null,offset=0;incomplete=false;
@@ -127,5 +127,5 @@
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});
  else bind();
- window.CaseirinhoDevedores={load,version:'20261119.1'};
+ window.CaseirinhoDevedores={load,version:'20261201.2'};
 })();
