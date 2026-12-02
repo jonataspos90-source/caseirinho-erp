@@ -13,6 +13,8 @@ const hints={sales:'Confira pedidos concluídos, cancelados, testes e entregas e
 const months=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 let data=null,session='',seq=0,yearSeq=0,busy=false,yearData=null,draft=null,requestKey='';
 function notice(message,error=false){$('fcStatus').className='notice'+(error?' error':'');$('fcStatus').textContent=message}
+function finalNotice(message='',error=false){const el=$('fcSubmitStatus');if(!el)return;el.hidden=!message;el.className='notice '+(error?'error':'success');el.textContent=message;}
+function closingNotes(review,checklist){const na=Object.keys(labels).filter(k=>checklist[k]==='NA');const pending=[];if(N(review.pendingOrders)>0)pending.push(N(review.pendingOrders)+' pedido(s) em andamento');if(N(review.unpaidCount)>0)pending.push(N(review.unpaidCount)+' despesa(s) pendente(s)');if(N(review.externalUnpaidCount)>0)pending.push(N(review.externalUnpaidCount)+' receita(s) avulsa(s) pendente(s)');if(N(review.summary.assetRegistry?.pendingCompetenceCents)>0)pending.push('parcelas pendentes: '+money(review.summary.assetRegistry.pendingCompetenceCents));return{na,pending};}
 const fullMonths=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const monthLabel=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m)?fullMonths[Number(m.slice(5))-1]+' / '+m.slice(0,4):'Competência selecionada';
 function card(l,v,options={}){
@@ -65,7 +67,7 @@ async function load(){
  const m=month(),token=auth();
  if(!token||!m)return;
  const key=token+'|'+m;if(requestKey===key)return;requestKey=key;const run=++seq;
- $('fcPeriod').textContent=monthLabel(m);$('fcBreakdown').hidden=true;
+ finalNotice();$('fcPeriod').textContent=monthLabel(m);$('fcBreakdown').hidden=true;
 if(session&&session!==token){draft=null;yearData=null;$('fcYearKpis').replaceChildren();$('fcYearRows').replaceChildren();$('fcCalendar').replaceChildren();$('fcYearChart').replaceChildren();$('fcYearChart').hidden=true;$('fcYearInfo').textContent='Selecione o ano para consultar.';}session=token;data=null;$('fcKpis').replaceChildren();$('fcDreRows').replaceChildren();$('fcPending').replaceChildren();$('fcChecks').replaceChildren();$('fcClose').disabled=true;$('fcClose').hidden=true;$('fcReopen').hidden=true;$('fcDrift').hidden=true;$('fcState').textContent='Consultando…';$('fcResult').textContent='';$('fcHistory').textContent='';$('fcNote').value='';$('fcNote').disabled=true;updateProgress();notice('Conferindo os registros de '+m+'…');
  try{const result=await api('closing?month='+encodeURIComponent(m));if(run!==seq||token!==auth()||m!==month())return;data=result;draw();notice(result.canClose?'Conferência carregada. Nenhum pagamento será baixado pelo fechamento.':'Consulta disponível. Somente administradores podem finalizar meses com calendário encerrado.');}
  catch(e){if(run===seq)notice(e.message,true)}finally{if(run===seq)requestKey='';}
@@ -73,20 +75,24 @@ if(session&&session!==token){draft=null;yearData=null;$('fcYearKpis').replaceChi
 async function submit(action){
  if(busy||!data||auth()!==session||month()!==data.review.month)return;
  const d=data,m=month(),token=auth(),body={action,version:d.record?.version||0};
+ finalNotice();
  if(action==='close'){
   body.checklist=Object.fromEntries([...$('fcChecks').querySelectorAll('select')].map(x=>[x.dataset.fcCheck,x.value]));body.note=$('fcNote').value.trim();body.fingerprint=d.review.fingerprint;
-  if(!confirm('Fechar a competência '+m+' com os valores conferidos? O resultado será registrado como versão histórica.'))return;
+  const {na,pending}=closingNotes(d.review,body.checklist);
+  if(pending.length&&body.note.length<8){finalNotice('Informe uma observação (mínimo 8 caracteres) sobre as pendências: '+pending.join('; ')+'. Nenhum fechamento foi gravado.',true);$('fcNote').focus();return;}
+  if(na.length&&!pending.length&&body.note.length<8){body.note='Não se aplica — sem registros e valores na competência: '+na.map(k=>labels[k]).join('; ')+'.';$('fcNote').value=body.note;rememberDraft();}
+  if(!confirm('Fechar a competência '+m+' com os valores conferidos? O resultado será registrado como versão histórica.'+(body.note?'\n\nObservação: '+body.note:'')))return;
  }else{
   const reason=prompt('Motivo da reabertura (mínimo 8 caracteres). A versão anterior será preservada.');if(!reason||reason.trim().length<8)return;body.reason=reason.trim();
  }
- busy=true;$('fcClose').disabled=true;$('fcReopen').disabled=true;notice('Registrando '+(action==='close'?'fechamento':'reabertura')+'…');
+ busy=true;$('fcClose').disabled=true;$('fcReopen').disabled=true;const progress='Registrando '+(action==='close'?'fechamento':'reabertura')+'…';notice(progress);finalNotice(progress);
  try{
   const response=await api('closing/'+encodeURIComponent(m),{method:'POST',body});
-  if(!response.ok)throw Error('Operação não confirmada.');
+  if(!response.ok||response.record?.status!==(action==='close'?'CLOSED':'OPEN')||response.record?.month!==m||!(Number(response.record?.version)>0))throw Error('Operação não confirmada pelo servidor. Atualize e confira a situação antes de repetir.');
   if(token!==auth()||m!==month())return;
-  draft=null;data={...d,record:response.record,changed:false};draw();notice(action==='close'?'✅ Competência fechada com histórico preservado.':'Competência reaberta. Faça nova conferência antes de fechar.');
+  draft=null;data={...d,record:response.record,changed:false};draw();const success=action==='close'?'✅ Competência '+monthLabel(m)+' fechada e gravada. Versão '+response.record.version+' do histórico preservada.':'Competência reaberta. Faça nova conferência antes de fechar.';notice(success);finalNotice(success);
   if(yearData)void loadYear();
- }catch(e){notice(e.message,true)}
+ }catch(e){const error='Não foi possível confirmar a gravação: '+e.message;notice(error,true);finalNotice(error,true)}
  finally{busy=false;$('fcReopen').disabled=false;updateProgress()}
 }
 const total=(rows,k)=>rows.reduce((sum,x)=>sum+N(x.summary?.[k]),0);
@@ -125,7 +131,7 @@ async function loadYear(){
 function bind(){
  if(!$('finClosingPanel'))return;
  $('fcReload').onclick=load;$('fcClose').onclick=()=>submit('close');$('fcReopen').onclick=()=>submit('reopen');
- $('fcChecks').addEventListener('change',()=>{rememberDraft();updateProgress()});$('fcNote').addEventListener('input',rememberDraft);$('fcYearRun').onclick=loadYear;
+ $('fcChecks').addEventListener('change',()=>{finalNotice();rememberDraft();updateProgress()});$('fcNote').addEventListener('input',()=>{finalNotice();rememberDraft()});$('fcYearRun').onclick=loadYear;
  $('fcCalendar').addEventListener('click',e=>{const b=e.target.closest('[data-fc-month]');if(!b||b.disabled||busy||!auth())return;const input=$('finMonth');input.value=b.dataset.fcMonth;input.dispatchEvent(new Event('change',{bubbles:true}));for(const item of $('fcCalendar').querySelectorAll('[data-fc-month]'))item.setAttribute('aria-current',String(item===b));$('finClosingPanel').scrollIntoView({block:'start',behavior:'smooth'});});
  $('fcYear').value=(month()||new Date().toISOString()).slice(0,4);
  $('finMonth').addEventListener('change',()=>{if(!$('finClosingPanel').hidden)load()});
