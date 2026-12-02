@@ -484,7 +484,7 @@ body{background:#edf3f9;color:var(--ink)}
  <article class="card debt-panel" id="customerAccountsPanel"><div class="section-head"><div><h3>💳 Conta corrente por cliente</h3><p>Histórico de compras, fiado, recebimentos e ranking pelo valor comprado. Os pagamentos não geram nova receita no DRE.</p></div><button class="btn primary" type="button" id="caRefresh">↻ Atualizar</button></div><div id="caNotice" class="notice" role="status">Consulte as contas dos clientes.</div><div class="grid stats" id="caStats"></div><div class="toolbar"><input type="search" id="caSearch" placeholder="Nome ou WhatsApp" aria-label="Buscar cliente"><select id="caFilter" aria-label="Filtrar clientes"><option value="all">Todos os clientes</option><option value="debt">Com saldo fiado</option></select></div><div id="caList" class="mobile-list"></div></article>
 <article class="card debt-panel" id="debtPanel">
   <div class="section-head"><div><h3>👤 Clientes com saldo a receber</h3>
-   <p>Confira quem tem pedidos concluídos com saldo financeiro confirmado. Valores sem conciliação ficam fora da cobrança.</p></div>
+   <p>Confira quem tem pedidos concluídos ou fiados aceitos com saldo financeiro confirmado. Valores sem conciliação ficam fora da cobrança.</p></div>
    <div class="actions"><button class="btn primary" id="debtRefresh" type="button">↻ Consultar saldos</button>
     <button class="btn" id="debtCsv" type="button" disabled>⬇ CSV</button></div></div>
   <div id="debtNotice" class="notice">Toque em Consultar saldos para apurar os clientes e pedidos com saldo confirmado.</div>
@@ -1148,9 +1148,9 @@ body{background:#edf3f9;color:var(--ink)}
 <script src="./asset-registry.js?v=20261122-monthly-payment2" defer></script>
 <script src="./rent-recurring.js?v=20261122-1" defer></script>
 <script src="./finance-reports.js?v=20261122-month-current83" defer></script>
-<script src="./conta-cliente-recebimentos.js?v=20261111-2" defer></script>
-<script src="./customer-accounts.js?v=20261201-credit107" defer></script>
-<script src="./devedores.js?v=20261119-1" defer></script>
+<script src="./conta-cliente-recebimentos.js?v=20261201-fiado112" defer></script>
+<script src="./customer-accounts.js?v=20261201-fiado112" defer></script>
+<script src="./devedores.js?v=20261201-fiado112" defer></script>
 <script src="./convenios-receber.js?v=20261119-1" defer></script>
 <script src="./cart-recovery.js?v=20261122-3" defer></script>
 </body></html>
