@@ -624,6 +624,7 @@ body{background:#edf3f9;color:var(--ink)}
   <div class="fc-progress-box"><div class="fc-progress-circle" id="fcRing" style="--done:0%"><strong id="fcPercent">0%</strong></div><div class="fc-progress-copy"><b>Progresso da conferência</b><div id="fcProgress" class="subtitle">0 de 8 etapas conferidas</div><div class="progress" role="progressbar" id="fcProgressTrack" aria-label="Conferência" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0"><div id="fcBar" style="width:0%"></div></div></div></div>
   <div id="fcChecks" class="fc-check-grid"></div>
   <label class="fc-note">Observações da conferência <small>Obrigatórias se houver pendências ou itens não aplicáveis.</small><textarea id="fcNote" rows="3" maxlength="1000" placeholder="Ex.: conta de energia ainda a pagar; repasse previsto para o próximo mês"></textarea></label>
+  <div id="fcSubmitStatus" class="notice" role="status" aria-live="polite" hidden></div>
   <div class="fc-finalize"><div><b>Histórico protegido</b><p>O fechamento registra uma versão do resultado. Alterações posteriores nos módulos de origem geram divergência, sem sobrescrever o histórico.</p><p id="fcHistory" class="subtitle"></p></div><div class="fc-finalize-actions"><button type="button" class="btn primary" id="fcClose" hidden disabled>🔒 Finalizar competência</button><button type="button" class="btn danger" id="fcReopen" hidden>🔓 Reabrir competência</button></div></div>
  </section>
  <section class="card fc-section" id="fcAnnual" aria-labelledby="fcAnnualTitle">
@@ -1139,7 +1140,7 @@ body{background:#edf3f9;color:var(--ink)}
 <script src="./order-reject.js?v=20261201-orders111" defer></script>
 <script src="./operations-recovery.js?v=1" defer></script>
 <script src="./financeiro.js?v=20261201-fin-separated112" defer></script>
-<script src="./finance-closing.js?v=20261201-loss104" defer></script>
+<script src="./finance-closing.js?v=20261202-close118" defer></script>
 <script src="./finance-losses.js?v=20261201-fix106" defer></script>
 <script src="./employee-statements.js?v=20261201-brand108" defer></script>
 
