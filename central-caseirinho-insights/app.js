@@ -139,7 +139,7 @@ function setupInstall(){
    sessionStorage.setItem(refreshKey,'1');
    window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=20261201-orders111',{
+  navigator.serviceWorker.register('./sw.js?v=20261202-fiado-visivel117',{
    scope:'./',updateViaCache:'none'
   }).then(reg=>{
    let lastUpdate=0;
@@ -1676,7 +1676,7 @@ function quickFinishOrder(code){
  const ledgerSettled=order.receivables?.status==='QUITADO'&&previousCents>0;
  const confirmedAlready=mpConfirmed||legacyConfirmed||ledgerSettled;
  const cashEligible=f.canApprove===true||f.eligible===true;
- const existingFiado=order.fiado===true&&!confirmedAlready;
+ const existingFiado=!!order.fiado&&!confirmedAlready;
  const decision='<div class="quick-finish-step"><h3>1️⃣ Escolha o cashback</h3>'+
   '<p>Para pagamento parcial ou Conta Cliente, o cashback fica pendente até o pedido ser quitado.</p>'+
   '<div class="fulfillment-options quick-finalize">'+
@@ -1697,6 +1697,7 @@ function quickFinishOrder(code){
   '<div class="quick-finish-step"><h3>2️⃣ Confirme entrega ou retirada</h3>'+
   (existingFiado?'<div class="notice warn"><b>☑ Pedido já marcado como Fiado.</b> Você pode concluir sem receber agora. O saldo permanece em Conta Cliente; nenhum pagamento será lançado.</div>':'')+
   '<label class="quick-check"><input type="checkbox" id="fulfillmentDelivered"> ✅ Confirmo que o cliente '+(pickup?'retirou':'recebeu')+' o pedido</label>'+
+  (!confirmedAlready?'<div class="fulfillment-options quick-finalize" style="margin:12px 0"><label class="quick-check" style="border:1px solid #b45309;border-radius:8px;padding:12px;background:#fff8e7;color:#78350f"><input type="checkbox" id="quickNoReceipt" '+(existingFiado?'checked':'')+'> <span><b>FIADO / CONTA CLIENTE — ENTREGAR SEM PAGAMENTO</b><br>Não recebi agora. Manter o saldo a receber na Conta Cliente.</span></label></div>':'')+
   '<div class="form-grid"><label>Recebimento nesta finalização<select id="quickPaymentMethod"'+(confirmedAlready?' disabled':'')+'>'+options+'</select></label>'+
   '<label>Valor efetivamente recebido agora (R$)<input type="number" id="quickPaymentAmount" min="0" step="0.01" max="'+(alreadyDue/100).toFixed(2)+'" value="'+payAmount+'" '+(confirmedAlready?'disabled':'')+'></label></div>'+
   '<label class="form-label" for="quickPaymentReference">Comprovante / referência (se houver)</label>'+
@@ -1710,11 +1711,12 @@ function quickFinishOrder(code){
   '<div id="quickFinishAlert" class="notice error" hidden role="alert"></div>'+
   '<button id="quickFinishSubmit" class="btn primary" type="button" data-action="quickConfirmOrder" data-order="'+esc(code)+'">✅ CONFIRMAR '+(pickup?'RETIRADA':'ENTREGA')+' E FINALIZAR AGORA</button>'+
   '<p class="muted">A venda será registrada uma única vez no DRE. Cada pagamento gera seu cartão em Conta Cliente, sem nova receita na DRE.</p>');
- const methodInput=E('quickPaymentMethod'),amountInput=E('quickPaymentAmount');
+ const methodInput=E('quickPaymentMethod'),amountInput=E('quickPaymentAmount'),noReceiptInput=E('quickNoReceipt');
  if(existingFiado&&methodInput)methodInput.value='CONTA_CLIENTE';
  function updatePayment(){
   if(!methodInput)return;
   const noReceipt=methodInput.value==='CONTA_CLIENTE';
+  if(noReceiptInput)noReceiptInput.checked=noReceipt;
   if(amountInput){if(noReceipt)amountInput.value='0.00';amountInput.disabled=confirmedAlready||noReceipt;}
   const reference=E('quickPaymentReference');if(reference){reference.disabled=confirmedAlready||noReceipt;if(noReceipt)reference.value='';}
   const submit=E('quickFinishSubmit');if(submit)submit.textContent='✅ CONFIRMAR '+(pickup?'RETIRADA':'ENTREGA')+(noReceipt?' SEM RECEBIMENTO':' E FINALIZAR AGORA');
@@ -1734,7 +1736,14 @@ function quickFinishOrder(code){
   if(msg)msg.innerHTML='<b>Venda:</b> '+brl(order.total)+(effectivePrior? ' · <b>Já recebido:</b> '+brl(effectivePrior/100):'')+' · <b>Recebido agora:</b> '+brl(cents/100)+
    ' · <b>Conta Cliente (saldo):</b> '+brl(balance/100)+(balance>0?' <strong>— PENDENTE</strong>':' <strong>— QUITADO</strong>');
  }
- methodInput?.addEventListener?.('change',updatePayment);
+ noReceiptInput?.addEventListener('change',()=>{
+  if(!methodInput||confirmedAlready)return;
+  methodInput.value=noReceiptInput.checked?'CONTA_CLIENTE':'PIX';
+  if(amountInput)amountInput.value='0.00';
+  const alert=E('quickFinishAlert');if(alert)alert.hidden=true;
+  updatePayment();
+ });
+ methodInput?.addEventListener?.('change',()=>{const alert=E('quickFinishAlert');if(alert)alert.hidden=true;updatePayment();});
  amountInput?.addEventListener?.('input',updatePayment);
  updatePayment();
  const el=E('modal');
