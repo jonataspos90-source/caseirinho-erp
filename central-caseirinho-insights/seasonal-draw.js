@@ -13,7 +13,7 @@ function render(){
  $('sdStats').innerHTML=card('Encomendas',r.total)+card('Participações',r.entries.length)+card('Números distintos',r.distinct)+card('Repetições',r.duplicates.length);
  const nums=new Map();for(const e of r.entries)nums.set(e.number,(nums.get(e.number)||0)+1);
  $('sdNumbers').innerHTML=Array.from({length:100},(_,i)=>{const n=i+1,count=nums.get(n)||0;return '<span class="'+(count>1?'repeat':count?'used':'')+'" title="'+count+' participação(ões)">'+pad(n)+(count>1?'<small>×'+count+'</small>':'')+'</span>'}).join('');
- $('sdExclusions').textContent='Excluídos: '+r.excluded.cancelled+' cancelados/rejeitados · '+r.excluded.test+' testes · '+r.excluded.unpaid+' sem sinal (quando exigido) · '+r.excluded.missing+' sem dados/número válido.';
+ $('sdExclusions').textContent='Excluídos: '+r.excluded.cancelled+' cancelados/rejeitados · '+r.excluded.test+' testes · '+r.excluded.unpaid+' sem sinal (quando exigido) · '+(r.excluded.belowMinimum||0)+' abaixo de R$ 80 · '+r.excluded.missing+' sem dados/número válido.';
  $('sdHash').textContent=r.hash;$('sdRows').innerHTML=r.entries.map(e=>'<tr><td>'+pad(e.number)+'</td><td>'+esc(e.code)+'</td><td>'+esc(e.name)+'</td><td>•••• '+esc(e.last4)+'</td></tr>').join('');
  $('sdFreezeForm').hidden=closed;$('sdResultForm').hidden=rec?.status!=='FROZEN';$('sdPresent').hidden=rec?.status!=='RECORDED';$('sdPaid').disabled=closed;
  if(closed)$('sdPaid').checked=rec.paidOnly;
