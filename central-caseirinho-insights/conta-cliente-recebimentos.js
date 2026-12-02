@@ -21,10 +21,10 @@ function summarize(){
  E('receivableStats').innerHTML=[
   ['🛒','Vendas concluídas',moneyC(d.salesCents),'Receita de produtos no DRE, sem somar pagamentos'],
   ['💰','Recebido dos pedidos',moneyC(d.receivedCents),'Total confirmado, inclusive pagamentos parciais'],
-  ['💳','Saldo de clientes',moneyC(d.outstandingCents),'Pedidos concluídos com valor ainda não recebido'],
+  ['💳','Saldo de clientes',moneyC(d.outstandingCents),'Pedidos concluídos e fiados aceitos com saldo'],
   ['🧾','Pagamentos parciais',d.partiallyPaid||0,'Pedidos que têm recebimento e ainda devem'],
   ['📦','Pedidos em andamento',d.pendingOrders||0,'Ainda não finalizados'],
-  ['👤','Clientes com saldo',d.customerAccounts||0,'Clientes vinculados a pedido concluído com saldo'],
+  ['👤','Clientes com saldo',d.customerAccounts||0,'Clientes com saldo de pedido concluído ou fiado aceito'],
   ['🔎','Vendas antigas a conciliar',d.unreconciledCount||0,'Sem comprovante no sistema; não presumir dívida']
  ].map(([icon,label,value,info])=>'<div class="stat"><span class="icon">'+icon+'</span><strong>'+esc(label)+'</strong><div class="n">'+esc(value)+'</div><small>'+esc(info)+'</small></div>').join('');
 }
@@ -136,6 +136,6 @@ function bind(){
   if(button.dataset.accountSubmit)return pay(button.dataset.accountSubmit);
  });
 }
-window.CaseirinhoReceivables={load,detail,version:'20261111.1'};
+window.CaseirinhoReceivables={load,detail,version:'20261201.2'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
 })();
