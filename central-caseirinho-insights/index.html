@@ -256,6 +256,7 @@ body{background:#edf3f9;color:var(--ink)}
 @media screen and (max-width:790px){.side .nav-group-title{display:none}.side.central-menu-open .nav-group-title{display:flex}.side.central-menu-open .nav button{gap:6px}.side .nav .nav-symbol{width:17px;height:17px;flex-basis:17px}}
 </style>
 <link rel="stylesheet" href="./executive-bi.css?v=20261202-perf124">
+<link rel="stylesheet" href="./fiscal-sandbox.css?v=20261203-fiscal1">
 </head><body>
 <div class="auth-screen" id="loginScreen">
  <div class="auth"><div class="auth-brand-premium"><img src="./icons/icon-192.png?v=20261201-brand108" class="auth-logo" alt="Caseirinho" width="88" height="88"><span class="eyebrow">CASEIRINHO MASSAS ARTESANAIS</span><h2>Seu negócio,<br>em movimento.</h2><p>Da cozinha ao resultado: acompanhe sua operação em um único lugar.</p><div class="auth-feature-list"><span>Pedidos e clientes</span><span>Estoque e produção</span><span>Controladoria</span></div></div><div class="auth-content-premium"><h3>Entrar na Central</h3><p>Utilize seu acesso do ERP Caseirinho.</p>
@@ -303,6 +304,8 @@ body{background:#edf3f9;color:var(--ink)}
  <span class="nav-group-title">PRODUÇÃO & ESTOQUE</span>
  <button type="button" data-view="fichas"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v17H5zM9 4V2h6v2M8 10h8m-8 4h8m-8 4h5"/></svg> Fichas Técnicas</button>
  <button type="button" data-view="sales"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M4 17l6-7 4 4 7-9m-5 0h5v5"/></svg> Vendas & Estoque</button>
+ <span class="nav-group-title">FISCAL</span>
+ <button type="button" data-view="fiscalSandbox"><svg class="nav-symbol" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM15 3v5h5M9 12h7m-7 4h7"/></svg> Emissão fiscal · Testes</button>
  <span class="nav-group-title">FINANCEIRO</span>
  <button type="button" data-view="financeiro" data-fin-tab="platforms"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v7m3-7v7m3-7v7a3 3 0 0 1-6 0m3 3v8M19 3c-4 4-4 9 0 10v8"/></svg> iFood / 99Food</button>
  <button type="button" data-view="financeiro" data-fin-tab="revenue"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 10h18M8 15h8"/></svg> Receitas e vendas</button>
@@ -1098,6 +1101,14 @@ body{background:#edf3f9;color:var(--ink)}
  </article>
  <div class="card" style="margin-top:16px"><h2>⚙️ Conexão e segurança</h2><p><b>Fonte:</b> Neon, projeto da loja Caseirinho, por meio da API autenticada John ERP Cloud.</p><p><b>Loja:</b> <a href="https://jonataspos90-source.github.io/caseirinho-loja/" target="_blank" rel="noopener">Abrir site oficial</a></p><p><b>API:</b> <span id="apiLabel"></span></p><p><b>Atualização automática:</b> a cada 30 segundos para pedidos de cardápio, a cada 5 minutos para demais painéis.</p><p><b>Privacidade:</b> nenhum WhatsApp é publicado na hospedagem estática, salvo intencionalmente pelo administrador ao abrir a conversa. O token é utilizado apenas para consulta à API.</p><button class="btn" id="clearSession">Encerrar sessão</button><div id="apiState"></div><div class="notice" id="globalNotice">As visitas são contadas apenas quando houver eventos da nova instrumentação; pings não são visitas. O cadastro não representa necessariamente uma compra.</div></div></section>
  <p class="footer">Central Caseirinho Insights • Ferramenta administrativa independente. Os indicadores de visita dependem de instrumentação publicada na loja e não podem ser reconstruídos a partir de pings antigos.</p>
+<section id="fiscalSandbox" class="section" aria-labelledby="fiscalTitle">
+ <div class="section-head"><div><h2 id="fiscalTitle">Emissão fiscal</h2><p>NF-e e NFC-e · Central Caseirinho</p></div><button type="button" class="btn" id="fsReload">Atualizar</button></div>
+ <div class="notice warn"><strong>HOMOLOGAÇÃO LOCAL — SEM VALIDADE FISCAL</strong><br>Simulações internas. Nenhum documento é transmitido à SEFAZ, nenhuma chave ou protocolo é gerado, e não há movimentação de estoque ou financeiro. Produção bloqueada.</div>
+ <div id="fsKpis" class="fs-kpis"></div>
+ <div class="toolbar fs-tabs" role="group" aria-label="Áreas fiscais"><button class="btn primary" type="button" data-fs-tab="emit">Nova simulação</button><button class="btn" type="button" data-fs-tab="history">Histórico</button><button class="btn" type="button" data-fs-tab="products">Tributação dos produtos</button><button class="btn" type="button" data-fs-tab="settings">Configuração fiscal</button></div>
+ <div id="fsMessage" role="status" aria-live="polite" class="notice" hidden></div>
+ <div id="fsContent"></div>
+ </section>
 </main></div>
 <nav class="mobile-bottom-nav" aria-label="Acesso rápido">
  <button type="button" data-view="dashboard">📊<small>Início</small></button>
@@ -1118,7 +1129,8 @@ body{background:#edf3f9;color:var(--ink)}
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261203-notice125" defer></script>
+<script src="./app.js?v=20261203-fiscal126" defer></script>
+<script src="./fiscal-sandbox.js?v=20261203-fiscal1" defer></script>
 <script src="./central-premium.js?v=20261201-fix106" defer></script>
 <script src="./store-hours-admin.js?v=20261116-2" defer></script>
 <script src="./seasonal-merch-admin.js?v=20261117-save-verify1" defer></script>
