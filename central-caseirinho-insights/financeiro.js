@@ -66,7 +66,7 @@ async function api(path,options={}){
  }catch(error){throw Error(error.name==='AbortError'?'A API demorou a responder. '+(method==='GET'?'Tente atualizar novamente.':'Consulte os lançamentos antes de repetir a operação.'): 'Falha de conexão com a API. '+(method==='GET'?'Tente atualizar.':'Consulte os lançamentos antes de repetir a operação.'));}
  finally{clearTimeout(timer);}
  const d=await res.json().catch(()=>({}));
- if(!res.ok)throw Error(d.error||'Erro HTTP '+res.status);
+ if(!res.ok){const error=Error(d.error||'Erro HTTP '+res.status);error.httpStatus=res.status;throw error;}
  return d;
 }
 let rolloverPromise=null;
@@ -476,6 +476,43 @@ function entryTable(entries){
    money(x.amountCents),'<span class="badge '+(late?'warn':pending?'light':'good')+'">'+(late?'VENCIDO':esc(x.status))+'</span><br><small>Vence: '+esc(datestr(x.dueDate))+'</small>',actions]);
  }));
 }
+const FIN_PENDING_KEY='caseirinho_finance_pending_v1';
+async function financeSignature(data){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(data)));
+ return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function createEntrySafely(data){
+ const signature=await financeSignature(data);
+ let pending=null;
+ try{pending=JSON.parse(sessionStorage.getItem(FIN_PENDING_KEY)||'null');}catch(_){}
+ if(!pending?.id){
+  pending={id:crypto.randomUUID(),signature};
+  sessionStorage.setItem(FIN_PENDING_KEY,JSON.stringify(pending));
+ }
+ const path='/entries/request/'+encodeURIComponent(pending.id);
+ let before;
+ try{before=await api(path);}
+ catch(e){throw Error('Não foi possível conferir a solicitação. Nenhum novo envio foi efetuado. Confira a conexão e tente novamente.');}
+ if(before?.ok!==true||!Object.prototype.hasOwnProperty.call(before,'entry'))throw Error('A API ainda não oferece confirmação segura. Atualize a Central antes de lançar.');
+ if(before.entry){
+  sessionStorage.removeItem(FIN_PENDING_KEY);
+  if(pending.signature!==signature)throw Error('O lançamento anterior foi localizado e confirmado. Confira a lista antes de enviar um novo lançamento.');
+  return before;
+ }
+ if(pending.signature!==signature)throw Error('Existe uma tentativa não confirmada. Restaure os dados do lançamento anterior e tente novamente para evitar duplicidade.');
+ try{
+  const reply=await api('/entries',{method:'POST',body:{...data,requestId:pending.id}});
+  if(reply?.ok===true&&reply.entry?.id===pending.id){sessionStorage.removeItem(FIN_PENDING_KEY);return reply;}
+ }catch(e){
+  if(e.httpStatus===400){sessionStorage.removeItem(FIN_PENDING_KEY);throw e;}
+ }
+ // A resposta pode ser perdida depois do commit. Consulte o mesmo identificador.
+ try{
+  const verified=await api(path);
+  if(verified?.entry?.id===pending.id){sessionStorage.removeItem(FIN_PENDING_KEY);return verified;}
+ }catch(_){}
+ throw Error('Gravação ainda não confirmada. Mantenha os dados e use Salvar novamente: a mesma solicitação será reutilizada, sem duplicar.');
+}
 async function save(event){
  event.preventDefault();
  const button=el('finSave');button.disabled=true;
@@ -504,9 +541,10 @@ async function save(event){
   if(data.kind==='RECEITA_AVULSA'&&!state.editing&&!confirm('Confirma que esta receita NÃO foi registrada no aplicativo? Lançar duas vezes duplicaria o DRE.'))return;
   if(state.editing){
    await api('/entries/'+encodeURIComponent(state.editing.id),{method:'PATCH',body:{...data,recordVersion:state.editing.recordVersion}});
-  }else await api('/entries',{method:'POST',body:data});
+  }else await createEntrySafely(data);
   const month=data.competenceDate.slice(0,7);if(month!==state.month){state.month=month;el('finMonth').value=month;}
-  closeEntry();resetForm(data.kind);await load();message('✅ Lançamento salvo no ERP com sucesso.');
+  closeEntry();resetForm(data.kind);message('✅ Lançamento salvo no ERP com sucesso.');
+  try{await load();if(state.data?.month===month)message('✅ Lançamento salvo no ERP com sucesso.');else message('✅ Lançamento salvo. Atualize a competência para conferir os totais.');}catch(_){message('✅ Lançamento salvo. A atualização da lista ficou pendente.');}
  }catch(e){message('Não foi possível salvar: '+e.message,true);}
  finally{button.disabled=false;}
 }
