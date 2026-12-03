@@ -140,7 +140,7 @@ function setupInstall(){
    sessionStorage.setItem(refreshKey,'1');
    window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=20261202-status119',{
+  navigator.serviceWorker.register('./sw.js?v=20261203-notice125',{
    scope:'./',updateViaCache:'none'
   }).then(reg=>{
    let lastUpdate=0;
