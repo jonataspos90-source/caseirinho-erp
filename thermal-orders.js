@@ -13,6 +13,11 @@ const created=o=>Date.parse(o.createdAt||o.criadoEm||o.created_at||o.savedAt||''
 const initial=()=>({enabled:false,since:0,seen:{},last:''});
 let busy=false, pulling=false, remote=null, lastPoll=0;
 let audioContext=null;
+const STATION_SESSION='caseirinho_print_station_session_v1';
+function stationSession(){try{const s=JSON.parse(sessionStorage.getItem(STATION_SESSION)||'{}');return s.token&&Number(s.expiresAt)>Date.now()?s:null}catch(_){return null}}
+function stationStatus(){const e=document.getElementById('stationPrintStatus');if(!e)return;const s=read(KEY,initial());e.textContent=(s.enabled?'IMPRESSÃO AUTOMÁTICA ATIVADA':'IMPRESSÃO AUTOMÁTICA DESATIVADA')+(s.last?' · Último encaminhamento: '+s.last:'')+(s.lastError?' · '+s.lastError:'');}
+async function stationLogin(ev){ev.preventDefault();const form=ev.currentTarget,btn=form.querySelector('button'),msg=document.getElementById('stationLoginStatus');btn.disabled=true;try{const res=await fetch('https://john-cloud-api-production.up.railway.app/api/v1/public/store/caseirinho/erp-login',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:form.elements.login.value.trim().toLowerCase(),senha:form.elements.senha.value})});const data=await res.json();if(!res.ok||!data.ok||!data.token)throw Error(data.error||'Login inválido');if(!['MASTER','ADMINISTRADOR','GERENTE','PLATFORM_OWNER'].includes(String(data.usuario?.perfil||'').toUpperCase()))throw Error('Acesso gerencial necessário.');const expiresAt=Number(JSON.parse(atob(data.token.split('.')[0].replace(/-/g,'+').replace(/_/g,'/'))).exp);if(!(expiresAt>Date.now()))throw Error('Sessão inválida');sessionStorage.setItem(STATION_SESSION,JSON.stringify({token:data.token,expiresAt}));remote=null;lastPoll=0;msg.textContent='Sessão iniciada. Consultando pedidos…';await pullStation();}catch(e){msg.textContent=e.message}finally{form.elements.senha.value='';btn.disabled=false}}
+
 function isTest(o){return !!(o.test||o.isTest||o.pedidoTeste)||String(o.cliente?.telefone||o.payload?.cliente?.telefone||'').replace(/\D/g,'').endsWith('989310929')}
 function dayOf(o){const t=created(o);if(!t)return '';return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t))}
 function recoverTodayRows(rows,s,day){
@@ -48,16 +53,16 @@ async function pullStation(){
  pulling=true;lastPoll=Date.now();
  const e=document.getElementById('stationConnection');
  try{
- const cfg=read('john_cloud_config_v1',{}),token=cfg.apiKey||cfg.token;
- if(!token)throw Error('Abra e conecte o ERP neste mesmo perfil do Chrome uma vez.');
+ const cfg=read('john_cloud_config_v1',{}),session=stationSession(),token=session?.token||cfg.apiKey||cfg.token;
+ if(!token)throw Error('Entre com seu usuário do ERP no formulário abaixo.');
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
  let response;
- try{response=await fetch(String(cfg.apiUrl||'https://john-cloud-api-production.up.railway.app').replace(/\/+$/,'')+'/api/v1/admin/store/orders?status=TODOS&limit=500',{cache:'no-store',headers:{Authorization:'Bearer '+token},signal:controller.signal})}finally{clearTimeout(timeout)}
- if(!response.ok)throw Error(response.status===401||response.status===403?'A conexão expirou. Reconecte a nuvem no ERP.':'Servidor indisponível: '+response.status);
+ try{response=await fetch(String((session?'https://john-cloud-api-production.up.railway.app':cfg.apiUrl)||'https://john-cloud-api-production.up.railway.app').replace(/\/+$/,'')+'/api/v1/admin/store/orders?status=TODOS&limit=500',{cache:'no-store',headers:{Authorization:'Bearer '+token},signal:controller.signal})}finally{clearTimeout(timeout)}
+ if(!response.ok){if(response.status===401||response.status===403){if(session)sessionStorage.removeItem(STATION_SESSION);throw Error('Sessão inválida ou sem permissão. Entre novamente no monitor ou conecte a nuvem no ERP.')}throw Error('Servidor indisponível: '+response.status)}
  const data=await response.json();if(!Array.isArray(data.orders))throw Error('Resposta de pedidos inválida.');
- remote=data.orders;recoverAuthorizedToday();
+ remote=data.orders;const form=document.getElementById('stationLogin');if(form)form.hidden=true;stationStatus();
  if(e)e.textContent='Conectado · última consulta '+new Date().toLocaleTimeString('pt-BR')+' · mantenha esta janela aberta ou minimizada.';
- }catch(err){if(e)e.textContent='Sem conexão: '+err.message+' Os pedidos serão consultados novamente quando a conexão voltar.'}finally{pulling=false}
+ }catch(err){if(e)e.textContent='Sem conexão: '+err.message+' Os pedidos serão consultados novamente quando a conexão voltar.';const form=document.getElementById('stationLogin');if(form)form.hidden=false;}finally{pulling=false;stationStatus()}
 }
 function save(s){localStorage.setItem(KEY,JSON.stringify(s))}
 function paymentLabel(o){
@@ -119,11 +124,12 @@ function receipt(o){
 }
 function send(o){return new Promise((resolve,reject)=>{
  const f=document.createElement('iframe');f.title='Comanda térmica';f.style.cssText='position:fixed;left:-10000px;top:0;width:80mm;height:200mm;border:0';
- let timer;const clean=()=>{clearTimeout(timer);f.remove()};
- f.onload=()=>{try{f.contentWindow.addEventListener('afterprint',()=>{clean();resolve()},{once:true});f.contentWindow.focus();f.contentWindow.print();timer=setTimeout(()=>{clean();resolve()},60000)}catch(e){clean();reject(e)}};
+ let timer,done=false;const finish=err=>{if(done)return;done=true;clearTimeout(timer);f.remove();err?reject(err):resolve()};
+ timer=setTimeout(()=>finish(Error('Navegador não confirmou o término da impressão. Confira a impressora antes de reimprimir.')),90000);
+ f.onload=()=>{if(done)return;try{f.contentWindow.addEventListener('afterprint',()=>finish(),{once:true});f.contentWindow.focus();f.contentWindow.print()}catch(e){finish(e)}};
  f.srcdoc=receipt(o);document.body.appendChild(f);
 })}
-function status(m){const e=document.getElementById('ctStatus');if(e)e.textContent=m}
+function status(m){const e=document.getElementById('ctStatus');if(e)e.textContent=m;const p=document.getElementById('stationDispatchStatus');if(p)p.textContent=m;stationStatus()}
 async function exclusive(fn){
  if(!navigator.locks){status('Impressão automática requer Chrome atualizado.');return}
  return navigator.locks.request('caseirinho-thermal-dispatch',{ifAvailable:true},lock=>lock?fn():undefined);
@@ -131,15 +137,15 @@ async function exclusive(fn){
 async function tick(){
  if(busy||!logged()||(station&&remote===null))return;busy=true;
  try{await exclusive(async()=>{
- const s=read(KEY,initial());if(!s.enabled)return;
+ const s=read(KEY,initial());s.seen=s.seen||{};if(!s.enabled)return;
  const pending=Array.isArray(s.pending)?s.pending:[];
  const next=orders().filter(o=>id(o)&&((pending.includes(id(o))&&!['encaminhado','falha'].includes(s.seen[id(o)]))||(!s.seen[id(o)]&&!cancelled(o)&&created(o)>=s.since))).sort((a,b)=>created(a)-created(b))[0];
  if(!next)return;
  // Browser printing cannot confirm physical output. Record before dispatch to
  // prevent reloads / other tabs from automatically duplicating a receipt.
- s.seen[id(next)]='encaminhado';s.last=id(next);s.pending=pending.filter(k=>k!==id(next));save(s);announce();
+ s.seen[id(next)]='encaminhado';s.last=id(next);s.lastError='';s.pending=pending.filter(k=>k!==id(next));save(s);announce();
  status('Comanda encaminhada ao navegador. Confira a saída na POS-80.');
- try{await send(next)}catch(e){s.seen[id(next)]='falha';save(s);status('Falha: '+e.message+'. Use Reimprimir pedido.');s.enabled=false;save(s)}
+ try{await send(next);status('Pedido '+id(next)+' encaminhado. Confira a saída física.')}catch(e){s.seen[id(next)]='falha';s.lastError='Pedido '+id(next)+': '+e.message+' Use Reimprimir pedido.';s.enabled=false;save(s);status(s.lastError)}
  })}catch(e){status('Impressão pausada: '+e.message)}finally{busy=false}
 }
 function dialog(){
@@ -150,7 +156,7 @@ function dialog(){
  const s=read(KEY,initial());d.querySelector('#ctEnabled').checked=s.enabled;
  status(s.enabled?'Ativado neste navegador. Aguardando novos pedidos.':'Desativado. Faça o teste antes de ativar.');
  const select=d.querySelector('#ctOrder');orders().slice().sort((a,b)=>created(b)-created(a)).slice(0,100).forEach(o=>{const op=document.createElement('option');op.value=id(o);op.textContent=String(o.codigo||o.code||o.id)+' · '+String(o.cliente?.nome||'Cliente');select.appendChild(op)});
- d.querySelector('#ctEnabled').onchange=async ev=>{const checked=ev.target.checked;try{await exclusive(async()=>{const s=read(KEY,initial());s.enabled=checked;if(checked){s.since=Date.now();s.seen={};for(const o of orders())if(id(o))s.seen[id(o)]='anterior'}save(s);status(checked?'Ativado para novos pedidos.':'Desativado.')})}catch(e){ev.target.checked=false;status(e.message)}};
+ d.querySelector('#ctEnabled').onchange=async ev=>{const checked=ev.target.checked;try{await exclusive(async()=>{const s=read(KEY,initial());s.enabled=checked;if(checked&&!s.since){s.since=Date.now();s.seen=s.seen||{};for(const o of orders())if(id(o)&&!s.seen[id(o)])s.seen[id(o)]='anterior'}save(s);status(checked?'Ativado para novos pedidos.':'Desativado.')})}catch(e){ev.target.checked=false;status(e.message)}};
  const manual=async(o,b)=>{if(busy)return status('Aguarde a impressão em andamento.');busy=true;b.disabled=true;try{await exclusive(()=>send(o));status('Teste/comanda encaminhado. Confirme a saída na impressora.')}catch(e){status(e.message)}finally{busy=false;b.disabled=false}};
  d.querySelector('#ctSound').onclick=enableSound;
  d.querySelector('#ctToday').onclick=enqueueToday;
@@ -164,5 +170,5 @@ function mount(){
 }
 window.CaseirinhoThermal={receipt,paymentLabel,dialog,pullStation,isTest,dayOf,recoverTodayRows,enableSound};
 setInterval(()=>{mount();pullStation();tick()},2000);
-if(station){pullStation();document.getElementById('stationSettings').onclick=dialog;document.getElementById('stationSound')?.addEventListener('click',enableSound);}
+if(station){pullStation();stationStatus();document.getElementById('stationLogin')?.addEventListener('submit',stationLogin);document.getElementById('stationSettings').onclick=dialog;document.getElementById('stationSound')?.addEventListener('click',enableSound);}
 })();
