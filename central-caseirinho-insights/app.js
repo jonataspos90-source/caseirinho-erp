@@ -1970,6 +1970,15 @@ function fichaComponentRow(component={}){
  '<label>Quantidade<input type="number" min="0.000001" step="any" data-ficha-qty required value="'+esc(component.quantidade??1)+'"></label>'+
  '<label>Custo unitário manual (opcional)<input type="number" min="0.01" step=".01" data-ficha-manual placeholder="Automático" value="'+esc(component.custoUnitarioManual??'')+'"></label>'+
  '<button class="btn small" type="button" data-ficha-remove>✖ Remover</button>';
+ const refreshCost=()=>{
+  const p=fichaProducts().find(item=>s(item.id)===s(row.querySelector('[data-ficha-insumo]').value));
+  const manual=row.querySelector('[data-ficha-manual]'),qty=Number(row.querySelector('[data-ficha-qty]').value);
+  const automatic=Number(p?.unitCost),override=Number(manual.value),cost=override>0?override:automatic;
+  manual.placeholder=automatic>0?automatic.toFixed(2):'Sem custo';
+  row.querySelector('[data-ficha-cost-info]').textContent=cost>0?'Custo unitário: '+brl(cost)+' · Total: '+brl(cost*(qty||0))+' · '+(override>0?'Manual':'Automático'):'⚠️ Custo não disponível';
+ };
+ const info=document.createElement('small');info.dataset.fichaCostInfo='';info.style.gridColumn='1 / -1';info.style.fontWeight='600';row.appendChild(info);
+ row.addEventListener('input',refreshCost);row.addEventListener('change',refreshCost);refreshCost();
  return row;
 }
 function openFicha(productId='',fichaId=''){
