@@ -807,7 +807,7 @@ body{background:#edf3f9;color:var(--ink)}
  <div class="section-head"><div><h2>📋 Fichas Técnicas do ERP</h2><p>Consulte, cadastre ou altere fichas diretamente no mesmo cadastro usado pelo ERP Caseirinho.</p></div><div class="actions"><button class="btn primary" id="newFicha">➕ Nova ficha</button><button class="btn" id="refreshFichas">↻ Atualizar</button></div></div>
  <div id="fichaStatus" class="notice">O custo unitário é calculado a partir dos componentes e do rendimento. Insumo sem custo não gera margem presumida.</div>
  <div class="grid stats" id="fichasKpis"></div>
- <div class="toolbar"><input id="fichaSearch" type="search" placeholder="Buscar nome ou código do produto..."><select id="fichaFilter"><option value="all">Todos os produtos</option><option value="sem_ficha">⚠️ Produto acabado sem ficha</option><option value="incomplete">⚠️ Fichas com custo incompleto</option><option value="ok">✅ Custo calculado</option></select></div>
+ <div class="toolbar"><input id="fichaSearch" type="search" placeholder="Buscar nome ou código do produto..."><select id="fichaFilter"><option value="all">Somente produtos com ficha</option><option value="acabado">Produtos acabados</option><option value="subproduto">Subprodutos e recheios</option><option value="sazonal">Encomendas</option><option value="sem_ficha">Produção sem ficha</option><option value="incomplete">Custo incompleto</option><option value="ok">Custo calculado</option><option value="margem">Margem abaixo de 30%</option></select></div>
  <div id="fichasList"></div>
  </section>
  <section id="cashbacks" class="section">
@@ -1129,7 +1129,7 @@ body{background:#edf3f9;color:var(--ink)}
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261204-monitor131" defer></script>
+<script src="./app.js?v=20261204-fichas132" defer></script>
 <script src="./thermal-orders.js?v=20261204-monitor131" defer></script>
 <script src="./fiscal-sandbox.js?v=20261203-fiscal1" defer></script>
 <script src="./central-premium.js?v=20261201-fix106" defer></script>
