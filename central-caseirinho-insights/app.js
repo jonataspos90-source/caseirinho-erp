@@ -1112,7 +1112,7 @@ function orderButton(order){
  const code=esc(order.code);
  const credit=['ACEITO','ABERTO','PRONTO','ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(status)?'<button class="btn small '+(order.fiado?'gold':'')+'" type="button" data-ca-flag="'+code+'" data-active="'+Boolean(order.fiado)+'" aria-pressed="'+Boolean(order.fiado)+'">'+(order.fiado?'☑ Fiado':'☐ Marcar fiado')+'</button> '+(order.phone?'<button type="button" class="btn small" data-ca-phone="'+esc(order.phone)+'">💳 Extrato cliente</button> ':''):'';
  const first=credit+'<button class="btn small" type="button" data-action="viewOrder" data-order="'+code+'">📦 Ver itens</button> '+
- '<button class="btn small gold" type="button" data-action="pdfOrder" data-order="'+code+'">📄 PDF</button> '+
+ '<button class="btn small gold" type="button" data-action="pdfOrder" data-order="'+code+'">🖨 PDF 80 mm</button> '+
  (isMercadoPagoOrder(order)?'<button class="btn small" type="button" data-action="verifyOrderPayment" data-order="'+code+'">🔄 Conferir MP</button> ':'')+
  (isSeasonalOrder(order)?'<button class="btn small gold" type="button" data-action="openSeasonalReceipt" data-order="'+code+'">💰 Recebimentos da encomenda</button> ':!order.manualPayment&&order.paymentStatus!=='APROVADO'?'<button class="btn small" type="button" data-action="changePaymentMethod" data-order="'+code+'">💳 Alterar pagamento</button> ':'');
  if(rule?.completed||['ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(status))return first+'<span class="badge good">✅ Concluído</span> <button class="btn small" type="button" data-action="goReceivables">💳 Conta Cliente</button>';
@@ -1129,7 +1129,7 @@ function orderButton(order){
 function showOrder(code){
  const x=st.orders.find(v=>s(v.code)===s(code))||(window.__customerOrders||[]).find(v=>s(v.code)===s(code));
  if(!x)return toast('Pedido não localizado. Atualize os pedidos.',true);
- modal('🛒 Pedido '+x.code,orderDetailsHtml(x)+'<div class="toolbar"><button class="btn primary" data-action="pdfOrder" data-order="'+esc(x.code)+'">📄 Imprimir / salvar PDF</button><button class="btn gold" data-action="fulfillOrder" data-order="'+esc(x.code)+'">✅ Entrega / Cashback</button></div>');
+ modal('🛒 Pedido '+x.code,orderDetailsHtml(x)+'<div class="toolbar"><button class="btn primary" data-action="pdfOrder" data-order="'+esc(x.code)+'">🖨 Imprimir 80 mm</button><button class="btn" data-action="pdfOrderA4" data-order="'+esc(x.code)+'">📄 PDF A4</button><button class="btn gold" data-action="fulfillOrder" data-order="'+esc(x.code)+'">✅ Entrega / Cashback</button></div>');
 }
 async function showCustomerOrders(phone){
  const c=clientFor(phone);
@@ -1141,20 +1141,31 @@ async function showCustomerOrders(phone){
  modal('📦 Compras de '+s(c.name),' <p><b>'+window.__customerOrders.length+' pedido(s)</b> associado(s) a este WhatsApp.</p>'+table(['Data','Pedido','Total','Detalhes / PDF'],rows));
  }catch(err){modal('📦 Compras de '+s(c.name),'<div class="notice error">'+esc(err.message)+'</div>');}
 }
-function printDocument(title,html){
+function printDocument(title,html,thermal=false){
  const w=window.open('','_blank');
  if(!w){toast('O navegador bloqueou a janela. Habilite pop-ups para gerar o PDF.',true);return;}
- const styles='body{font-family:Arial,sans-serif;color:#263b2d;margin:25px;font-size:12px}header{padding:18px 0;border-bottom:3px solid #244936;margin-bottom:25px}h1{font-family:Georgia,serif;font-size:24px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:8px 6px;text-align:left;vertical-align:top}th{background:#f4f5f0}p{line-height:1.5}.badge{font-size:10px}footer{margin-top:35px;font-size:10px;color:#666}@media print{@page{size:A4;margin:13mm}button{display:none}}';
+ const styles=thermal?'*{box-sizing:border-box}html{color-scheme:light;background:#fff}body{width:72mm;max-width:100%;margin:0 auto;padding:2mm 1mm;font:600 13px/1.35 Arial,Helvetica,sans-serif;color:#000;background:#fff;overflow-wrap:anywhere}header{text-align:center;border-bottom:2px solid #000;padding:0 0 7px;margin:0 0 8px}h1{font:800 17px/1.15 Arial,Helvetica,sans-serif;margin:0 0 4px}h2{font-size:16px;margin:4px 0}p{margin:4px 0}header p,footer{font-size:11px;font-weight:600}footer{text-align:center;border-top:1px solid #000;padding-top:6px;margin-top:9px}.receipt-item{padding:6px 0;border-bottom:1px dashed #000;break-inside:avoid;page-break-inside:avoid}.receipt-name{font-size:13px;font-weight:700}.receipt-values{display:flex;justify-content:space-between;gap:4px;margin-top:2px;font-size:12px}.receipt-values span:last-child{font-weight:800;white-space:nowrap}.receipt-heading{margin:9px 0 0;padding:4px 0;border-top:1px solid #000;border-bottom:1px solid #000;font-weight:800}.receipt-sum{margin-top:8px;break-inside:avoid;page-break-inside:avoid}.receipt-line{display:flex;justify-content:space-between;gap:5px;margin:3px 0}.receipt-line b{white-space:nowrap}.receipt-total{border-top:2px solid #000;padding-top:5px;margin-top:5px;font-size:17px;font-weight:800}@media print{@page{size:auto;margin:0}html,body{background:#fff;color:#000}body{width:72mm;max-width:100%;margin:0 auto;padding:2mm 1mm}*{color:#000!important;text-shadow:none!important;box-shadow:none!important;opacity:1!important}button{display:none}}':'body{font-family:Arial,sans-serif;color:#263b2d;margin:25px;font-size:12px}header{padding:18px 0;border-bottom:3px solid #244936;margin-bottom:25px}h1{font-family:Georgia,serif;font-size:24px}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:8px 6px;text-align:left;vertical-align:top}th{background:#f4f5f0}p{line-height:1.5}.badge{font-size:10px}footer{margin-top:35px;font-size:10px;color:#666}@media print{@page{size:A4;margin:13mm}button{display:none}}';
  const page='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+styles+'</style></head><body>'+
- '<header><h1>🍝 Caseirinho Massas Artesanais</h1><h2>'+esc(title)+'</h2><p>Gerado em '+dt(new Date())+' • Central Insights</p></header>'+html+
+ '<header><h1>'+(thermal?'Caseirinho Massas Artesanais':'🍝 Caseirinho Massas Artesanais')+'</h1><h2>'+esc(title)+'</h2><p>Gerado em '+dt(new Date())+' • Central Insights</p></header>'+html+
  '<footer>Uso interno e atendimento. Informações obtidas dos registros do Caseirinho no momento da consulta.</footer></body></html>';
  w.document.open();w.document.write(page);w.document.close();
  w.focus();setTimeout(()=>{try{w.print();}catch(_){toast('Abra o menu da nova aba e escolha Imprimir → Salvar como PDF.',true)}},450);
 }
-function pdfOrder(code){
+function thermalOrderDetailsHtml(order){
+ const items=Array.isArray(order.items)?order.items:[];
+ const lines=items.map(x=>'<div class="receipt-item"><div class="receipt-name">'+esc(x.name||x.code||'Produto')+'</div><div class="receipt-values"><span>Qtd: '+esc(n(x.quantity))+'</span><span>Un: '+esc(brl(x.unitPrice))+'</span><span>'+esc(brl(x.total))+'</span></div></div>').join('');
+ const amounts=[['Subtotal',order.subtotal],['Frete',order.freight],['Desconto promocional informado',order.discount],['Total do pedido',order.total]];
+ return '<p><b>Pedido #'+esc(order.code||'—')+'</b> · '+esc(dt(order.created_at))+'</p>'+
+ '<p><b>Cliente:</b> '+esc(order.name||'Não informado')+'<br><b>WhatsApp:</b> '+esc(tel(order.phone))+
+ '<br><b>Status:</b> '+esc(order.status||'—')+'<br><b>Integração:</b> '+esc(order.integration_status||'—')+
+ '<br><b>Pagamento:</b> '+esc(order.payment||'Não informado')+'<br><b>Modalidade:</b> '+esc(order.modality||'—')+'</p>'+
+ '<div class="receipt-heading">PRODUTOS</div>'+(lines||'<p>Itens não informados.</p>')+
+ '<div class="receipt-sum">'+amounts.map(([label,value],i)=>'<div class="receipt-line'+(i===3?' receipt-total':'')+'"><span>'+esc(label)+'</span><b>'+esc(brl(value))+'</b></div>').join('')+'</div>';
+}
+function pdfOrder(code,thermal=true){
  const x=st.orders.find(v=>s(v.code)===s(code))||(window.__customerOrders||[]).find(v=>s(v.code)===s(code));
  if(!x)return toast('Pedido não localizado.',true);
- printDocument('Comprovante do Pedido '+s(x.code),orderDetailsHtml(x));
+ printDocument('Comprovante do Pedido '+s(x.code),thermal?thermalOrderDetailsHtml(x):orderDetailsHtml(x),thermal);
 }
 function pdfReport(type){
  if(type==='contacts'){
@@ -3177,6 +3188,7 @@ function bind(){
  if(type==='releaseOrderCashback')return releaseOrderCashback(b.dataset.order);
  if(type==='completeOrder')return confirmOrderComplete(b.dataset.order);
  if(type==='pdfOrder')return pdfOrder(b.dataset.order);
+ if(type==='pdfOrderA4')return pdfOrder(b.dataset.order,false);
  if(type==='goStockSales'){hideModal();nav('sales');return;}
   if(type==='editProduct')return editProduct(b.dataset.product);
   if(type==='descriptionProduct')return editProductDescription(b.dataset.product);
