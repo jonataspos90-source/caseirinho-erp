@@ -904,7 +904,7 @@ hr{border-top:1px dashed #cbd5e1}
 
     <section id="custoPrecoVenda" class="page hidden">
 <div class="topbar"><div><h1>💰 Custo × Preço de Venda</h1><div class="subtitle">Simule a margem sobre o preço de venda. Nenhum preço será alterado sem clicar em Aplicar.</div></div></div>
-<div class="panel"><div class="panel-head"><h2>Simulador de precificação</h2></div><div class="panel-body"><div class="grid">
+<div class="panel" id="cpFichaLista"><div class="panel-head"><div><h2>Rentabilidade por ficha técnica</h2><div class="subtitle">Custo da receita atual × último custo de produção × preço de venda. Sem alteração de preço.</div></div><div class="actions"><button class="btn secondary" type="button" id="cpListaAtualizar">Atualizar</button><button class="btn secondary" type="button" id="cpListaExportar">Exportar CSV</button></div></div><div class="panel-body"><div class="cards" id="cpListaCards"></div><div class="grid" style="margin-top:14px"><div class="field w6"><label>Buscar produto ou código</label><input id="cpListaBusca" placeholder="Ex.: Salpicão, 2 kg"></div><div class="field"><label>Tipo de produto</label><select id="cpListaTipo"><option value="todos">Todos com ficha</option><option value="sazonal">Encomendas</option><option value="regular">Demais produtos</option></select></div><div class="field"><label>Situação</label><select id="cpListaStatus"><option value="todos">Todas</option><option value="pendente">Sem custo real / pendente</option><option value="baixo">Margem abaixo da meta</option><option value="negativo">Margem negativa</option><option value="sem">Sem preço</option></select></div></div><p class="subtitle">Custo real = último apontamento de produção válido. Sem apontamento, a margem usa o custo da ficha como referência, não como custo real. A margem é bruta, antes de despesas não previstas.</p><div class="table-wrap"><table><thead><tr><th>Produto</th><th>Apresentação / rendimento</th><th>Custo da ficha</th><th>Último custo real</th><th>Preço venda</th><th>Lucro bruto</th><th>Margem bruta</th><th>Fonte / situação</th><th>Detalhes</th></tr></thead><tbody id="cpListaTabela"></tbody></table></div><div id="cpListaDetalhe" hidden style="margin-top:14px"></div></div></div><div class="panel"><div class="panel-head"><h2>Simulador de precificação</h2></div><div class="panel-body"><div class="grid">
 <div class="field w12"><label>Produto (opcional)</label><input id="cpBusca" placeholder="Pesquise por nome ou código" autocomplete="off"><select id="cpProduto"><option value="">Simulação sem vínculo com produto</option></select></div>
 <div class="field w6"><label>Custo unitário (R$)</label><input id="cpCusto" type="number" step="0.0001" min="0" value="0"></div>
 <div class="field w6"><label>Margem desejada (%)</label><input id="cpMargem" type="number" step="0.01" min="0" max="99.99" value="30"></div>
@@ -2264,6 +2264,63 @@ function imprimirSimulacaoRendimento(){
 
 
 
+<script id="cp-rentabilidade-fichas-20261204">
+(function(){
+'use strict';
+const el=id=>document.getElementById(id);
+const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const currency=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const number=v=>Number(v).toLocaleString('pt-BR',{maximumFractionDigits:3});
+function products(){return new Map((db.produtos||[]).map(p=>[String(p.id),p]))}
+function build(){
+ const pp=products(), ff=new Map(), ap=new Map();
+ (db.fichas||[]).filter(f=>norm(f.status)!=='inativo').forEach(f=>{if(!ff.has(String(f.produtoId)))ff.set(String(f.produtoId),f)});
+ (db.producoes||[]).filter(a=>!['estornado','cancelado','inativo'].includes(norm(a.status))&&Number(a.custoUnitario)>0).sort((a,b)=>String(b.data||'').concat(b.criadoEm||'').localeCompare(String(a.data||'').concat(a.criadoEm||''))).forEach(a=>{if(!ap.has(String(a.produtoId)))ap.set(String(a.produtoId),a)});
+ function recipe(f,stack=[]){
+  if(!f||!Number(f.rendimento)||stack.includes(String(f.produtoId)))return {cost:0,missing:true,estimated:false};
+  let total=Math.max(0,Number(f.custoAdicional)||0),missing=false,estimated=f.rendimentoValidado===false;
+  for(const cp of f.componentes||[]){
+   const p=pp.get(String(cp.produtoId));let v=0;
+   if(cp.custoUnitarioManual!=null){v=Number(cp.custoUnitarioManual);estimated=true}
+   else if(ff.has(String(cp.produtoId))){const sub=recipe(ff.get(String(cp.produtoId)),stack.concat(String(f.produtoId)));v=sub.cost;missing=missing||sub.missing;estimated=estimated||sub.estimated}
+   else if(p){v=Number(ultimoCusto(p.id))||0;estimated=estimated||Boolean(p.custoReferenciaMercado&&!(Number(p.custoMedioAtual)>0));if(!(v>0))missing=true}
+   else missing=true;
+   total+=(Number(cp.quantidade)||0)*v;
+  }
+  if(!(f.componentes||[]).length)missing=true;
+  return {cost:total/Number(f.rendimento),missing,estimated};
+ }
+ return Array.from(ff).map(([id,f])=>{
+  const p=pp.get(id);if(!p)return null;
+  const t=recipe(f),last=ap.get(id),real=last?Number(last.custoUnitario):null,price=Number(p.precoVenda)||Number(p.ecommerce?.precoEcommerce)||0;
+  const basis=real??(!t.missing?t.cost:null),profit=price>0&&basis!=null?price-basis:null,margin=profit!=null?profit/price*100:null;
+  return {p,f,t,real,last,price,profit,margin,basis,sazonal:!!(p.produtoSazonalExclusivo||id.startsWith('season-item-')),target:Number(p.margem)||30};
+ }).filter(Boolean).sort((a,b)=>String(a.p.nome).localeCompare(String(b.p.nome),'pt-BR'));
+}
+function filtered(){
+ const term=norm(el('cpListaBusca').value),type=el('cpListaTipo').value,status=el('cpListaStatus').value;
+ return build().filter(r=>(!term||norm(r.p.nome+' '+r.p.codigo).includes(term))&&(type==='todos'||(type==='sazonal')===r.sazonal)&&(status==='todos'||status==='pendente'&&(r.real==null||r.t.missing)||status==='baixo'&&r.margin!=null&&r.margin<r.target||status==='negativo'&&r.margin!=null&&r.margin<0||status==='sem'&&!r.price));
+}
+function status(r){return r.real!=null?'Apontamento '+String(r.last.data||'').slice(0,10):r.t.missing?'Custo incompleto':r.t.estimated?'Estimativa / validar':'Custo da ficha';}
+function peso(r){return r.f.pesoLiquidoGramas?number(r.f.pesoLiquidoGramas)+' g':number(r.f.rendimento)+' '+r.f.unidade}
+function render(){
+ const rows=filtered(),com=rows.filter(x=>x.margin!=null),avg=com.length?com.reduce((s,x)=>s+x.margin,0)/com.length:null;
+ el('cpListaCards').innerHTML=[['Produtos com ficha',rows.length],['Com custo real',rows.filter(x=>x.real!=null).length],['Margem média simples',avg==null?'—':number(avg)+'%'],['Abaixo da meta',rows.filter(x=>x.margin!=null&&x.margin<x.target).length]].map(([l,v])=>'<div class="card kpi"><div class="label">'+esc(l)+'</div><div class="value">'+esc(v)+'</div></div>').join('');
+ el('cpListaTabela').innerHTML=rows.map(r=>'<tr><td><b>'+esc(r.p.nome)+'</b><br><small>'+esc(r.p.codigo)+(r.sazonal?' · Encomenda':'')+'</small></td><td>'+esc(peso(r))+'</td><td>'+currency(r.t.cost)+(r.t.missing?' *':'')+'</td><td>'+currency(r.real)+'</td><td>'+currency(r.price||null)+'</td><td>'+currency(r.profit)+'</td><td class="'+(r.margin==null?'':r.margin<r.target?'margin-low':'margin-ok')+'">'+(r.margin==null?'—':number(r.margin)+'%')+'</td><td>'+esc(status(r))+'</td><td><button type="button" class="btn secondary cp-detalhe" data-ficha="'+esc(r.f.id)+'">Ver receita</button></td></tr>').join('')||'<tr><td colspan="9" class="empty">Nenhuma ficha encontrada.</td></tr>';
+}
+function detail(id){
+ const r=build().find(x=>String(x.f.id)===id);if(!r)return;
+ const pp=products(),box=el('cpListaDetalhe');
+ box.hidden=false;
+ box.innerHTML='<div class="card"><div class="actions" style="justify-content:space-between"><h2>'+esc(r.p.nome)+'</h2><button type="button" class="btn secondary" id="cpListaFechar">Fechar</button></div><p>Rendimento: '+esc(peso(r))+' · Custo da ficha: '+currency(r.t.cost)+'</p><div class="table-wrap"><table><thead><tr><th>Componente</th><th>Quantidade</th><th>Custo unitário de cadastro</th><th>Custo na ficha</th></tr></thead><tbody>'+r.f.componentes.map(cp=>{const p=pp.get(String(cp.produtoId)),u=String(p?.unidade||''),q=Number(cp.quantidade)||0,v=cp.custoUnitarioManual??custoProduto(cp.produtoId);let display=u==='KG'?number(q*1000)+' g':u==='L'?number(q*1000)+' ml':number(q)+' '+u;return '<tr><td>'+esc(p?.nome||cp.produtoId)+'</td><td>'+esc(display)+'</td><td>'+currency(v)+'</td><td>'+currency(q*v)+'</td></tr>'}).join('')+'</tbody></table></div><h3>Observações / modo de preparo</h3><p style="white-space:pre-wrap">'+esc(r.f.obs||r.f.modoPreparo||'Não cadastrado')+'</p></div>';
+ el('cpListaFechar').onclick=()=>{box.hidden=true};box.scrollIntoView({block:'nearest'});
+}
+function exportCSV(){const rows=filtered(),quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"', decimal=v=>v==null?'':Number(v).toFixed(2).replace('.',',');const csv=[['Produto','Rendimento','Custo ficha','Custo real','Venda','Lucro bruto','Margem %','Situação'],...rows.map(r=>[r.p.nome,peso(r),decimal(r.t.cost),decimal(r.real),decimal(r.price),decimal(r.profit),decimal(r.margin),status(r)])].map(a=>a.map(quote).join(';')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='rentabilidade-fichas.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function init(){if(!el('cpFichaLista'))return;['cpListaBusca','cpListaTipo','cpListaStatus'].forEach(id=>el(id).addEventListener(id==='cpListaBusca'?'input':'change',render));el('cpListaAtualizar').onclick=render;el('cpListaExportar').onclick=exportCSV;el('cpListaTabela').addEventListener('click',e=>{const b=e.target.closest('.cp-detalhe');if(b)detail(b.dataset.ficha)});document.addEventListener('click',e=>{if(e.target.closest('[data-page="custoPrecoVenda"]'))setTimeout(render,0)});if(!el('custoPrecoVenda').classList.contains('hidden'))render();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
 </body><!-- JOHN ERP V8.6.2 HOTFIX: preserve ecommerce price on product metadata edits -->
 </html>`);w.document.close();w.focus();w.print();
 }
