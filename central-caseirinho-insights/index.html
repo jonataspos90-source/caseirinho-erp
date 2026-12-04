@@ -293,7 +293,7 @@ body{background:#edf3f9;color:var(--ink)}
  <button type="button" data-view="ranking"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 1v5m-5 3h10m-8-3h6"/></svg> Ranking</button>
  <button type="button" data-view="requests"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg> Solicitações <span id="requestCount" class="num" hidden>0</span></button>
  <button type="button" data-view="receivables"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 10h18M7 15h4"/></svg> Conta Cliente / Recebimentos</button>
- <span class="nav-group-title">PRODUTOS & CAMPANHAS</span>
+ <span class="nav-group-title">PRODUTOS & CAMPANHAS</span><button type="button" data-view="productRegister">📦 Cadastro de Produtos</button>
  <button type="button" data-view="products"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h9l9 9-9 9-9-9V3ZM8 8h.01"/></svg> Produtos e preços</button>
  <button type="button" data-view="menu"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v7m3-7v7m3-7v7a3 3 0 0 1-6 0m3 3v8M19 3c-4 4-4 9 0 10v8"/></svg> Cardápio</button>
  <button type="button" data-view="merch"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C3 8 5 0 10 4l2 4c9 0 7-8 2-4l-2 4Z"/></svg> Grades e Packs</button>
@@ -301,7 +301,7 @@ body{background:#edf3f9;color:var(--ink)}
  <button type="button" data-view="cashbacks"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21 3 12a5 5 0 0 1 9-6 5 5 0 0 1 9 6l-9 9Z"/></svg> Cashback Clientes</button>
  <button type="button" data-view="blackfriday"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2c2 6-1 7-1 10 2-2 4-3 5-6 4 5 5 9 2 13-3 4-11 4-14-1-3-5 1-9 3-11-1 4 1 5 2 5-1-5 2-7 3-10Z"/></svg> Black Friday</button>
  <button type="button" data-view="sazonais"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3zM7 3v4m10-4v4M3 10h18m-14 4h4m-4 3h8"/></svg> Encomendas Sazonais</button>
- <span class="nav-group-title">PRODUÇÃO & ESTOQUE</span>
+ <span class="nav-group-title">PRODUÇÃO & ESTOQUE</span><button type="button" data-view="productionRegister">🏭 Apontamento de Produção</button>
  <button type="button" data-view="fichas"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v17H5zM9 4V2h6v2M8 10h8m-8 4h8m-8 4h5"/></svg> Fichas Técnicas</button>
  <button type="button" data-view="sales"><svg class="nav-symbol" aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M4 17l6-7 4 4 7-9m-5 0h5v5"/></svg> Vendas & Estoque</button>
  <span class="nav-group-title">FISCAL</span>
@@ -803,6 +803,8 @@ body{background:#edf3f9;color:var(--ink)}
  </article>
 </div>
 </section>
+<section id="productRegister" class="section"><div class="card"><div class="section-head"><div><h2>Cadastro de Produtos</h2><p>Cadastro integral do ERP, inclusive insumos não publicados.</p></div><button class="btn primary" type="button" id="prReload">Atualizar</button></div><div class="toolbar"><input id="prSearch" placeholder="Buscar nome, código, GTIN ou NCM"><select id="prType"><option value="">Todos os tipos</option><option>Produto acabado</option><option>Revenda</option><option>MP</option><option>Subproduto</option><option>Embalagem</option></select><button type="button" class="btn" data-view="products">Cadastro comercial / preços</button><button type="button" class="btn" data-view="fiscalSandbox">Parametrização fiscal</button></div><div id="prResults"></div></div></section>
+<section id="productionRegister" class="section"><div class="card"><div class="section-head"><div><h2>Apontamento de Produção</h2><p>Planejamento de consumo e consulta dos apontamentos do ERP.</p></div><button type="button" class="btn primary" id="prodReload">Atualizar</button></div><div id="prodForm"></div><h3>Histórico de apontamentos</h3><div id="prodHistory"></div></div></section>
 <section id="fichas" class="section">
  <div class="section-head"><div><h2>📋 Fichas Técnicas do ERP</h2><p>Consulte, cadastre ou altere fichas diretamente no mesmo cadastro usado pelo ERP Caseirinho.</p></div><div class="actions"><button class="btn primary" id="newFicha">➕ Nova ficha</button><button class="btn" id="refreshFichas">↻ Atualizar</button></div></div>
  <div id="fichaStatus" class="notice">O custo unitário é calculado a partir dos componentes e do rendimento. Insumo sem custo não gera margem presumida.</div>
@@ -1129,7 +1131,7 @@ body{background:#edf3f9;color:var(--ink)}
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261204-fichas135" defer></script>
+<script src="./app.js?v=20261204-modulos138" defer></script><script src="./erp-production-register.js?v=20261204-modulos138" defer></script>
 <script src="./thermal-orders.js?v=20261204-monitor131" defer></script>
 <script src="./fiscal-sandbox.js?v=20261204-fiscal2" defer></script>
 <script src="./central-premium.js?v=20261201-fix106" defer></script>
