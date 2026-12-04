@@ -673,7 +673,12 @@ function csv(){
  const link=document.createElement('a');link.href=url;link.download='caseirinho-contatos-'+new Date().toISOString().slice(0,10)+'.csv';link.click();URL.revokeObjectURL(url);
 }
 
+let productCostsPending=false,productCostsAt=0;
 function renderProducts(){
+ if(st.view==='products'&&st.token&&!productCostsPending&&Date.now()-productCostsAt>120000){productCostsPending=true;productCostsAt=Date.now();api('fichas').then(result=>{st.fichasData=result;if(st.view==='products')renderProducts()}).catch(()=>{}).finally(()=>{productCostsPending=false})}
+ const costMap=new Map(fichaProducts().map(p=>[s(p.id),p]));
+ function costLine(x){const p=costMap.get(s(x.id));if(!p)return '';const cost=p.hasFicha?(p.costStatus==='CUSTO_CALCULADO'?Number(p.unitCost):null):Number(p.baseCost)||null,price=Number(x.price)||0;return '<p class="muted">'+esc((p.types||[]).join(', '))+' · '+(cost==null?'Custo pendente':('Custo: <b>'+brl(cost)+'</b>'+(price>0?' · Margem: <b>'+((price-cost)/price*100).toFixed(1).replace('.',',')+'%</b>':'')))+'</p>'}
+
  window.CaseirinhoCategoryManager?.render?.();
  const q=s(E('productSearch')?.value).toLowerCase().trim(),select=E('productCategory'),prev=select.value,filter=E('productStatus')?.value||'all';
  const cats=[...new Set(st.catalog.map(x=>x.category))].sort((a,b)=>s(a).localeCompare(s(b),'pt-BR'));
@@ -688,7 +693,7 @@ function renderProducts(){
  E('productsList').innerHTML='<div class="product-card-grid">'+selected.map(x=>
  '<article class="product-card"><div><div class="product-photo">'+(x.image?'<img src="'+esc(x.image)+'" alt="Foto de '+esc(x.name)+'" loading="lazy">':'<span>📷 Sem foto</span>')+'</div><span class="badge light">'+esc(x.category)+'</span> '+(x.active===false?'<span class="badge warn">⛔ INATIVO — oculto na loja</span>':x.availableForSale===false?'<span class="badge warn">🚫 INDISPONÍVEL — visível, sem compra</span>':'<span class="badge good">✅ À venda</span>')+' '+(x.promotionActive?'<span class="badge warn">Promoção ativa</span>':'')+
  '<h3>'+esc(x.name)+'</h3><small class="muted">'+esc(x.variation||x.availability||'')+'</small>'+(x.erpName&&x.erpName!==x.name?'<p class="muted" style="margin:4px 0">ERP: '+esc(x.erpName)+'</p>':'')+'</div>'+
- '<div class="price-row"><b>'+brl(x.price)+'</b><span>Pedido mín: '+n(x.minimum)+' · máx: '+(n(x.maximum)||'Sem limite')+'</span></div>'+
+ '<div class="price-row"><b>'+brl(x.price)+'</b><span>Pedido mín: '+n(x.minimum)+' · máx: '+(n(x.maximum)||'Sem limite')+'</span></div>'+costLine(x)+
   '<p class="muted" style="margin:5px 0 7px">📦 Estoque ERP — mínimo: <b>'+qtyBR(x.stockMinimum)+'</b> · máximo: <b>'+qtyBR(x.stockMaximum)+'</b></p>'+
   '<p class="product-description-preview" title="Descrição comercial da loja">'+(x.description?esc(x.description):'<em>Sem descrição comercial</em>')+'</p>'+
  '<button class="btn primary" type="button" data-action="editProduct" data-product="'+esc(x.id)+'">✏️ Preço / Situação</button>'+
@@ -728,6 +733,7 @@ function openCreateProduct(){
  '<label for="newProductShort" class="form-label">Nome comercial (opcional)</label><input id="newProductShort" name="shortName" maxlength="160" placeholder="Como aparecerá na vitrine">'+
  '<div class="form-grid"><div><label for="newProductCategory" class="form-label">Categoria *</label><select id="newProductCategory" name="categoryId" required><option value="">Selecione…</option>'+categoryOptions()+'</select></div>'+
  '<div><label for="newProductUnit" class="form-label">Unidade *</label><select id="newProductUnit" name="unit"><option value="UN">Unidade (UN)</option><option value="KG">Quilograma (KG)</option><option value="G">Grama (G)</option><option value="PCT">Pacote (PCT)</option><option value="CX">Caixa (CX)</option><option value="L">Litro (L)</option><option value="ML">Mililitro (ML)</option></select></div></div>'+
+ '<label>Classificação do produto *</label><select name="productType" required><option value="">Selecione…</option><option value="Produto acabado">Produto acabado — produção própria</option><option value="Revenda">Revenda — comprado pronto</option></select>'+
  '<label for="newProductDescription" class="form-label">Descrição para o cliente</label><textarea id="newProductDescription" name="description" rows="3" maxlength="1200" placeholder="Ingredientes, recheio, peso aproximado, modo de preparo…"></textarea>'+
  '<div class="form-grid"><div><label class="form-label" for="newProductPrice">Preço de venda (R$) *</label><input id="newProductPrice" name="price" inputmode="decimal" type="number" min=".01" step=".01" required placeholder="29,99"></div><div><label class="form-label" for="newProductCost">Custo estimado (R$) — opcional</label><input id="newProductCost" name="cost" inputmode="decimal" type="number" min="0" step=".01" value="0"></div></div>'+
  '<div class="form-grid"><div><label class="form-label" for="newProductMinimum">Quantidade mínima</label><input id="newProductMinimum" name="minimum" type="number" min=".01" step=".01" value="1" required></div><div><label class="form-label" for="newProductMaximum">Quantidade máxima (0 = sem limite)</label><input id="newProductMaximum" name="maximum" type="number" min="0" step=".01" value="0" required></div></div>'+
@@ -778,7 +784,7 @@ async function saveNewProduct(event){
   const images=await photosPayload(E('newProductPhotos'));
   if(publish&&!images.length)throw Error('Selecione ao menos uma foto para publicar na loja.');
   const payload={name:s(fd.get('name')),shortName:s(fd.get('shortName')),description:s(fd.get('description')),
-   categoryId:s(fd.get('categoryId')),unit:s(fd.get('unit')),price:Number(fd.get('price')),cost:Number(fd.get('cost')||0),
+   categoryId:s(fd.get('categoryId')),unit:s(fd.get('unit')),productType:s(fd.get('productType')),price:Number(fd.get('price')),cost:Number(fd.get('cost')||0),
    minimum:Number(fd.get('minimum')),maximum:Number(fd.get('maximum')),availability:s(fd.get('availability')),
    leadDays:Number(fd.get('leadDays')||0),featured:fd.get('featured')==='on',newItem:fd.get('newItem')==='on',publish,images};
   if(!window.confirm('Confirmar cadastro de '+payload.name+' por '+brl(payload.price)+'? '+(publish?'O produto será publicado no e-commerce.':'Será salvo apenas como rascunho.')))return;
