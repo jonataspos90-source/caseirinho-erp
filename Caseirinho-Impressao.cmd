@@ -1,7 +1,7 @@
 @echo off
 setlocal
 title Caseirinho - Impressao automatica
-echo CASEIRINHO - INICIALIZADOR DE IMPRESSAO V3
+echo CASEIRINHO - INICIALIZADOR DE IMPRESSAO V4
 echo Salve seus trabalhos antes de fechar o Chrome.
 echo Este atalho nao encerra programas automaticamente.
 :checkChrome
@@ -25,6 +25,6 @@ if not exist "%CASEIRINHO_CHROME%" (
  pause
  exit /b 1
 )
-echo Iniciando Monitor com impressao automatica...
-start "" "%CASEIRINHO_CHROME%" --profile-directory=Default --kiosk-printing --app="https://jonataspos90-source.github.io/caseirinho-erp/terminal-impressao.html"
+echo Iniciando Central Caseirinho com impressao automatica...
+start "" "%CASEIRINHO_CHROME%" --profile-directory=Default --kiosk-printing --app="https://jonataspos90-source.github.io/caseirinho-erp/central-caseirinho-insights/"
 endlocal
