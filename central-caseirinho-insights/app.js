@@ -1922,7 +1922,7 @@ async function loadFichas(){
  E('fichaStatus').className='notice';E('fichaStatus').textContent='Consultando fichas técnicas e custos no ERP…';
  try{
   const result=await api('fichas');st.fichasData=result;
-  E('fichaStatus').textContent='Fichas sincronizadas com o ERP. Custo estimado pelos insumos atuais; não representa custo contábil histórico.';
+  E('fichaStatus').textContent='Somente receitas de produção própria e subprodutos. Margem sobre custo da ficha; custo real = último apontamento válido. Preço do cardápio, quando cadastrado. Receitas piloto exigem pesagem.';
   renderFichas();
  }catch(err){E('fichaStatus').className='notice error';E('fichaStatus').textContent='Falha ao consultar fichas: '+err.message;}
 }
@@ -1935,27 +1935,28 @@ function fichaWarning(p){
  return '<span class="badge warn">⚠️ Ficha/custo incompleto</span>';
 }
 function isFinishedProduct(p){return (p.types||[]).some(t=>s(t).toLowerCase().includes('produto acabado'))}
+function fichaEligible(p){return (p.types||[]).some(t=>['produto acabado','subproduto'].includes(s(t).trim().toLowerCase()))}
+function fichaSalePrice(p){const catalog=st.catalog.find(x=>s(x.id)===s(p.id));return Number(p.salePrice)||Number(catalog?.price)||0}
 function renderFichas(){
  if(!st.fichasData)return;
- const products=fichaProducts(),fichas=st.fichasData.fichas||[],missing=products.filter(p=>isFinishedProduct(p)&&p.costStatus==='SEM_FICHA_TECNICA');
- const incomplete=products.filter(p=>p.hasFicha&&p.costStatus!=='CUSTO_CALCULADO');
+ const products=fichaProducts().filter(p=>fichaEligible(p)&&p.active!==false),fichas=products.filter(p=>p.hasFicha),missing=products.filter(p=>!p.hasFicha),incomplete=fichas.filter(p=>p.costStatus!=='CUSTO_CALCULADO');
+ const sold=fichas.filter(p=>fichaSalePrice(p)>0&&Number(p.unitCost)>0&&p.costStatus==='CUSTO_CALCULADO');
  E('fichasKpis').innerHTML=[
-  statsCard('📋','Fichas cadastradas',fichas.length,'Existentes no ERP'),
-  statsCard('⚠️','Acabados sem ficha',missing.length,'Atenção ao custo dos produtos vendidos'),
-  statsCard('🧮','Custo incompleto',incomplete.length,'Falta de rendimento, insumos ou custo'),
-  statsCard('✅','Custo calculado',products.filter(p=>p.costStatus==='CUSTO_CALCULADO').length,'Custo atual por unidade')
+  statsCard('📋','Produtos com ficha',fichas.length,'Produção própria e subprodutos'),
+  statsCard('⚠️','Produção sem ficha',missing.length,'Produtos que precisam de receita'),
+  statsCard('🧮','Custo incompleto',incomplete.length,'Insumo ou rendimento pendente'),
+  statsCard('✅','Custo calculado',fichas.filter(p=>p.costStatus==='CUSTO_CALCULADO').length,'Custo atual por apresentação')
  ].join('');
  const q=s(E('fichaSearch').value).trim().toLowerCase(),filter=E('fichaFilter').value;
- const list=products.filter(p=>(s(p.name)+' '+s(p.code)).toLowerCase().includes(q)&&(filter==='all'||filter==='sem_ficha'&&isFinishedProduct(p)&&p.costStatus==='SEM_FICHA_TECNICA'||filter==='incomplete'&&p.hasFicha&&p.costStatus!=='CUSTO_CALCULADO'||filter==='ok'&&p.costStatus==='CUSTO_CALCULADO'));
- E('fichasList').innerHTML=list.length?'<div class="mobile-list">'+list.map(p=>{
-  const existing=fichaFor(p.id);
-  return '<article class="mobile-record"><div class="mobile-record-head"><b>'+esc(p.name)+'</b>'+fichaWarning(p)+'</div><p>'+esc(p.code)+' · '+esc(p.unit)+' · '+esc((p.types||[]).join(', '))+'</p>'+
-   (p.hasFicha&&p.warnings?.length?'<p class="muted">'+esc(p.warnings.join(' · '))+'</p>':'')+
-   '<div class="record-actions"><button type="button" class="btn small primary" data-ficha-edit="'+esc(p.id)+'">'+(existing?'✏️ Editar ficha':'➕ Cadastrar ficha')+'</button>'+(existing?'<button type="button" class="btn small" data-ficha-print="'+esc(p.id)+'">🖨️ Imprimir 80 mm</button>':'')+'</div></article>';
- }).join('')+'</div>':cellEmpty('Nenhum produto encontrado neste filtro.');
+ const list=products.filter(p=>(s(p.name)+' '+s(p.code)).toLowerCase().includes(q)&&(filter==='all'&&p.hasFicha||filter==='sem_ficha'&&!p.hasFicha||filter==='incomplete'&&p.hasFicha&&p.costStatus!=='CUSTO_CALCULADO'||filter==='ok'&&p.costStatus==='CUSTO_CALCULADO'||filter==='sazonal'&&p.hasFicha&&(p.seasonal||s(p.id).startsWith('season-item-'))||filter==='subproduto'&&p.hasFicha&&!isFinishedProduct(p)||filter==='acabado'&&p.hasFicha&&isFinishedProduct(p)||filter==='margem'&&sold.includes(p)&&((fichaSalePrice(p)-Number(p.unitCost))/fichaSalePrice(p)*100)<30));
+ E('fichasList').innerHTML=list.length?'<div class="table-wrap" style="overflow:auto"><table style="width:100%;min-width:850px"><thead><tr><th>Produto / ficha</th><th>Rendimento</th><th>Custo ficha</th><th>Custo real</th><th>Venda</th><th>Resultado bruto</th><th>Margem</th><th>Ações</th></tr></thead><tbody>'+list.map(p=>{
+  const f=fichaFor(p.id),price=fichaSalePrice(p),cost=p.costStatus==='CUSTO_CALCULADO'?Number(p.unitCost):null,actual=Number(p.actualCost)>0?Number(p.actualCost):null,profit=price>0&&cost!=null?price-cost:null,margin=profit==null?null:profit/price*100;
+  const y=f?.weightGrams?Number(f.weightGrams).toLocaleString('pt-BR')+' g':f?Number(f.yield).toLocaleString('pt-BR')+' '+s(f.unit):'—';
+  return '<tr><td><b>'+esc(p.name)+'</b><br><small>'+esc(p.code)+' · '+esc((p.types||[]).join(', '))+(p.seasonal||s(p.id).startsWith('season-item-')?' · Encomenda':'')+'</small>'+(p.warnings?.length?'<br><small>'+esc(p.warnings.join(' · '))+'</small>':'')+(f?.yieldValidated===false?'<br><small>Receita piloto</small>':'')+'</td><td>'+esc(y)+'</td><td>'+ (cost==null?'—':brl(cost))+'</td><td>'+(actual==null?'—':brl(actual)+'<br><small>'+esc(s(p.actualCostDate).slice(0,10))+'</small>')+'</td><td>'+(price>0?brl(price):'—')+'</td><td>'+(profit==null?'—':brl(profit))+'</td><td>'+(margin==null?'—':'<span class="badge '+(margin<30?'warn':'good')+'">'+margin.toFixed(1).replace('.',',')+'%</span>')+'</td><td><div class="record-actions"><button type="button" class="btn small primary" data-ficha-edit="'+esc(p.id)+'">'+(f?'Editar':'Cadastrar')+'</button>'+(f?'<button type="button" class="btn small" data-ficha-print="'+esc(p.id)+'">80 mm</button>':'')+'</div></td></tr>';
+ }).join('')+'</tbody></table></div>':cellEmpty('Nenhuma ficha encontrada neste filtro.');
 }
-function fichaOptions(selected){
- return '<option value="">Selecione um produto…</option>'+fichaProducts().map(p=>'<option value="'+esc(p.id)+'" '+(s(p.id)===s(selected)?'selected':'')+'>'+esc(p.name)+' · '+esc(p.code||'sem código')+' ('+esc(p.unit)+')</option>').join('');
+function fichaOptions(selected,role='component'){
+ return '<option value="">Selecione um produto…</option>'+fichaProducts().filter(p=>s(p.id)===s(selected)||p.active!==false&&(role==='target'?fichaEligible(p):(p.types||[]).some(t=>['mp','embalagem','subproduto'].includes(s(t).trim().toLowerCase())))).map(p=>'<option value="'+esc(p.id)+'" '+(s(p.id)===s(selected)?'selected':'')+'>'+esc(p.name)+' · '+esc(p.code||'sem código')+' ('+esc(p.unit)+')</option>').join('');
 }
 function fichaComponentRow(component={}){
  const row=document.createElement('div');row.className='ficha-component-row';
@@ -1970,7 +1971,7 @@ function openFicha(productId='',fichaId=''){
  const existing=(st.fichasData.fichas||[]).find(f=>s(f.id)===s(fichaId))||fichaFor(productId)||null;
  const pId=productId||existing?.productId||'';
  const html='<form id="fichaForm" data-id="'+esc(existing?.id||'')+'" class="product-form">'+
- '<label>Produto acabado / subproduto<select id="fichaProduct" name="productId" required>'+fichaOptions(pId)+'</select></label>'+
+ '<label>Produto acabado / subproduto<select id="fichaProduct" name="productId" required>'+fichaOptions(pId,'target')+'</select></label>'+
  '<div class="form-grid"><label>Rendimento da receita<input name="yield" type="number" min="0.000001" step="any" required value="'+esc(existing?.yield||1)+'"></label>'+
  '<label>Unidade de rendimento<select name="unit">'+['UN','KG','G','L','ML','PCT','CX'].map(v=>'<option value="'+v+'" '+(s(existing?.unit||'UN')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
  '<div class="form-grid"><label>Custo adicional total (R$)<input name="extraCost" type="number" min="0" step=".01" value="'+esc(existing?.extraCost||0)+'"></label>'+
