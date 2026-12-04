@@ -91,6 +91,19 @@ function biMount(panel){
  $('biClearGoal').onclick=()=>{biSet('goal-'+$('cc2Month').value,null);$('biGoal').value='';render()};
  biSync();
 }
+function soldMarginBox(report,title,period,state,details=false){
+ if(!report)return biBox(title,'<p class="notice">'+esc(state)+'</p>');
+ const all=A(report.products),valid=all.filter(x=>num(x.unitCost)>0&&num(x.estimatedTotalCost)!==null&&num(x.estimatedTotalCost)>0&&num(x.revenue)>0);
+ const revenue=valid.reduce((a,x)=>a+Number(x.revenue),0),cost=valid.reduce((a,x)=>a+Number(x.estimatedTotalCost),0),margin=revenue-cost,total=all.reduce((a,x)=>a+(num(x.revenue)||0),0);
+ return biBox(title,biGrid([
+ biMetric('Receita dos produtos vendidos',money(total),'','Receita de itens do relatório comercial'),
+ biMetric('CMV estimado',valid.length?money(cost):'—','','Quantidade vendida × custo atual'),
+ biMetric('Lucro bruto estimado',valid.length?money(margin):'—','','Receita com custo conhecido menos CMV'),
+ biMetric('Margem bruta dos vendidos',revenue>0?biPct(margin/revenue*100):'—','','Margem ponderada pela receita'),
+ biMetric('Cobertura de custos',total>0?biPct(revenue/total*100):'—','',all.length-valid.length+' produto(s) sem custo válido')
+ ])+(details?table(['Produto','Qtd. vendida','Receita','CMV','Lucro bruto','Margem %'],valid.slice().sort((a,b)=>(Number(b.revenue)-Number(b.estimatedTotalCost))-(Number(a.revenue)-Number(a.estimatedTotalCost))).map(x=>[x.name,qty(x.quantity),money(x.revenue),money(x.estimatedTotalCost),money(Number(x.revenue)-Number(x.estimatedTotalCost)),biPct((Number(x.revenue)-Number(x.estimatedTotalCost))/Number(x.revenue)*100)])):''),
+ period+' • Custos atuais aplicados às vendas do período; não é lucro líquido nem margem histórica congelada. Receita sem frete ou rateio de cupons, conforme relatório comercial.');
+}
 function renderBI(stateText){
  const f=results.finance?.summary,p=results.previousFinance?.summary,t=results.sales?.totals,pt=results.previousSales?.totals,m=$('cc2Month').value,complete=m!==today().slice(0,7),pm=biMonth(m);
  const days=A(results.finance?.days),prior=A(results.previousFinance?.days),old=new Map(prior.map(x=>[S(x.day).slice(-2),x]));
@@ -115,6 +128,8 @@ function renderBI(stateText){
  const chosen=products.filter(x=>biCategory==='all'||S(x.category||'Sem categoria')===biCategory);
  const valid=chosen.filter(x=>num(x.unitCost)!==null&&num(x.estimatedTotalCost)!==null&&num(x.estimatedMargin)!==null&&num(x.revenue)>0),sum=(a,k)=>a.reduce((v,x)=>v+(num(x[k])??0),0),r=sum(valid,'revenue'),cost=sum(valid,'estimatedTotalCost'),profit=sum(valid,'estimatedMargin'),total=sum(chosen,'revenue'),negative=valid.filter(x=>Number(x.estimatedMargin)<0);
  if(biArea==='profit')$('cc2Dash-profit').innerHTML=results.sales?biBox('Rentabilidade dos produtos',biGrid([biMetric('Receita com custo conhecido',valid.length?money(r):'—'),biMetric('Custo estimado',valid.length?money(cost):'—'),biMetric('Resultado bruto estimado',valid.length?money(profit):'—'),biMetric('Margem bruta',r>0?biPct(profit/r*100):'—'),biMetric('Cobertura de receita',total>0?biPct(r/total*100):'—','',chosen.length-valid.length+' itens sem margem confiável'),biMetric('Itens abaixo do custo',qty(negative.length))])+table(['Produto','Receita','Custo','Resultado bruto','Margem %'],valid.slice().sort((a,b)=>Number(b.estimatedMargin)-Number(a.estimatedMargin)).map(x=>[x.name,money(x.revenue),money(x.estimatedTotalCost),money(x.estimatedMargin),biPct(Number(x.estimatedMargin)/Number(x.revenue)*100)])),'Período '+from+' a '+to+'. Margem estimada pelas fichas técnicas, antes de taxas, fretes e despesas; não é lucro líquido nem margem de contribuição.'):'<p class="notice">'+esc(stateText('sales'))+'</p>';
+ if(biArea==='profit')$('cc2Dash-profit').innerHTML+=soldMarginBox(results.monthlySales,'Rentabilidade mensal dos produtos vendidos',monthRange(m).join(' a '),stateText('monthlySales'),true);
+ if(biArea==='commercial')$('biCommercial').innerHTML=soldMarginBox(results.sales,'Margem dos produtos vendidos no período',from+' a '+to,stateText('sales'),true)+soldMarginBox(results.monthlySales,'Margem dos produtos vendidos no mês',monthRange(m).join(' a '),stateText('monthlySales'));
  const cust=results.customers?.customers,cb=results.cashbacks?.totals,dated=A(cust).filter(x=>num(x.purchases)>0&&Number.isFinite(Date.parse(x.lastPurchase))),inactive=dated.filter(x=>Date.parse(x.lastPurchase)<Date.parse(biShift(today(),-15)+'T00:00:00-03:00'));
  if(biArea==='customers')$('biCRM').innerHTML=Array.isArray(cust)?biBox('Relacionamento e recompra',biGrid([biMetric('Sem compra há mais de 15 dias',qty(inactive.length),'','Última compra conhecida'),biMetric('Cashback disponível',cb?money(cb.available):'—')])+'<button class="btn" type="button" data-cc2-go="contacts">Abrir clientes</button> <button class="btn" type="button" data-cc2-go="cashbacks">Consultar cashback</button>','Histórico atual, independente da competência.'):'';
  if(biArea!=='intelligence')return;
@@ -160,7 +175,7 @@ function dashboardTabs(panel){
   body.insertBefore(pane,body.lastElementChild);panes.set(key,pane);
  }
  $('cc2Status').insertAdjacentElement('afterend',tabs);
- function choose(key){biArea=key;const month=$('cc2Month');if(month?.parentElement)month.parentElement.hidden=!['overview','finance','intelligence','commercial','profit','stock'].includes(key);for(const [name,pane] of panes){pane.hidden=name!==key;pane.style.display=name===key?'':'none';}for(const b of tabs.children){const active=b.dataset.dashArea===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}}
+ function choose(key){biArea=key;const range=$('biRange')?.closest('.bi-filter');if(range&&['commercial','profit'].includes(key))$('cc2Dash-'+key)?.before(range);const month=$('cc2Month');if(month?.parentElement)month.parentElement.hidden=!['overview','finance','intelligence','commercial','profit','stock'].includes(key);for(const [name,pane] of panes){pane.hidden=name!==key;pane.style.display=name===key?'':'none';}for(const b of tabs.children){const active=b.dataset.dashArea===key;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}}
  tabs.addEventListener('click',e=>{const b=e.target.closest('button[data-dash-area]');if(b&&b.dataset.dashArea!==biArea){choose(b.dataset.dashArea);window.dispatchEvent(new CustomEvent('caseirinho:bi-area',{detail:{area:biArea}}));void load(false);}});
  choose('overview');
  // Preserve original operational widgets, but show them only in their dedicated dashboard.
@@ -178,7 +193,7 @@ function renderDashboards(stateText){
  const ticket=(v,n,fmt)=>num(v)!==null&&num(n)>0?fmt(Number(v)/Number(n)):'—';
  const sumKnown=(...v)=>v.some(x=>num(x)===null)?null:v.reduce((a,b)=>a+Number(b),0);
  const link=(label,target,sub='')=>'<button class="btn" type="button" data-cc2-go="'+esc(target)+'" data-cc2-sub="'+esc(sub)+'">'+esc(label)+' →</button>';
- if(biArea==='overview')$('cc2Dash-overview').innerHTML=f?'<p class="subtitle">Quatro indicadores para acompanhar a saúde do negócio. Detalhes nas abas especializadas.</p>':'';
+ if(biArea==='overview')$('cc2Dash-overview').innerHTML=soldMarginBox(results.monthlySales,'Margem dos produtos vendidos no mês',monthRange(m).join(' a '),stateText('monthlySales'))+'<p class="subtitle">Margem dos produtos separada do resultado gerencial do DRE. Consulte Comercial e Rentabilidade para detalhar por período.</p>';
  const pt=results.previousSales?.totals;
  const [from,to]=biRange(m),[pf,pe]=biPrev(from,to);
  if(biArea==='commercial')$('cc2Dash-commercial').innerHTML=t?'<p class="subtitle">E-commerce: pedidos confirmados de '+esc(from)+' a '+esc(to)+'. Comparação com '+esc(pf)+' a '+esc(pe)+' (mesma duração).</p>'+biGrid([
@@ -270,11 +285,11 @@ function render(){
 
 }
 const BI_AREAS={
- overview:['finance','previousFinance'],commercial:['sales','previousSales'],profit:['sales'],finance:['finance'],
+ overview:['finance','previousFinance','monthlySales'],commercial:['sales','previousSales','monthlySales'],profit:['sales','monthlySales'],finance:['finance'],
  customers:['customers','cashbacks'],credit:['customers'],season:['orders','health'],stock:['sales','fichas'],
  intelligence:['finance','customers','orders','sales','previousSales'],digital:[]
 };
-const BI_LABELS={finance:'financeiro',orders:'encomendas',health:'publicação',fichas:'fichas técnicas',sales:'vendas/estoque',customers:'contas de clientes',previousFinance:'comparativo financeiro',previousSales:'comparativo comercial',cashbacks:'cashback'};
+const BI_LABELS={monthlySales:'margem mensal dos produtos',finance:'financeiro',orders:'encomendas',health:'publicação',fichas:'fichas técnicas',sales:'vendas/estoque',customers:'contas de clientes',previousFinance:'comparativo financeiro',previousSales:'comparativo comercial',cashbacks:'cashback'};
 function biTasks(month){
  const [from,to]=biRange(month),[pf,pe]=biPrev(from,to),pm=biMonth(month);
  return {
@@ -282,6 +297,7 @@ function biTasks(month){
  orders:['seasonal-orders',x=>x?.ok&&Array.isArray(x.orders)],
  health:['seasonal-operation-health',x=>x?.ok&&!!x.products],
  fichas:['fichas',x=>x?.ok&&Array.isArray(x.products)],
+ monthlySales:['product-sales-abc?from='+encodeURIComponent(monthRange(month)[0])+'&to='+encodeURIComponent(monthRange(month)[1]),x=>Array.isArray(x?.products)],
  sales:['product-sales-abc?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to),x=>Array.isArray(x?.products)],
  customers:['customer-accounts',x=>!!x?.summary&&Array.isArray(x.customers)],
  previousFinance:['finance/overview?month='+encodeURIComponent(pm),x=>x?.month===pm&&!!x.summary],
