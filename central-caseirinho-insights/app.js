@@ -1968,14 +1968,20 @@ function fichaComponentRow(component={}){
  const row=document.createElement('div');row.className='ficha-component-row';
  row.innerHTML='<label>Insumo ou subproduto<select data-ficha-insumo required>'+fichaOptions(component.produtoId)+'</select></label>'+
  '<label>Quantidade<input type="number" min="0.000001" step="any" data-ficha-qty required value="'+esc(component.quantidade??1)+'"></label>'+
- '<label>Custo unitário manual (opcional)<input type="number" min="0.01" step=".01" data-ficha-manual placeholder="Automático" value="'+esc(component.custoUnitarioManual??'')+'"></label>'+
+ '<label>Valor na receita<input data-ficha-used readonly style="font-weight:800;color:#166534" value="—"></label>'+
  '<button class="btn small" type="button" data-ficha-remove>✖ Remover</button>';
+ const manualLabel=document.createElement('label');manualLabel.style.gridColumn='1 / -1';manualLabel.innerHTML='Ajuste do custo base (opcional)<input type="number" min="0.000001" step="any" data-ficha-manual placeholder="Automático" value="'+esc(component.custoUnitarioManual??'')+'">';row.appendChild(manualLabel);
  const refreshCost=()=>{
   const p=fichaProducts().find(item=>s(item.id)===s(row.querySelector('[data-ficha-insumo]').value));
   const manual=row.querySelector('[data-ficha-manual]'),qty=Number(row.querySelector('[data-ficha-qty]').value);
   const automatic=Number(p?.unitCost),override=Number(manual.value),cost=override>0?override:automatic;
   manual.placeholder=automatic>0?automatic.toFixed(2):'Sem custo';
-  row.querySelector('[data-ficha-cost-info]').textContent=cost>0?'Custo unitário: '+brl(cost)+' · Total: '+brl(cost*(qty||0))+' · '+(override>0?'Manual':'Automático'):'⚠️ Custo não disponível';
+  const valid=Number.isFinite(cost)&&cost>0&&Number.isFinite(qty)&&qty>0,unit=s(p?.unit).toUpperCase();
+  row.dataset.recipeCost=valid?String(cost*qty):'';
+  row.querySelector('[data-ficha-used]').value=valid?brl(cost*qty):'—';
+  const fmt=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:8});
+  const kg=unit==='KG'?cost:unit==='G'?cost*1000:null;
+  row.querySelector('[data-ficha-cost-info]').textContent=valid?'Cálculo: '+fmt.format(qty)+' '+unit+' × '+brl(cost)+'/'+unit+' = '+brl(cost*qty)+' · '+(kg!==null?'Custo/kg: '+brl(kg):'Custo/'+unit+': '+brl(cost))+' · '+(override>0?'Manual':'Automático'):'⚠️ Custo ou quantidade não disponível';
  };
  const info=document.createElement('small');info.dataset.fichaCostInfo='';info.style.gridColumn='1 / -1';info.style.fontWeight='600';row.appendChild(info);
  row.addEventListener('input',refreshCost);row.addEventListener('change',refreshCost);refreshCost();
@@ -1996,14 +2002,35 @@ function openFicha(productId='',fichaId=''){
  (existing?'<button type="button" class="btn" data-ficha-print="'+esc(pId)+'" data-ficha-print-id="'+esc(existing.id)+'">🖨️ Imprimir ficha salva (80 mm)</button><p class="muted">Salve as alterações antes de imprimir a versão atualizada.</p>':'')+
  '<h3>Ingredientes / insumos da ficha</h3><p class="muted">A quantidade deve usar a unidade cadastrada no próprio insumo. Ex.: 0,5 KG para 500 g quando a unidade for KG.</p>'+
  '<div id="fichaComponentList"></div><button type="button" class="btn" id="addFichaComponent">➕ Adicionar insumo</button>'+
+ '<div id="fichaCostSummary" class="notice" style="grid-column:1/-1"></div>'+
  '<label>Modo de preparo / observações<textarea name="notes" rows="5" maxlength="10000">'+esc(existing?.notes||'')+'</textarea></label>'+
  '<div class="notice">A ficha será salva no ERP. Um custo incompleto será sinalizado em vez de presumir um valor. A publicação não altera automaticamente preços de venda.</div>'+
  '<button type="submit" class="btn primary" style="width:100%">💾 Salvar ficha técnica</button></form>';
  modal(existing?'✏️ Editar ficha técnica':'➕ Cadastrar ficha técnica',html);
- E('addFichaComponent').addEventListener('click',()=>E('fichaComponentList').appendChild(fichaComponentRow()));
+ const form=E('fichaForm'),list=E('fichaComponentList');
+ const updateSummary=()=>{
+  const rows=[...list.querySelectorAll('.ficha-component-row')],missing=rows.filter(row=>!row.dataset.recipeCost).length;
+  const ingredients=rows.reduce((sum,row)=>sum+Number(row.dataset.recipeCost||0),0),extra=Number(form.elements.extraCost.value)||0,total=ingredients+extra;
+  const yieldQty=Number(form.elements.yield.value),unit=form.elements.unit.value;
+  const selected=fichaProducts().find(p=>s(p.id)===s(E('fichaProduct').value));
+  const saved=fichaFor(E('fichaProduct').value);
+  const weight=Number(saved?.weightGrams),kg=unit==='KG'?yieldQty:unit==='G'?yieldQty/1000:unit==='UN'&&saved&&s(saved.unit).toUpperCase()==='UN'&&Number(saved.yield)===yieldQty&&weight>0?weight/1000:0;
+  const complete=!missing&&yieldQty>0&&Number.isFinite(total)&&extra>=0;
+  const price=fichaSalePrice(selected||{}),perUnit=complete?total/yieldQty:null;
+  const fmt=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:4});
+  E('fichaCostSummary').innerHTML='<h3>Resumo de custos da receita</h3><div class="form-grid">'+
+   '<div>Insumos: <b>'+rows.length+'</b><br>Custo dos insumos: <b>'+brl(ingredients)+'</b><br>Custos adicionais: <b>'+brl(extra)+'</b></div>'+
+   '<div>Rendimento: <b>'+esc(fmt.format(yieldQty||0)+' '+unit)+'</b><br>Custo por '+esc(unit)+': <b>'+(complete?brl(perUnit):'—')+'</b><br>Custo por kg: <b>'+(complete&&kg>0?brl(total/kg):'—')+'</b></div></div>'+
+   '<div style="margin-top:10px;font-size:1.2em;font-weight:800;color:#166534">'+(complete?'Custo total da receita: ':'Subtotal parcial: ')+brl(total)+'</div>'+
+   (kg<=0&&unit!=='KG'&&unit!=='G'?'<small>Para custo por kg, é necessário rendimento em peso ou peso líquido cadastrado e compatível.</small>':'')+
+   (missing?'<p>⚠️ '+missing+' insumo(s) com custo ou quantidade pendente.</p>':'')+
+   (complete&&price>0?'<p>Preço de venda: <b>'+brl(price)+'</b> · Resultado bruto por '+esc(unit)+': <b>'+brl(price-perUnit)+'</b> · Margem: <b>'+fmt.format((price-perUnit)/price*100)+'%</b></p>':'');
+ };
+ E('addFichaComponent').addEventListener('click',()=>{list.appendChild(fichaComponentRow());updateSummary();});
  const old=existing?.components?.length?existing.components:[{}];
  old.forEach(part=>E('fichaComponentList').appendChild(fichaComponentRow(part)));
- E('fichaComponentList').addEventListener('click',e=>{if(e.target.closest('[data-ficha-remove]')){const rows=E('fichaComponentList').querySelectorAll('.ficha-component-row');if(rows.length>1)e.target.closest('.ficha-component-row').remove();}});
+ E('fichaComponentList').addEventListener('click',e=>{if(e.target.closest('[data-ficha-remove]')){const rows=E('fichaComponentList').querySelectorAll('.ficha-component-row');if(rows.length>1){e.target.closest('.ficha-component-row').remove();updateSummary();}}});
+ form.addEventListener('input',updateSummary);form.addEventListener('change',updateSummary);updateSummary();
  E('fichaProduct').addEventListener('change',()=>{const f=fichaFor(E('fichaProduct').value);if(f&&s(f.id)!==s(E('fichaForm').dataset.id))toast('Este produto já possui ficha. Escolha Editar ficha na lista.',true);});
 }
 
