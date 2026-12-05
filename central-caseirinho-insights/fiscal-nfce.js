@@ -29,7 +29,8 @@ function extract(html,key){
  if(!matched||/nota fiscal cancelada|nfc-e cancelada|documento fiscal cancelado/i.test(body))return {supplier:'',amount:null,date:'',cnpj,key,warning:'Não foi possível confirmar os dados do emitente na consulta. Confira a nota no portal.'};
  const dateMatch=body.match(/(?:Data de Emiss[aã]o|Emiss[aã]o)\s*:\s*(\d{2})\/(\d{2})\/(\d{4})/i);
  const date=dateMatch?dateMatch[3]+'-'+dateMatch[2]+'-'+dateMatch[1]:'';
- return {supplier,amount,date,cnpj,key,warning:!supplier||amount===null?'A SEFAZ retornou dados incompletos. Complete e confira antes de salvar.':''};
+ const payment=labelValue(/^(?:forma de pagamento|meio de pagamento|formas de pagamento)$/);
+ return {supplier,amount,date,cnpj,key,payment:payment.length<=100?payment:'',warning:!supplier||amount===null?'A SEFAZ retornou dados incompletos. Complete e confira antes de salvar.':''};
 }
 const requests=new Map();
 async function handle(req,res){
