@@ -11,6 +11,17 @@ http.createServer((req,res)=>{
   res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff'});
   return fs.createReadStream(require.resolve('jsqr')).pipe(res);
  }
+ if(pathname.startsWith('/vendor/ocr/')){
+  const asset=pathname.slice('/vendor/ocr/'.length);let source,type;
+  if(['tesseract.min.js','worker.min.js'].includes(asset)){
+   source=path.join(root,'node_modules','tesseract.js','dist',asset);type='text/javascript; charset=utf-8';
+  }else if(asset==='por.traineddata.gz'){
+   source=path.join(root,'node_modules','@tesseract.js-data','por','4.0.0_best_int',asset);type='application/octet-stream';
+  }else if(/^tesseract-core(?:-simd)?(?:-lstm)?\.wasm(?:\.js)?$/.test(asset)){
+   source=path.join(root,'node_modules','tesseract.js-core',asset);type=asset.endsWith('.js')?'text/javascript; charset=utf-8':'application/wasm';
+  }else{res.writeHead(404);return res.end('Not found');}
+  return fs.stat(source,(err,stat)=>{if(err||!stat.isFile()){res.writeHead(404);return res.end('OCR asset not found');}res.writeHead(200,{'Content-Type':type,'Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff'});fs.createReadStream(source).pipe(res);});
+ }
  if(pathname.startsWith('/node_modules/')||pathname.startsWith('/.')){res.writeHead(403);return res.end('Forbidden');}
  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
  if(!file.startsWith(root+path.sep)){res.writeHead(403);return res.end('Forbidden')}
