@@ -53,22 +53,39 @@ function stageTone(freq,duration=.12,delay=0,volume=.11,wave='sine'){
  if(!sound||!audio||audio.state!=='running')return;
  try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.type=wave;o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(audio.destination);audioNodes.add(o);o.onended=()=>audioNodes.delete(o);o.start(t);o.stop(t+duration+.02);}catch(_){}
 }
-// Trilha original sintetizada, sem arquivos externos.
+// Trilha sintetizada localmente, sem arquivos externos.
 function stopMusic(){
  clearTimeout(musicTimer);musicTimer=null;
  for(const node of audioNodes){try{node.stop();}catch(_){}}
  audioNodes.clear();
 }
+// Jingle Bells (James Lord Pierpont, 1857, domínio público), arranjo instrumental sintetizado.
+const jingleBells=[
+ [76,1],[76,1],[76,2],[76,1],[76,1],[76,2],
+ [76,1],[79,1],[72,1.5],[74,.5],[76,4],
+ [77,1],[77,1],[77,1.5],[77,.5],[77,1],[76,1],[76,1],[76,.5],[76,.5],
+ [76,1],[74,1],[74,1],[76,1],[74,2],[79,2],
+ [76,1],[76,1],[76,2],[76,1],[76,1],[76,2],
+ [76,1],[79,1],[72,1.5],[74,.5],[76,4],
+ [77,1],[77,1],[77,1],[77,1],[77,1],[76,1],[76,1],[76,.5],[76,.5],
+ [79,1],[79,1],[77,1],[74,1],[72,4]
+];
 function musicTick(){
  if(!sound||$('sdStage').hidden||performance.now()-showStarted>=30000)return;
- const elapsed=performance.now()-showStarted;
- const notes=[72,76,79,76,74,77,81,77,76,79,84,79,74,77,79,72];
- const bass=[48,50,52,55],hz=n=>440*Math.pow(2,(n-69)/12);
+ const elapsed=performance.now()-showStarted,hz=n=>440*Math.pow(2,(n-69)/12);
+ let next=260;
  if(elapsed<20000){
-  const n=notes[musicStep%notes.length];stageTone(hz(n),.31,0,.055);stageTone(hz(n+12),.13,0,.016);
-  if(musicStep%4===0)stageTone(hz(bass[Math.floor(musicStep/4)%4]),.65,0,.035,'triangle');
+  const [note,beats]=jingleBells[musicStep%jingleBells.length],beat=.32;
+  const duration=Math.min(beats*beat*.92,(20000-elapsed)/1000);
+  if(duration>.025){
+   stageTone(hz(note),duration,0,.08,'sine');
+   stageTone(hz(note+12),Math.min(.12,duration),0,.023);
+   stageTone(hz(note+19),Math.min(.065,duration),0,.012);
+   if(musicStep%4===0)stageTone(hz([48,53,55,48][Math.floor(musicStep/4)%4]),Math.min(.3,duration),0,.027,'triangle');
+  }
+  next=Math.min(beats*beat*1000,Math.max(20,20000-elapsed));
  }else if(elapsed<26800){stageTone(98+(musicStep%4)*12,.16,0,.045,'triangle');}
- musicStep++;musicTimer=setTimeout(musicTick,elapsed<20000?330:260);
+ musicStep++;musicTimer=setTimeout(musicTick,next);
 }
 function setSound(on){
  sound=on;stopMusic();
