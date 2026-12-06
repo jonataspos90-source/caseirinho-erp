@@ -46,18 +46,77 @@ async function submit(e,action){
  busy=true;const btn=action==='freeze'?$('sdFreeze'):$('sdRecord');btn.disabled=true;msg('Registrando auditoria…');
  try{const r=await api('/'+encodeURIComponent(id)+'/'+action,{method:'POST',body});if(t!==token()||$('sdCampaign').value!==id)return;if(!r.ok)throw Error('Registro não confirmado');data={...d,record:r.record};render()}catch(e){msg(e.message,true)}finally{busy=false;btn.disabled=false;if(data?.record)$('sdFreeze').disabled=true;}
 }
-let timer=null;
+let timer=null,stageRun=0,audio=null,sound=false;
+const demoRoster=['Ana Silva','Bruno Costa','Camila Santos','Daniel Oliveira','Elisa Souza','Felipe Lima','Gabriela Alves','Helena Rocha','Igor Martins','Juliana Gomes','Lucas Ribeiro','Mariana Ferreira'].map((name,i)=>({name,number:[4,12,18,21,25,31,37,42,53,67,81,96][i]}));
+function publicName(name){const parts=S(name).trim().split(/\s+/).filter(Boolean);return parts.length?parts[0]+(parts.length>1?' '+parts.slice(1).map(p=>p[0]+'.').join(' '):''):'Participante';}
+function stageTone(freq,duration=.12,delay=0){
+ if(!sound||!audio||audio.state!=='running')return;
+ try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.11,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration+.02);}catch(_){}
+}
+function toggleSound(){
+ sound=!sound;
+ if(sound){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error();audio=audio||new C();audio.resume().catch(()=>{});}catch(_){sound=false;}}
+ $('sdSound').textContent=sound?'🔊 Som ligado':'🔇 Ativar som';$('sdSound').setAttribute('aria-pressed',String(sound));if(sound)stageTone(523,.2);
+}
+function fullscreen(){const stage=$('sdStage');try{if(document.fullscreenElement===stage){document.exitFullscreen()?.catch(()=>{});}else if(stage.requestFullscreen){stage.requestFullscreen()?.catch(()=>{});}}catch(_){}}
 function present(demo){
  const rec=data?.record;if(!demo&&(session!==token()||rec?.status!=='RECORDED'))return;
- const winner=demo?{number:37,name:'Cliente Exemplo',last4:'1234',code:'DEMO'}:rec.result.winner;
- $('sdStageMode').textContent=demo?'DEMONSTRAÇÃO • SEM VALIDADE':'APURAÇÃO REGISTRADA • '+rec.contest;
- $('sdStageTitle').textContent=demo?'Ensaio da apresentação':rec.title;
- $('sdStageNum').textContent='••';$('sdStageName').textContent='Preparando a revelação…';$('sdStagePhone').textContent='';$('sdStageAudit').textContent=demo?'Dados fictícios. Nenhuma encomenda será sorteada.':'Certificado '+rec.certificate+' · Lista '+rec.roster.hash.slice(0,16)+'…';
- const stage=$('sdStage');stage.hidden=false;stage.classList.remove('revealed');$('sdExit').focus();
- clearTimeout(timer);timer=setTimeout(()=>{if(stage.hidden||(!demo&&session!==token()))return;$('sdStageNum').textContent=pad(winner.number);$('sdStageName').textContent=winner.name;$('sdStagePhone').textContent='Telefone final •••• '+winner.last4;stage.classList.add('revealed');},1800);
+ const winner=demo?demoRoster[6]:rec?.result?.winner;
+ if(!winner){msg('O resultado registrado não contém um ganhador para apresentação.',true);return;}
+ const roster=demo?demoRoster:A(rec.roster.entries),stage=$('sdStage');
+ clearTimeout(timer);const run=++stageRun;
+ const alive=()=>run===stageRun&&!stage.hidden&&(demo||session===token());
+ const later=(fn,ms)=>{timer=setTimeout(()=>{if(alive())fn();else if(run===stageRun)exit();},ms);};
+ $('sdStageMode').textContent=demo?'DEMONSTRAÇÃO • SEM VALIDADE':'RESULTADO OFICIAL REGISTRADO • '+rec.contest;
+ $('sdStageTitle').textContent=demo?'Grande Sorteio de Natal • Ensaio':rec.title;
+ $('sdStageAudit').textContent=demo?'Nomes fictícios. Nenhuma encomenda será sorteada.':'Certificado '+rec.certificate+' · Lista '+rec.roster.hash.slice(0,16)+'…';
+ $('sdStagePhone').textContent='';$('sdStageNum').textContent='✦';$('sdStageName').textContent='É hora de celebrar!';
+ $('sdStagePhase').textContent='CASEIRINHO × JOHN COSMÉTICOS';$('sdStageDetail').textContent='Obrigado por fazer parte da nossa história.';
+ $('sdStageCount').textContent=roster.length+' participações';$('sdStageRoster').replaceChildren();$('sdConfetti').replaceChildren();
+ $('sdReplay').hidden=true;stage.hidden=false;stage.classList.remove('revealed','countdown','rolling');stage.classList.add('intro');$('sdExit').focus();
+ const pageSize=8,pages=Math.ceil(roster.length/pageSize);
+ function roll(page){
+  stage.classList.remove('intro');stage.classList.add('rolling');
+  if(page>=pages){countdown(5);return;}
+  $('sdStagePhase').textContent='QUEM ESTÁ NA TORCIDA?';$('sdStageNum').textContent='✦';
+  $('sdStageName').textContent='Boa sorte a todos!';
+  $('sdStageDetail').textContent='Conheça as participações da lista '+(demo?'fictícia':'congelada')+' — sem eliminação';
+  $('sdStageCount').textContent='Participações '+(page*pageSize+1)+'–'+Math.min(roster.length,(page+1)*pageSize)+' de '+roster.length;
+  $('sdStageRoster').innerHTML=roster.slice(page*pageSize,(page+1)*pageSize).map((e,i)=>'<div class="sd-participant" style="--delay:'+i*70+'ms"><b>'+esc(pad(e.number))+'</b><span>'+esc(publicName(e.name))+'</span></div>').join('');
+  stageTone(440,.1);later(()=>roll(page+1),2600);
+ }
+ function countdown(n){
+  stage.classList.remove('rolling','intro');stage.classList.add('countdown');
+  $('sdStageRoster').replaceChildren();$('sdStagePhase').textContent='O GRANDE MOMENTO CHEGOU';
+  $('sdStageDetail').textContent='Vamos revelar o resultado '+(demo?'da demonstração':'já registrado')+'!';
+  $('sdStageCount').textContent='🍀 Cruze os dedos!';
+  $('sdStageName').textContent=n>0?'Quem será?':'E o número contemplado é…';
+  $('sdStageNum').textContent=n>0?String(n):'••';
+  stageTone(n>0?440+(5-n)*65:784,.22);
+  if(n>0)later(()=>countdown(n-1),1000);else later(reveal,1800);
+ }
+ function reveal(){
+  stage.classList.remove('countdown','rolling','intro');stage.classList.add('revealed');
+  $('sdStagePhase').textContent='🏆 TEMOS UM GANHADOR!';
+  $('sdStageNum').textContent=pad(winner.number);$('sdStageName').textContent=publicName(winner.name);
+  $('sdStageDetail').textContent='Parabéns! Você é a estrela desta celebração.';
+  $('sdStageCount').textContent='🎉 Obrigado a todos que participaram!';$('sdStagePhone').textContent=demo?'Resultado fictício — apenas ensaio.':'A equipe Caseirinho entrará em contato com o ganhador.';
+  const colors=['#ffe08a','#ff5474','#78e9bc','#fff','#7ecbff','#e2aaff'];
+  for(let i=0;i<54;i++){const el=document.createElement('i');el.style.cssText='--x:'+((i*37)%100)+'%;--spin:'+((i%2?1:-1)*(180+i*9))+'deg;--delay:'+((i*73)%900)+'ms;--duration:'+(2600+(i*47)%1600)+'ms;--color:'+colors[i%colors.length];$('sdConfetti').appendChild(el);}
+  [523,659,784,1047].forEach((freq,i)=>stageTone(freq,.38,i*.13));
+  $('sdReplay').hidden=false;$('sdReplay').onclick=()=>present(demo);
+ }
+ later(()=>roll(0),2400);
 }
-function exit(){clearTimeout(timer);$('sdStage').hidden=true;$('sdStageName').textContent='';$('sdStagePhone').textContent='';$('sdStageNum').textContent='';}
-function bind(){if(!$('seasonDrawPanel'))return;$('sdCampaign').onchange=load;$('sdPaid').onchange=load;$('sdRefresh').onclick=open;$('sdFreezeForm').onsubmit=e=>submit(e,'freeze');$('sdResultForm').onsubmit=e=>submit(e,'result');$('sdDemo').onclick=()=>present(true);$('sdPresent').onclick=()=>present(false);$('sdExit').onclick=exit;document.addEventListener('keydown',e=>{if(e.key==='Escape')exit()});window.addEventListener('caseirinho:view-changed',exit);$('logoutBtn')?.addEventListener('click',()=>{exit();data=null;session='';seq++;});}
+function exit(){
+ clearTimeout(timer);stageRun++;const stage=$('sdStage');if(!stage)return;
+ if(document.fullscreenElement===stage)document.exitFullscreen()?.catch(()=>{});
+ stage.hidden=true;stage.classList.remove('revealed','rolling','countdown','intro');
+ for(const id of ['sdStageName','sdStagePhone','sdStageNum','sdStageDetail','sdStageCount','sdStagePhase','sdStageAudit','sdStageTitle','sdStageMode'])$(id).textContent='';
+ $('sdStageRoster').replaceChildren();$('sdConfetti').replaceChildren();$('sdReplay').hidden=true;
+ if(audio&&audio.state==='running')audio.suspend().catch(()=>{});sound=false;$('sdSound').textContent='🔇 Ativar som';$('sdSound').setAttribute('aria-pressed','false');
+}
+function bind(){if(!$('seasonDrawPanel'))return;$('sdCampaign').onchange=load;$('sdPaid').onchange=load;$('sdRefresh').onclick=open;$('sdFreezeForm').onsubmit=e=>submit(e,'freeze');$('sdResultForm').onsubmit=e=>submit(e,'result');$('sdDemo').onclick=()=>present(true);$('sdPresent').onclick=()=>present(false);$('sdExit').onclick=exit;$('sdSound').onclick=toggleSound;$('sdFull').onclick=fullscreen;document.addEventListener('keydown',e=>{if(e.key==='Escape')exit()});window.addEventListener('caseirinho:view-changed',exit);$('logoutBtn')?.addEventListener('click',()=>{exit();data=null;session='';seq++;});}
 window.CaseirinhoDraw={open};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
 })();
