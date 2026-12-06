@@ -46,17 +46,38 @@ async function submit(e,action){
  busy=true;const btn=action==='freeze'?$('sdFreeze'):$('sdRecord');btn.disabled=true;msg('Registrando auditoria…');
  try{const r=await api('/'+encodeURIComponent(id)+'/'+action,{method:'POST',body});if(t!==token()||$('sdCampaign').value!==id)return;if(!r.ok)throw Error('Registro não confirmado');data={...d,record:r.record};render()}catch(e){msg(e.message,true)}finally{busy=false;btn.disabled=false;if(data?.record)$('sdFreeze').disabled=true;}
 }
-let timer=null,stageRun=0,audio=null,sound=false;
+let timer=null,stageRun=0,audio=null,sound=false,musicTimer=null,musicStep=0,audioNodes=new Set(),showStarted=0;
 const demoRoster=['Ana Silva','Bruno Costa','Camila Santos','Daniel Oliveira','Elisa Souza','Felipe Lima','Gabriela Alves','Helena Rocha','Igor Martins','Juliana Gomes','Lucas Ribeiro','Mariana Ferreira'].map((name,i)=>({name,number:[4,12,18,21,25,31,37,42,53,67,81,96][i]}));
 function publicName(name){const parts=S(name).trim().split(/\s+/).filter(Boolean);return parts.length?parts[0]+(parts.length>1?' '+parts.slice(1).map(p=>p[0]+'.').join(' '):''):'Participante';}
-function stageTone(freq,duration=.12,delay=0){
+function stageTone(freq,duration=.12,delay=0,volume=.11,wave='sine'){
  if(!sound||!audio||audio.state!=='running')return;
- try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.11,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration+.02);}catch(_){}
+ try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay;o.type=wave;o.frequency.value=freq;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(audio.destination);audioNodes.add(o);o.onended=()=>audioNodes.delete(o);o.start(t);o.stop(t+duration+.02);}catch(_){}
 }
-function toggleSound(){
- sound=!sound;
- if(sound){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error();audio=audio||new C();audio.resume().catch(()=>{});}catch(_){sound=false;}}
- $('sdSound').textContent=sound?'🔊 Som ligado':'🔇 Ativar som';$('sdSound').setAttribute('aria-pressed',String(sound));if(sound)stageTone(523,.2);
+// Trilha original sintetizada, sem arquivos externos.
+function stopMusic(){
+ clearTimeout(musicTimer);musicTimer=null;
+ for(const node of audioNodes){try{node.stop();}catch(_){}}
+ audioNodes.clear();
+}
+function musicTick(){
+ if(!sound||$('sdStage').hidden||performance.now()-showStarted>=30000)return;
+ const elapsed=performance.now()-showStarted;
+ const notes=[72,76,79,76,74,77,81,77,76,79,84,79,74,77,79,72];
+ const bass=[48,50,52,55],hz=n=>440*Math.pow(2,(n-69)/12);
+ if(elapsed<20000){
+  const n=notes[musicStep%notes.length];stageTone(hz(n),.31,0,.055);stageTone(hz(n+12),.13,0,.016);
+  if(musicStep%4===0)stageTone(hz(bass[Math.floor(musicStep/4)%4]),.65,0,.035,'triangle');
+ }else if(elapsed<26800){stageTone(98+(musicStep%4)*12,.16,0,.045,'triangle');}
+ musicStep++;musicTimer=setTimeout(musicTick,elapsed<20000?330:260);
+}
+function setSound(on){
+ sound=on;stopMusic();
+ if(sound){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error();audio=audio||new C();audio.resume().then(()=>{if(sound&&!$('sdStage').hidden){clearTimeout(musicTimer);musicTick();}}).catch(()=>{});}catch(_){sound=false;}}
+ $('sdSound').textContent=sound?'🔊 Som ligado':'🔇 Ativar som';$('sdSound').setAttribute('aria-pressed',String(sound));
+}
+function toggleSound(){setSound(!sound);}
+function santaMarkup(){
+ return '<div class="sd-santa-art" aria-hidden="true"><svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="96" fill="#f6d98b" opacity=".13"/><path d="M30 176 Q33 128 75 126 L125 126 Q167 128 170 176Z" fill="#bc1836"/><path d="M83 142 L100 175 117 142" fill="#fff9e9"/><ellipse cx="100" cy="97" rx="54" ry="51" fill="#ffe0bf"/><path d="M45 92 Q37 103 45 119 Q46 150 74 150 Q100 179 125 150 Q156 148 157 120 Q165 101 154 92 Q140 118 100 114 Q60 118 45 92Z" fill="#fff9e9"/><path d="M46 68 Q50 15 100 17 Q144 16 168 52 L154 76Z" fill="#df3048"/><circle cx="168" cy="53" r="15" fill="#fff9e9"/><rect x="41" y="65" width="118" height="22" rx="11" fill="#fff9e9"/><circle cx="80" cy="98" r="5" fill="#302b35"/><circle cx="120" cy="98" r="5" fill="#302b35"/><ellipse cx="100" cy="108" rx="9" ry="7" fill="#ef9e88"/><ellipse cx="66" cy="109" rx="10" ry="5" fill="#f3a4a0"/><ellipse cx="134" cy="109" rx="10" ry="5" fill="#f3a4a0"/><path d="M78 121 Q100 140 122 121 Q110 146 100 146 Q88 146 78 121" fill="#692a31"/><path d="M73 118 Q84 108 100 116 Q116 108 127 118 Q115 130 100 121 Q85 130 73 118" fill="#fffdf5"/><path d="M44 171H156V185H44Z" fill="#242b35"/><rect x="91" y="169" width="18" height="18" rx="3" fill="#f5cb70"/><rect x="96" y="174" width="8" height="8" fill="#242b35"/></svg></div>';
 }
 function fullscreen(){const stage=$('sdStage');try{if(document.fullscreenElement===stage){document.exitFullscreen()?.catch(()=>{});}else if(stage.requestFullscreen){stage.requestFullscreen()?.catch(()=>{});}}catch(_){}}
 function present(demo){
@@ -64,17 +85,18 @@ function present(demo){
  const winner=demo?demoRoster[6]:rec?.result?.winner;
  if(!winner){msg('O resultado registrado não contém um ganhador para apresentação.',true);return;}
  const roster=demo?demoRoster:A(rec.roster.entries),stage=$('sdStage');
- clearTimeout(timer);const run=++stageRun;
+ clearTimeout(timer);stopMusic();const run=++stageRun;showStarted=performance.now();musicStep=0;
  const alive=()=>run===stageRun&&!stage.hidden&&(demo||session===token());
  const later=(fn,ms)=>{timer=setTimeout(()=>{if(alive())fn();else if(run===stageRun)exit();},ms);};
  $('sdStageMode').textContent=demo?'DEMONSTRAÇÃO • SEM VALIDADE':'RESULTADO OFICIAL REGISTRADO • '+rec.contest;
  $('sdStageTitle').textContent=demo?'Grande Sorteio de Natal • Ensaio':rec.title;
  $('sdStageAudit').textContent=demo?'Nomes fictícios. Nenhuma encomenda será sorteada.':'Certificado '+rec.certificate+' · Lista '+rec.roster.hash.slice(0,16)+'…';
- $('sdStagePhone').textContent='';$('sdStageNum').textContent='✦';$('sdStageName').textContent='É hora de celebrar!';
- $('sdStagePhase').textContent='CASEIRINHO × JOHN COSMÉTICOS';$('sdStageDetail').textContent='Obrigado por fazer parte da nossa história.';
+ $('sdStagePhone').textContent='';$('sdStageNum').innerHTML=santaMarkup();$('sdStageName').textContent='Ho, ho, ho! Feliz Natal!';
+ $('sdStagePhase').textContent='CASEIRINHO × JOHN COSMÉTICOS';$('sdStageDetail').textContent='O Papai Noel chegou com uma surpresa especial para vocês!';
  $('sdStageCount').textContent=roster.length+' participações';$('sdStageRoster').replaceChildren();$('sdConfetti').replaceChildren();
  $('sdReplay').hidden=true;stage.hidden=false;stage.classList.remove('revealed','countdown','rolling');stage.classList.add('intro');$('sdExit').focus();
- const pageSize=8,pages=Math.ceil(roster.length/pageSize);
+ const pageSize=Math.max(8,Math.ceil(roster.length/7)),pages=Math.max(1,Math.ceil(roster.length/pageSize)),pageMs=14000/pages;
+ setSound(true);
  function roll(page){
   stage.classList.remove('intro');stage.classList.add('rolling');
   if(page>=pages){countdown(5);return;}
@@ -83,7 +105,7 @@ function present(demo){
   $('sdStageDetail').textContent='Conheça as participações da lista '+(demo?'fictícia':'congelada')+' — sem eliminação';
   $('sdStageCount').textContent='Participações '+(page*pageSize+1)+'–'+Math.min(roster.length,(page+1)*pageSize)+' de '+roster.length;
   $('sdStageRoster').innerHTML=roster.slice(page*pageSize,(page+1)*pageSize).map((e,i)=>'<div class="sd-participant" style="--delay:'+i*70+'ms"><b>'+esc(pad(e.number))+'</b><span>'+esc(publicName(e.name))+'</span></div>').join('');
-  stageTone(440,.1);later(()=>roll(page+1),2600);
+  stageTone(440,.1);later(()=>roll(page+1),pageMs);
  }
  function countdown(n){
   stage.classList.remove('rolling','intro');stage.classList.add('countdown');
@@ -96,7 +118,7 @@ function present(demo){
   if(n>0)later(()=>countdown(n-1),1000);else later(reveal,1800);
  }
  function reveal(){
-  stage.classList.remove('countdown','rolling','intro');stage.classList.add('revealed');
+  stage.classList.remove('countdown','rolling','intro');stage.classList.add('revealed');stopMusic();
   $('sdStagePhase').textContent='🏆 TEMOS UM GANHADOR!';
   $('sdStageNum').textContent=pad(winner.number);$('sdStageName').textContent=publicName(winner.name);
   $('sdStageDetail').textContent='Parabéns! Você é a estrela desta celebração.';
@@ -104,12 +126,12 @@ function present(demo){
   const colors=['#ffe08a','#ff5474','#78e9bc','#fff','#7ecbff','#e2aaff'];
   for(let i=0;i<54;i++){const el=document.createElement('i');el.style.cssText='--x:'+((i*37)%100)+'%;--spin:'+((i%2?1:-1)*(180+i*9))+'deg;--delay:'+((i*73)%900)+'ms;--duration:'+(2600+(i*47)%1600)+'ms;--color:'+colors[i%colors.length];$('sdConfetti').appendChild(el);}
   [523,659,784,1047].forEach((freq,i)=>stageTone(freq,.38,i*.13));
-  $('sdReplay').hidden=false;$('sdReplay').onclick=()=>present(demo);
+  $('sdReplay').onclick=()=>present(demo);later(()=>{$('sdReplay').hidden=false;},3200);
  }
- later(()=>roll(0),2400);
+ later(()=>roll(0),6000);
 }
 function exit(){
- clearTimeout(timer);stageRun++;const stage=$('sdStage');if(!stage)return;
+ clearTimeout(timer);stopMusic();stageRun++;const stage=$('sdStage');if(!stage)return;
  if(document.fullscreenElement===stage)document.exitFullscreen()?.catch(()=>{});
  stage.hidden=true;stage.classList.remove('revealed','rolling','countdown','intro');
  for(const id of ['sdStageName','sdStagePhone','sdStageNum','sdStageDetail','sdStageCount','sdStagePhase','sdStageAudit','sdStageTitle','sdStageMode'])$(id).textContent='';
