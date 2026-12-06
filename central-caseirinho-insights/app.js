@@ -1964,6 +1964,16 @@ function renderFichas(){
 function fichaOptions(selected,role='component'){
  return '<option value="">Selecione um produto…</option>'+fichaProducts().filter(p=>s(p.id)===s(selected)||p.active!==false&&(role==='target'?fichaEligible(p):(p.types||[]).some(t=>['mp','embalagem','subproduto'].includes(s(t).trim().toLowerCase())))).map(p=>'<option value="'+esc(p.id)+'" '+(s(p.id)===s(selected)?'selected':'')+'>'+esc(p.name)+' · '+esc(p.code||'sem código')+' ('+esc(p.unit)+')</option>').join('');
 }
+function fichaTargetOptions(selected='',type='all',query=''){
+ const norm=v=>s(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ const q=norm(query);
+ const products=fichaProducts().filter(p=>{
+  const types=(p.types||[]).map(norm);
+  return (p.active!==false||s(p.id)===s(selected))&&fichaEligible(p)&&
+   (type==='all'||types.includes(type))&&(!q||norm(s(p.name)+' '+s(p.code)).includes(q));
+ }).sort((a,b)=>s(a.name).localeCompare(s(b.name),'pt-BR'));
+ return '<option value="">'+(products.length?'Selecione um produto…':'Nenhum produto encontrado')+'</option>'+products.map(p=>'<option value="'+esc(p.id)+'" '+(s(p.id)===s(selected)?'selected':'')+'>'+esc(p.name)+' · '+esc(p.code||'sem código')+' ('+esc(p.unit)+') · '+esc((p.types||[]).filter(t=>['produto acabado','subproduto'].includes(norm(t))).join(' / '))+'</option>').join('');
+}
 function fichaComponentRow(component={}){
  const row=document.createElement('div');row.className='ficha-component-row';
  row.innerHTML='<label>Insumo ou subproduto<select data-ficha-insumo required>'+fichaOptions(component.produtoId)+'</select></label>'+
@@ -1992,7 +2002,9 @@ function openFicha(productId='',fichaId=''){
  const existing=(st.fichasData.fichas||[]).find(f=>s(f.id)===s(fichaId))||fichaFor(productId)||null;
  const pId=productId||existing?.productId||'';
  const html='<form id="fichaForm" data-id="'+esc(existing?.id||'')+'" class="product-form">'+
- '<label>Produto acabado / subproduto<select id="fichaProduct" name="productId" required>'+fichaOptions(pId,'target')+'</select></label>'+
+ '<div class="form-grid"><label>Tipo de produto<select id="fichaTargetType"><option value="all">Todos</option><option value="produto acabado">Produto acabado</option><option value="subproduto">Subproduto</option></select></label>'+
+ '<label>Buscar produto<input type="search" id="fichaTargetSearch" placeholder="Nome ou código" autocomplete="off"></label></div>'+
+ '<label>Produto acabado / subproduto<select id="fichaProduct" name="productId" required>'+fichaTargetOptions(pId)+'</select></label>'+
  '<div class="form-grid"><label>Rendimento da receita<input name="yield" type="number" min="0.000001" step="any" required value="'+esc(existing?.yield||1)+'"></label>'+
  '<label>Unidade de rendimento<select name="unit">'+['UN','KG','G','L','ML','PCT','CX'].map(v=>'<option value="'+v+'" '+(s(existing?.unit||'UN')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
  '<div class="form-grid"><label>Custo adicional total (R$)<input name="extraCost" type="number" min="0" step=".01" value="'+esc(existing?.extraCost||0)+'"></label>'+
@@ -2031,7 +2043,19 @@ function openFicha(productId='',fichaId=''){
  old.forEach(part=>E('fichaComponentList').appendChild(fichaComponentRow(part)));
  E('fichaComponentList').addEventListener('click',e=>{if(e.target.closest('[data-ficha-remove]')){const rows=E('fichaComponentList').querySelectorAll('.ficha-component-row');if(rows.length>1){e.target.closest('.ficha-component-row').remove();updateSummary();}}});
  form.addEventListener('input',updateSummary);form.addEventListener('change',updateSummary);updateSummary();
- E('fichaProduct').addEventListener('change',()=>{const f=fichaFor(E('fichaProduct').value);if(f&&s(f.id)!==s(E('fichaForm').dataset.id))toast('Este produto já possui ficha. Escolha Editar ficha na lista.',true);});
+ const target=E('fichaProduct'),type=E('fichaTargetType'),search=E('fichaTargetSearch');
+ const refreshTargets=()=>{const selected=target.value||pId;target.innerHTML=fichaTargetOptions(selected,type.value,search.value);updateSummary();};
+ type.addEventListener('change',refreshTargets);
+ search.addEventListener('input',refreshTargets);
+ target.addEventListener('change',()=>{
+  const id=target.value;if(!id)return;
+  const f=fichaFor(id);
+  if((existing&&s(id)!==s(pId))||(!existing&&f)){
+   if(window.confirm('Abrir a ficha do produto selecionado? Alterações não salvas da ficha atual serão descartadas.')){openFicha(id,f?.id||'');return;}
+   type.value='all';search.value='';target.innerHTML=fichaTargetOptions(existing?pId:'');updateSummary();
+  }
+ });
+ form.dataset.originalProductId=existing?s(pId):'';
 }
 
 /* Cupom de produção: somente dados da ficha salva, sem valores financeiros. */
@@ -2161,6 +2185,8 @@ async function saveFicha(e){
  const payload={id:form.dataset.id||undefined,productId:s(fd.get('productId')),yield:Number(fd.get('yield')),unit:s(fd.get('unit')),extraCost:Number(fd.get('extraCost')),components,
   minimumProduction:Number(fd.get('minimumProduction')),leadDays:Number(fd.get('leadDays')),productionDay:Number(fd.get('productionDay')),notes:s(fd.get('notes'))};
  if(!payload.productId||components.some(x=>!x.productId||x.quantity<=0))return toast('Revise o produto, os componentes e as quantidades.',true);
+ if(form.dataset.originalProductId&&s(payload.productId)!==s(form.dataset.originalProductId))return toast('Abra a ficha do produto selecionado antes de salvar.',true);
+ const linked=fichaFor(payload.productId);if(linked&&s(linked.id)!==s(payload.id))return toast('Este produto já possui ficha. Abra a ficha existente para editar.',true);
  if(!window.confirm('Salvar a ficha técnica com '+components.length+' componente(s) diretamente no ERP Caseirinho?'))return;
  const btn=form.querySelector('[type=submit]');btn.disabled=true;btn.textContent='Salvando ficha…';
  try{await api('fichas',{method:'POST',body:payload});hideModal();toast('✅ Ficha técnica salva no ERP.');await loadFichas();if(st.salesLoaded)await loadSales();nav('fichas');}
