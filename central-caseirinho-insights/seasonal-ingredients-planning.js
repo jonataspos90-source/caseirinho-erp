@@ -1,4 +1,4 @@
-/* Pré-lista de insumos a partir das fichas técnicas ERP e das encomendas pagas.
+/* Pré-lista de insumos a partir das fichas técnicas ERP e das encomendas ativas.
    Somente leitura. Não desconta saldo de estoque nem gera pedido de compra. */
 (()=>{
 'use strict';
@@ -29,16 +29,16 @@ async function calculate(){
   if(!o?.ok||!Array.isArray(o.orders)||!f?.ok||!Array.isArray(f.fichas)||!Array.isArray(f.products))throw Error('Dados de encomendas ou fichas incompletos');
   const source=o.orders.filter(x=>chosen.has(String(x.id)));
   if(source.length!==chosen.size)throw Error('A lista mudou. Atualize encomendas e refaça a seleção.');
-  const orders=source.filter(x=>x.seasonal?.depositStatus==='PAID'&&!['CANCELADO','RECUSADO','REJEITADO','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO'].includes(String(x.status).toUpperCase()));
+  const orders=source.filter(x=>!['CANCELADO','CANCELLED','RECUSADO','REJEITADO','REJECTED','ESTORNADO','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO','COMPLETED','DELIVERED'].includes(String(x.status).toUpperCase()));
   const excluded=source.length-orders.length;
   const productMap=new Map(f.products.map(x=>[String(x.id),x]));
   const fichaMap=new Map(f.fichas.filter(x=>String(x.status||'ATIVO').toUpperCase()!=='INATIVO').map(x=>[String(x.productId),x]));
   const rows=new Map(),warnings=[];
-  if(excluded)warnings.push(excluded+' pedido(s) excluído(s) por falta de sinal confirmado ou por estarem cancelados/concluídos.');
+  if(excluded)warnings.push(excluded+' pedido(s) excluído(s) por estarem cancelados/concluídos.');
   for(const order of orders){
-   const items=Array.isArray(order.items)?order.items:[];
+   const items=Array.isArray(order.items)?order.items:Array.isArray(order.itens)?order.itens:[];
    for(const item of items){
-    const id=String(item.produtoId||item.productId||''),name=String(item.nome||item.name||id),qty=amount(item.quantidade??item.quantity);
+    const id=String(item.produtoId||item.productId||item.id||''),name=String(item.nome||item.name||id),qty=amount(item.quantidade??item.quantity??item.qty??1);
     if(!(qty>0)||!Number.isFinite(qty)){warnings.push('Pedido #'+order.code+': quantidade inválida para '+name);continue}
     const ficha=fichaMap.get(id);
     if(!ficha){warnings.push('Pedido #'+order.code+': '+name+' sem ficha técnica vinculada; não calculado.');continue}
@@ -58,7 +58,7 @@ async function calculate(){
   const sorted=[...rows.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   snapshot={rows:sorted,warnings:[...new Set(warnings)],orders:orders.length,checkedAt:new Date()};
   $('ingredientsRows').innerHTML=sorted.length?sorted.map(r=>'<tr><td>'+esc(r.name)+'</td><td><b>'+fmt(r.total)+'</b></td><td>'+esc(r.unit)+'</td><td>'+esc([...r.parents].join(', '))+'</td></tr>').join(''):'<tr><td colspan="4">Nenhum componente calculável. Confira fichas e produtos vinculados.</td></tr>';
-  $('ingredientsMessage').textContent='Consultado em '+snapshot.checkedAt.toLocaleString('pt-BR')+' · '+orders.length+' encomenda(s) com sinal confirmado · '+sorted.length+' insumos calculados.';
+  $('ingredientsMessage').textContent='Consultado em '+snapshot.checkedAt.toLocaleString('pt-BR')+' · '+orders.length+' encomenda(s) ativas (com ou sem sinal) · '+sorted.length+' insumos calculados.';
   $('ingredientsWarnings').innerHTML=snapshot.warnings.length?'<p class="notice" style="color:#8a4d12"><b>Itens para conferir:</b><br>'+snapshot.warnings.map(esc).join('<br>')+'</p>':'';
   $('ingredientsCsv').disabled=!sorted.length;$('ingredientsPrint').disabled=!sorted.length;
  }catch(err){
