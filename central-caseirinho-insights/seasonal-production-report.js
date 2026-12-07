@@ -12,7 +12,7 @@ function rows(){
  return orders.filter(o=>{
   const d=String(o.deliveryDate||'').slice(0,10),s=o.seasonal||{},state=String(o.status||'').toUpperCase();
   if(['CANCELADO','CANCELLED','REJEITADO','RECUSADO','REJECTED','ESTORNADO','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO','COMPLETED','DELIVERED'].includes(state))return false;
-  if(from&&d<from||to&&d>to||camp&&String(s.campaignId)!==camp)return false;
+  if((/^\d{4}-\d{2}-\d{2}$/.test(d)&&(from&&d<from||to&&d>to))||camp&&String(s.campaignId)!==camp)return false;
   if(mode==='confirmed'&&s.depositStatus!=='PAID'||mode==='pending'&&s.depositStatus==='PAID')return false;
   return !term||(String(o.code)+' '+String(o.name)+' '+String(o.phone)+' '+String(s.campaignTitle)).toLowerCase().includes(term);
  });
@@ -61,7 +61,7 @@ function controls(){
  '<div class="toolbar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">'+
  '<label>De <input type="date" id="prodFrom"></label><label>Até <input type="date" id="prodTo"></label>'+
  '<label>Campanha <select id="prodCampaign"><option value="">Todas</option></select></label>'+
- '<label>Sinal <select id="prodMode"><option value="confirmed">Confirmado (produção)</option><option value="pending">Pendente</option><option value="all">Todos (conferência)</option></select></label>'+
+ '<label>Sinal <select id="prodMode"><option value="all">Todos (previsão)</option><option value="confirmed">Confirmado (produção)</option><option value="pending">Pendente</option></select></label>'+
  '<label>Buscar <input type="search" id="prodSearch" placeholder="Pedido ou cliente"></label>'+
  '<button type="button" class="btn" id="prodReload">🔄 Atualizar</button></div>'+
  '<p id="prodTimestamp" class="subtitle"></p><div class="toolbar"><button type="button" class="btn small" id="prodAll">Selecionar filtrados</button><button type="button" class="btn small" id="prodNone">Limpar seleção</button></div>'+
@@ -80,7 +80,7 @@ function controls(){
  $('prodPrint').onclick=()=>printReport(false);
  $('prodPrintCards').onclick=()=>printReport(true);
  const today=new Date();const y=today.getFullYear(),m=String(today.getMonth()+1).padStart(2,'0'),d=String(today.getDate()).padStart(2,'0');
- $('prodFrom').value=y+'-'+m+'-'+d;
+ $('prodFrom').value='';
  $('prodTo').value='';
  draw();
 }
@@ -97,7 +97,7 @@ async function load(){
   const prev=$('prodCampaign').value,campaigns=new Map(orders.map(o=>[String(o.seasonal?.campaignId||''),String(o.seasonal?.campaignTitle||'Campanha')]).filter(([id])=>id));
   $('prodCampaign').innerHTML='<option value="">Todas</option>'+[...campaigns].map(([id,title])=>'<option value="'+esc(id)+'">'+esc(title)+'</option>').join('');
   if(campaigns.has(prev))$('prodCampaign').value=prev;
-  selectedCodes.clear();draw();
+  selectedCodes=new Set(rows().map(o=>String(o.id)));draw();
  }catch(err){$('prodTimestamp').textContent='Falha na atualização: '+err.message+'. Dados anteriores preservados; não imprima produção sem atualizar.';$('prodPrint').disabled=true;$('prodPrintCards').disabled=true}
  finally{b.disabled=false;b.textContent='🔄 Atualizar'}
 }
