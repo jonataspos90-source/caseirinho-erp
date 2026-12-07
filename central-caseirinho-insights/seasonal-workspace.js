@@ -38,7 +38,7 @@ function setup(){
  const nav=document.createElement('nav');nav.id='seasonWorkspaceNav';nav.className='season-workspace-nav';nav.setAttribute('aria-label','Submódulos de encomendas');
  const tabs=[
   ['campaigns','📅 Campanhas'],['products','📦 Produtos ERP'],['exclusives','🍝 Exclusivos'],
-  ['merch','🏷️ Categorias e packs'],['publishing','🚀 Publicação'],['orders','🧾 Pedidos e sinais'],['production','👩‍🍳 Produção'],['draw','🍀 Sorteio Oficial']
+  ['merch','🏷️ Categorias e packs'],['publishing','🚀 Publicação'],['management','📊 Gestão integrada'],['orders','🧾 Pedidos e sinais'],['production','👩‍🍳 Produção'],['draw','🍀 Sorteio Oficial']
  ];
  tabs.forEach(([key,label])=>{
   const b=document.createElement('button');b.type='button';b.className='season-workspace-tab';b.dataset.workspace=key;b.textContent=label;
@@ -51,14 +51,15 @@ function setup(){
  const originalOrders=root.querySelector('[data-season-admin-tab="orders"]');
  function switchTo(key){
   const draw=id('seasonDrawPanel');if(draw)draw.hidden=key!=='draw';
-  const isOrders=key==='orders'||key==='production';
+  const isOrders=key==='orders'||key==='production'||key==='management';
   (isOrders?originalOrders:originalCampaign)?.click();
   card.style.display=key==='campaigns'?'':'none';
   cards.style.display=key==='campaigns'?'':'none';
   Object.entries(panels).forEach(([name,p])=>{p.style.display=name===key?'':'none'});
   Array.from(orders.children).forEach(child=>{
    const isReport=child.id==='productionReport';
-   child.style.display=key==='production'?(isReport?'':'none'):(isReport?'none':'');
+   const isManagement=child.id==='seasonManagement';
+   child.style.display=key==='management'?(isManagement?'':'none'):key==='production'?(isReport?'':'none'):((isReport||isManagement)?'none':'');
   });
   if(key==='production'&&!id('productionReport')){
    const note=document.createElement('p');note.id='seasonProductionLoading';note.className='notice';
@@ -67,6 +68,7 @@ function setup(){
   }else{
    const note=id('seasonProductionLoading');if(note)note.remove();
   }
+  if(key==='management')window.CaseirinhoSeasonManagement?.open?.();
   if(key==='draw'&&root.classList.contains('active'))window.CaseirinhoDraw?.open?.();
   nav.querySelectorAll('button').forEach(b=>{
    const active=b.dataset.workspace===key;
