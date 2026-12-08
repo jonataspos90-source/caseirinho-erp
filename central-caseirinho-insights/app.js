@@ -140,7 +140,7 @@ function setupInstall(){
    sessionStorage.setItem(refreshKey,'1');
    window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=20261207-sazonal-fiado150',{
+  navigator.serviceWorker.register('./sw.js?v=20261208-crm151',{
    scope:'./',updateViaCache:'none'
   }).then(reg=>{
    let lastUpdate=0;
@@ -342,14 +342,66 @@ function renderOverview(){
  E('recentContacts').innerHTML=recent.length?table(['Cliente','WhatsApp','Primeiro cadastro','Pedidos'],recent.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(tel(x.phone))+'</td><td>'+dt(x.first_registration)+'</td><td>'+n(x.orders)+'</td></tr>')):cellEmpty('Nenhum primeiro cadastro comprovado nas últimas 24 horas.');
 }
 function contactButtons(c){return '<button type="button" class="btn small whatsapp" data-action="hello" data-phone="'+esc(c.phone)+'">💬 Mensagem</button> <button type="button" class="btn small gold" data-action="catalog" data-phone="'+esc(c.phone)+'">🍝 Cardápio</button> <button type="button" class="btn small" data-action="customerOrders" data-phone="'+esc(c.phone)+'">📦 Ver compras</button>';}
+
+function crmLatest(c){return [c.last_registration,c.last_order,c.last_identified,c.last_erp,c.last_visit].filter(v=>v&&!isNaN(new Date(v).getTime())).sort((a,b)=>new Date(b)-new Date(a))[0];}
+function crmDay(v){if(!v)return '';const d=new Date(v);if(isNaN(d.getTime()))return '';const p=dayFmt.formatToParts(d);return ['year','month','day'].map(k=>p.find(x=>x.type===k)?.value||'').join('-');}
+function crmDateValue(c){const field=E('crmDateField')?.value||'latest';return field==='latest'?crmLatest(c):c[field];}
+function crmFilteredContacts(){
+ const q=s(E('contactSearch').value).toLowerCase().trim(),filter=E('contactFilter').value,from=E('crmFrom')?.value||'',to=E('crmTo')?.value||'';
+ return st.contacts.filter(x=>(s(x.name)+' '+s(x.phone)).toLowerCase().includes(q)&&(
+ filter==='all'||filter==='orders'&&n(x.orders)>0||filter==='leads'&&n(x.orders)===0||filter==='visits'&&n(x.visits)>0||filter==='erp'&&n(x.erp_records)>0||filter==='store'&&(n(x.registrations)>0||n(x.orders)>0||!!x.last_identified)||filter==='marketing'&&!!x.marketing_optin)&&
+ (!from&&!to||(()=>{const d=crmDay(crmDateValue(x));return !!d&&(!from||d>=from)&&(!to||d<=to)})()));
+}
+function crmDatePreset(days){
+ const today=crmDay(new Date()), d=new Date(today+'T12:00:00-03:00');
+ E('crmTo').value=days===0?'':today;
+ if(days==='month')E('crmFrom').value=today.slice(0,7)+'-01';else if(days===0)E('crmFrom').value='';else{d.setUTCDate(d.getUTCDate()-days+1);E('crmFrom').value=crmDay(d);}
+ renderContacts();
+}
+function crmSetup(){
+ if(E('crmFrom'))return;
+ const style=document.createElement('style');style.textContent='.crm-period{background:#fff;border:1px solid #cddff0;border-radius:14px;padding:14px;margin:0 0 12px;display:grid;gap:12px}.crm-period-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.crm-period-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}.crm-period label,.crm-compose label{display:grid;gap:5px;font-weight:650;color:#173d68}.crm-period select,.crm-period input,.crm-compose select,.crm-compose textarea,.crm-compose input{width:100%;min-width:0;box-sizing:border-box;border:1px solid #c8d9eb;border-radius:9px;padding:10px;background:#fff;color:#163654}.crm-quick{display:flex;gap:6px;flex-wrap:wrap}.crm-quick button{border-radius:20px}.crm-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.crm-stat{border-radius:10px;padding:10px;background:#e9f3ff;color:#164581}.crm-stat:nth-child(2){background:#e3f7ef;color:#166348}.crm-stat:nth-child(3){background:#fff2db;color:#805010}.crm-stat b{display:block;font-size:22px}.crm-compose{display:grid;gap:12px}.crm-recipient{background:#eaf3ff;border:1px solid #cadff5;border-radius:12px;padding:12px;color:#123b6b}.crm-compose textarea{resize:vertical;min-height:200px;line-height:1.5;font:inherit}.crm-compose .toolbar{flex-wrap:wrap}.crm-compose small{color:#526b83}.crm-template-save{background:#f4f8fc;padding:12px;border-radius:12px;display:grid;gap:8px}.crm-period [hidden],.crm-compose [hidden]{display:none!important}@media(max-width:650px){.crm-period-grid{grid-template-columns:1fr 1fr}.crm-period-grid label:first-child{grid-column:1/-1}.crm-stats{gap:5px}.crm-stat{padding:7px}.crm-stat b{font-size:18px}}';document.head.append(style);
+ const box=document.createElement('div');box.className='crm-period';box.innerHTML='<div class="crm-period-head"><strong>📅 Consultar contatos por período</strong><div class="crm-quick"><button type="button" class="btn small" data-crm-days="1">Hoje</button><button type="button" class="btn small" data-crm-days="7">7 dias</button><button type="button" class="btn small" data-crm-days="30">30 dias</button><button type="button" class="btn small" data-crm-days="month">Este mês</button><button type="button" class="btn small" data-crm-days="0">Limpar datas</button></div></div><div class="crm-period-grid"><label>Consultar pela data de<select id="crmDateField"><option value="latest">Última interação</option><option value="first_registration">Primeiro cadastro</option><option value="last_registration">Último cadastro</option><option value="last_visit">Última visita</option><option value="last_order">Último pedido</option></select></label><label>Data inicial<input id="crmFrom" type="date"></label><label>Data final<input id="crmTo" type="date"></label></div><small class="muted">O período considera a data escolhida, no horário de Brasília; pedidos e visitas são os totais do contato.</small><div id="crmDateWarning" class="notice warn" hidden>Data inicial posterior à data final.</div><div class="crm-stats"><div class="crm-stat"><small>Contatos encontrados</small><b id="crmStatTotal">0</b></div><div class="crm-stat"><small>Já compraram</small><b id="crmStatBuyers">0</b></div><div class="crm-stat"><small>Sem pedidos</small><b id="crmStatLeads">0</b></div></div>';
+ E('contactSearch').closest('.toolbar').before(box);
+ ['crmDateField','crmFrom','crmTo'].forEach(id=>E(id).addEventListener('change',renderContacts));
+ box.querySelectorAll('[data-crm-days]').forEach(b=>b.addEventListener('click',()=>crmDatePreset(b.dataset.crmDays==='month'?'month':Number(b.dataset.crmDays))));
+}
+const CRM_TEMPLATE_KEY='caseirinho_crm_message_templates_v1';
+function crmCustomTemplates(){try{const v=JSON.parse(localStorage.getItem(CRM_TEMPLATE_KEY)||'[]');return Array.isArray(v)?v.filter(x=>x&&typeof x.title==='string'&&typeof x.text==='string').slice(0,50):[]}catch(_){return []}}
+function crmTemplates(){return [
+ {title:'Boas-vindas',text:'Oi, {nome}! 💚 Tudo bem?\n\nAqui é a família do Caseirinho Massas Artesanais! 🍝 Que alegria ter você por aqui. Se precisar de ajuda para conhecer nossos produtos ou fazer seu pedido, conte com a gente!\n\n{loja}'},
+ {title:'Ajuda com primeiro pedido',text:'Oi, {nome}! Tudo bem? 😊\n\nAqui é do Caseirinho. Posso ajudar você a escolher os sabores ou finalizar seu primeiro pedido? Estou à disposição!\n\n{loja}'},
+ {title:'Agradecimento pela compra',text:'Oi, {nome}! 💚 Muito obrigado por escolher o Caseirinho! Preparamos tudo com muito carinho. Esperamos que você aproveite cada pedacinho!'},
+ {title:'Pós-venda e avaliação',text:'Oi, {nome}! Tudo bem? 😊 Gostaríamos de saber o que achou do seu pedido do Caseirinho. Sua opinião é muito importante para nós!'},
+ {title:'Solicitar autorização para ofertas',text:'Oi, {nome}! 💚 Podemos enviar novidades e ofertas do Caseirinho de vez em quando? Se quiser receber, responda QUERO. Se preferir não receber, tudo bem!'},
+ {title:'Encomendas de Natal',promo:true,text:'Oi, {nome}! 🎄 Já estamos recebendo encomendas de Natal no Caseirinho! Pedidos até 18/12, com entregas e retiradas nos dias 23 e 24/12. Confira as opções em {loja} 💚'},
+ {title:'Novidades e ofertas',promo:true,text:'Oi, {nome}! 🍝 Temos novidades no Caseirinho! Confira nossos sabores e ofertas na loja: {loja} 💚'},
+ ...crmCustomTemplates().map(x=>({...x,custom:true})),
+ {title:'Mensagem livre',text:''}
+];}
+function crmCompose(phone){
+ const c=clientFor(phone);if(c.optout)return toast('Cliente marcou não contatar.',true);
+ const templates=crmTemplates(),personalize=t=>t.replace(/\{nome\}/g,()=>first(c.name)).replace(/\{loja\}/g,()=>STORE);
+ modal('💬 Mensagem para '+c.name,'<div class="crm-compose"><div class="crm-recipient"><b>'+esc(c.name)+'</b><br>'+esc(tel(c.phone))+' · '+(c.marketing_optin?'Ofertas autorizadas':'Sem autorização de ofertas')+'</div><label>Escolha uma mensagem pronta<select id="crmTemplate">'+templates.map((t,i)=>'<option value="'+i+'">'+esc(t.title)+(t.custom?' • meu modelo':'')+(t.promo?' • promocional':'')+'</option>').join('')+'</select></label><label>Mensagem editável<textarea id="crmMessage" rows="9"></textarea></label><small>Personalizamos o primeiro nome e o link da loja. Revise o texto antes de enviar.</small><div id="crmPromoWarning" class="notice warn" hidden>Este cliente não autorizou ofertas. Escolha uma mensagem não promocional.</div><div class="toolbar"><button type="button" class="btn whatsapp" id="crmOpenWhats">💬 Abrir WhatsApp</button><button type="button" class="btn" id="crmCopy">📋 Copiar texto</button><button type="button" class="btn gold" id="crmSaveToggle">⭐ Salvar como modelo</button><button type="button" class="btn" id="crmRemoveTemplate" hidden>Excluir modelo</button></div><div class="crm-template-save" id="crmSavePanel" hidden><label>Nome do modelo<input id="crmTemplateName" maxlength="70" placeholder="Ex.: lembrete de retirada"></label><label>Texto reutilizável<textarea id="crmReusable" rows="5"></textarea></label><small>Use {nome} e {loja}. Não salve dados pessoais, valores ou informações específicas de clientes. Os modelos são salvos neste navegador.</small><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="crmIsPromo" style="width:auto"> Modelo promocional (exige autorização)</label><button type="button" class="btn primary" id="crmSaveTemplate">Salvar modelo</button></div><div class="notice">A Central não envia nem confirma mensagens automaticamente. O envio é concluído no WhatsApp.</div></div>');
+ const select=E('crmTemplate'),area=E('crmMessage'),selected=()=>templates[Number(select.value)],allowed=()=>!selected().promo||!!clientFor(phone).marketing_optin;
+ function update(){const t=selected();area.value=personalize(t.text);E('crmPromoWarning').hidden=allowed();E('crmOpenWhats').disabled=!allowed();E('crmCopy').disabled=!allowed();E('crmRemoveTemplate').hidden=!t.custom;E('crmSavePanel').hidden=true;}
+ select.addEventListener('change',update);update();
+ E('crmOpenWhats').onclick=()=>{if(clientFor(phone).optout||!allowed())return toast('Contato sem autorização para esta mensagem.',true);if(!area.value.trim())return toast('Escreva uma mensagem.',true);openWhats(phone,area.value.trim());};
+ E('crmCopy').onclick=async()=>{if(!allowed()||clientFor(phone).optout)return;if(!area.value.trim())return toast('Escreva uma mensagem.',true);try{await navigator.clipboard.writeText(area.value);toast('Mensagem copiada!')}catch(_){area.focus();area.select();toast('Selecione e copie o texto manualmente.',true)}};
+ E('crmSaveToggle').onclick=()=>{E('crmSavePanel').hidden=!E('crmSavePanel').hidden;if(!E('crmSavePanel').hidden){E('crmReusable').value=area.value===personalize(selected().text)?selected().text:area.value.split(STORE).join('{loja}').split(first(c.name)).join('{nome}');E('crmIsPromo').checked=!!selected().promo;E('crmTemplateName').value='';E('crmTemplateName').focus();}};
+ E('crmSaveTemplate').onclick=()=>{const title=E('crmTemplateName').value.trim(),text=E('crmReusable').value.trim();if(!title||!text)return toast('Informe nome e texto do modelo.',true);const list=crmCustomTemplates();if(list.length>=50)return toast('Limite de 50 modelos. Exclua um modelo antigo.',true);if(list.some(x=>x.title.toLowerCase()===title.toLowerCase()))return toast('Já existe um modelo com esse nome.',true);try{localStorage.setItem(CRM_TEMPLATE_KEY,JSON.stringify([...list,{title,text,promo:E('crmIsPromo').checked}]));crmCompose(phone);E('crmTemplate').value=String(crmTemplates().findIndex(t=>t.custom&&t.title===title));E('crmTemplate').dispatchEvent(new Event('change'));toast('Modelo salvo neste navegador.')}catch(_){toast('Não foi possível salvar o modelo neste navegador.',true)}};
+ E('crmRemoveTemplate').onclick=()=>{const t=selected();if(!t.custom||!confirm('Excluir o modelo '+t.title+'?'))return;try{localStorage.setItem(CRM_TEMPLATE_KEY,JSON.stringify(crmCustomTemplates().filter(x=>x.title!==t.title)));crmCompose(phone);toast('Modelo excluído.')}catch(_){toast('Não foi possível excluir o modelo.',true)}};
+}
+
 function renderContacts(){
- const q=s(E('contactSearch').value).toLowerCase().trim(),filter=E('contactFilter').value;
- const list=st.contacts.filter(x=>(s(x.name)+' '+s(x.phone)).toLowerCase().includes(q)&&(
- filter==='all'||filter==='orders'&&n(x.orders)>0||filter==='leads'&&n(x.orders)===0||filter==='visits'&&n(x.visits)>0||filter==='erp'&&n(x.erp_records)>0||filter==='store'&&(n(x.registrations)>0||n(x.orders)>0||!!x.last_identified)||filter==='marketing'&&!!x.marketing_optin));
+ const list=crmFilteredContacts(),from=E('crmFrom')?.value,to=E('crmTo')?.value;
+ if(E('crmDateWarning'))E('crmDateWarning').hidden=!(from&&to&&from>to);
+ if(E('crmStatTotal')){E('crmStatTotal').textContent=list.length;E('crmStatBuyers').textContent=list.filter(x=>n(x.orders)>0).length;E('crmStatLeads').textContent=list.filter(x=>n(x.orders)===0).length;}
+ const dateLabel=E('crmDateField')?.selectedOptions[0]?.textContent||'Última interação';
  E('contactTotal').textContent=list.length+' contatos';
  if(window.matchMedia('(max-width:790px)').matches){
   E('contactTable').innerHTML=list.length?'<div class="mobile-list">'+list.map(x=>{
-   const latest=[x.last_registration,x.last_order,x.last_identified,x.last_erp].filter(Boolean).sort().at(-1);
+   const latest=crmDateValue(x);
    return '<article class="mobile-record"><div class="mobile-record-head"><strong>'+esc(x.name)+'</strong><span class="badge '+(n(x.orders)>0?'good':'light')+'">'+(n(x.orders)>0?'Cliente':'Contato')+'</span></div>'+
    '<p>📱 '+esc(tel(x.phone))+'<br>📦 Pedidos: <b>'+n(x.orders)+'</b> · Visitas confirmadas: <b>'+n(x.visits)+'</b><br>🕒 '+dt(latest)+'</p>'+
    (x.optout?'<span class="badge bad">Não contatar</span>':'<div class="record-actions">'+contactButtons(x)+'</div>')+'</article>';
@@ -357,8 +409,8 @@ function renderContacts(){
   return;
  }
 
- E('contactTable').innerHTML=table(['Cliente / vínculo','WhatsApp','Visitas confirmadas','Pedidos','Última interação','WhatsApp'],list.map(x=>{
- const latest=[x.last_registration,x.last_order,x.last_identified].filter(Boolean).sort().at(-1);
+ E('contactTable').innerHTML=table(['Cliente / vínculo','WhatsApp','Visitas confirmadas','Pedidos',dateLabel,'WhatsApp'],list.map(x=>{
+ const latest=crmDateValue(x);
  return '<tr><td><b>'+esc(x.name)+'</b><br><span class="badge '+(n(x.orders)>0?'good':'light')+'">'+(n(x.orders)>0?'Cliente com pedido':n(x.registrations)>0?'Pré-cadastro da loja':n(x.erp_records)>0?'Cliente do ERP':'Identificado no app')+'</span> '+(n(x.erp_records)>0?'<span class="badge light">CRM ERP</span> ':'')+(n(x.registrations)>0?'<span class="badge light">Loja</span> ':'')+(x.optout?'<span class="badge bad">Não contatar</span>':x.marketing_optin?'<span class="badge good">Marketing autorizado</span>':'')+'</td><td>'+esc(tel(x.phone))+'</td><td>'+n(x.visits)+'</td><td>'+n(x.orders)+'</td><td>'+dt(latest)+'</td><td class="actions-cell">'+(x.optout?'<small class="muted">Contato bloqueado</small>':contactButtons(x))+'</td></tr>';
  }));
 }
@@ -667,7 +719,7 @@ async function markHandled(id){
 }
 function csv(){
  const heads=['Nome','WhatsApp','Registros','Pedidos','Visitas comprovadas','Último cadastro','Último pedido','Opt-in marketing','Não contatar'];
- const lines=[heads,...st.contacts.map(x=>[x.name,x.phone,x.registrations,x.orders,x.visits,dt(x.last_registration),dt(x.last_order),x.marketing_optin?'sim':'não',x.optout?'sim':'não'])];
+ const lines=[heads,...crmFilteredContacts().map(x=>[x.name,x.phone,x.registrations,x.orders,x.visits,dt(x.last_registration),dt(x.last_order),x.marketing_optin?'sim':'não',x.optout?'sim':'não'])];
  const data='\ufeff'+lines.map(row=>row.map(z=>'"'+s(z).replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const url=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
  const link=document.createElement('a');link.href=url;link.download='caseirinho-contatos-'+new Date().toISOString().slice(0,10)+'.csv';link.click();URL.revokeObjectURL(url);
@@ -3230,6 +3282,7 @@ function bind(){
  document.addEventListener('click',e=>{if(e.target?.id==='verifyProductTerms')verifyProductTerms();});
  E('logoutBtn').addEventListener('click',logout);
  E('clearSession').addEventListener('click',logout);
+ crmSetup();
  E('contactSearch').addEventListener('input',debounceRender(renderContacts));
  E('contactFilter').addEventListener('change',renderContacts);
  let orderSearchTimer=null;
@@ -3305,7 +3358,7 @@ function bind(){
  if(type==='photosProduct')return editProductPhotos(b.dataset.product);
  if(type==='publishDraft')return publishDraft(b.dataset.product);
  if(type==='mark')return markHandled(id);
- if(type==='hello'){const c=clientFor(phone);if(c.optout)return toast('Cliente marcou não contatar.',true);return openWhats(phone,hello(c));}
+ if(type==='hello')return crmCompose(phone);
  if(type==='catalog'||type==='respond')return prepareMenu(phone);
  if(type==='part'){openWhats(phone,window.__menuParts[Number(b.dataset.index)]||'');return;}
  if(type==='sharepart'){const text=window.__menuParts[Number(b.dataset.index)]||'';
