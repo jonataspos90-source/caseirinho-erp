@@ -140,7 +140,7 @@ function setupInstall(){
    sessionStorage.setItem(refreshKey,'1');
    window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=20261204-monitor131',{
+  navigator.serviceWorker.register('./sw.js?v=20261207-sazonal-fiado150',{
    scope:'./',updateViaCache:'none'
   }).then(reg=>{
    let lastUpdate=0;
@@ -3054,7 +3054,7 @@ function openSeasonFinancial(id,deliverySuggested=false){
  '<label>Valor total efetivamente recebido (R$)<input id="seasonFinancialAmount" type="number" inputmode="decimal" min="0" max="'+(total/100).toFixed(2)+'" step="0.01" required value="'+(received/100).toFixed(2)+'"></label>'+
  '<div class="toolbar"><button type="button" class="btn" id="seasonFinancialZero">Não pagou</button><button type="button" class="btn" id="seasonFinancialFull">Quitado</button></div>'+
  '<label class="quick-check"><input type="checkbox" id="seasonFinancialCredit" '+(credit?'checked':'')+'> Autorizar Fiado / Conta Cliente (saldo permanece a receber)</label>'+
- (completed?'<p class="notice">Entrega já concluída. O ajuste não reabre a entrega.</p>':'<label class="quick-check"><input type="checkbox" id="seasonFinancialDelivered" '+(deliverySuggested?'checked':'')+'> Confirmo que o cliente recebeu/retirou a encomenda</label>')+
+ (completed?'<p class="notice">Entrega já concluída. O ajuste não reabre a entrega.</p>':'<label class="quick-check"><input type="checkbox" id="seasonFinancialDelivered" '> Confirmo que o cliente recebeu/retirou a encomenda</label>')+
  '<p id="seasonFinancialPreview" class="notice"></p><label>Motivo / referência da conferência<textarea id="seasonFinancialReason" required minlength="8" maxlength="400" rows="3" placeholder="Ex.: Pix conferido no extrato ou fiado autorizado"></textarea></label>'+
  '<label class="quick-check"><input type="checkbox" id="seasonFinancialVerified" required> Conferi o valor real e autorizo a alteração. Não representa um novo pagamento automático.</label>'+
  '<p class="muted">Ajuste exclusivo da Central. O cliente não pode alterar recebimentos ou autorizar fiado.</p><p id="seasonFinancialFeedback" role="alert"></p><button id="seasonFinancialSave" class="btn primary" type="submit">Salvar situação financeira</button></form>');
