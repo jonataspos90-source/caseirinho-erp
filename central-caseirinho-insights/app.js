@@ -2915,7 +2915,7 @@ function seasonClientMessage(o){
  '\nData: '+seasonTextDate(o.deliveryDate)+'\nModalidade: '+(delivery?'Entrega (horário a combinar)':'Retirada (confirmar horário)')+
  '\nTotal: '+brl(o.total)+'\nSinal (50%): '+brl(f.depositDue)+' — '+(f.depositStatus==='PAID'?'RECEBIDO':'PENDENTE DE CONFIRMAÇÃO')+
  '\nRecebido: '+brl(n(f.depositPaid)+n(f.balancePaid))+'\nSaldo a receber: '+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+' — '+(f.balanceStatus==='PAID'?'QUITADO':f.creditAuthorized?'Conta Cliente / Fiado autorizado':delivery?'pagar antes da saída para entrega':'pagar na retirada')+
- '\n\nCONDIÇÕES: A produção é reservada após a confirmação efetiva do sinal. Confira itens, quantidades, data e endereço. Mudanças dependem de disponibilidade. Pedimos aviso antecipado para cancelamentos. Custos comprovados de produção poderão ser considerados em eventual retenção, observada a legislação e o direito de arrependimento aplicável às compras a distância. Se houver falha do Caseirinho, garantimos as soluções previstas na lei. Para entregas, o horário será combinado e o saldo deverá ser quitado antes do envio. Se não houver alguém no endereço, entraremos em contato para combinar alternativa e eventual custo de nova entrega.\n\nResponda: LI E CONCORDO E CONFIRMO OS DADOS DO PEDIDO. 💚';
+ '\n\nCONDIÇÕES: A produção é reservada após a confirmação efetiva do sinal ou autorização administrativa de fiado. Confira itens, quantidades, data e endereço. Mudanças dependem de disponibilidade. Pedimos aviso antecipado para cancelamentos. Custos comprovados de produção poderão ser considerados em eventual retenção, observada a legislação e o direito de arrependimento aplicável às compras a distância. Se houver falha do Caseirinho, garantimos as soluções previstas na lei. Para entregas, o horário será combinado e o saldo deverá ser quitado antes do envio, salvo quando autorizado pela Central. Se não houver alguém no endereço, entraremos em contato para combinar alternativa e eventual custo de nova entrega.\n\nResponda: LI E CONCORDO E CONFIRMO OS DADOS DO PEDIDO. 💚';
 }
 async function seasonCopyClientMessage(id){
  const o=(st.seasonOrders?.orders||[]).find(x=>s(x.id)===s(id));if(!o)return seasonAlert('Atualize os pedidos.',true);
@@ -3085,6 +3085,7 @@ async function openSeasonalReceipt(code){
   st.seasonOrders=await api('seasonal-orders');
   const o=seasonalForOrder({code}),f=o?.seasonal;
   if(!f)throw Error('Encomenda não encontrada.');
+  if(f.paymentMode!=='PIX_MP_50'&&!isMercadoPagoOrder(orderLookup(code)))return openSeasonFinancial(o.id);
   const paid=n(f.depositPaid)+n(f.balancePaid),due=Math.max(0,n(o.total)-paid);
   const blocked=['CANCELADO','REJEITADO','RECUSADO','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO'].includes(s(o.status).toUpperCase());
   const online=f.paymentMode==='PIX_MP_50'||isMercadoPagoOrder(orderLookup(code));
