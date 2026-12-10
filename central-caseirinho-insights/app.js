@@ -1047,8 +1047,23 @@ async function saveProduct(e){
  }
  button.disabled=false;button.textContent=original;
 }
+function receiptMoneyValue(v){if(v==null||v==='')return null;const a=Number(v);return Number.isFinite(a)?Math.round(a*100):null;}
+function receiptFinancial(order){
+ const cents=receiptMoneyValue,items=(Array.isArray(order.items)?order.items:[]).map(x=>{
+  const q=Number(x.quantity)||0,net=cents(x.total)??Math.round((cents(x.unitPrice)??0)*q),saving=Math.max(0,cents(x.discount)??0);
+  const gross=cents(x.totalOriginal)??(cents(x.unitPriceOriginal)!==null?Math.round(cents(x.unitPriceOriginal)*q):net+saving);
+  return {...x,receiptGross:gross/100,receiptUnit:(cents(x.unitPriceOriginal)??(q>0?Math.round(gross/q):cents(x.unitPrice)??0))/100,receiptNet:net/100};
+ });
+ const itemGross=Math.round(items.reduce((a,x)=>a+x.receiptGross,0)*100),itemNet=Math.round(items.reduce((a,x)=>a+x.receiptNet,0)*100);
+ const subtotal=cents(order.subtotal)??itemNet,promo=Math.max(0,cents(order.discount)??0),freight=cents(order.freight)??0,total=cents(order.total)??subtotal+freight;
+ const gross=cents(order.subtotalOriginal)??Math.max(subtotal,itemGross,items.length?itemNet+promo:subtotal+(subtotal+freight===total?promo:0));
+ const difference=gross+freight-total,shownPromo=Math.min(promo,Math.max(0,difference)),remaining=difference-shownPromo;
+ const coupon=Math.min(Math.max(0,remaining),Math.max(0,cents(order.couponDiscount)??0)),cashback=Math.min(Math.max(0,remaining-coupon),Math.max(0,cents(order.cashbackDiscount)??0)),other=remaining-coupon-cashback;
+ const rows=[['Valor bruto dos produtos',gross/100],...(shownPromo?[['Desconto promocional',-shownPromo/100]]:[]),...(coupon?[['Desconto de cupom',-coupon/100]]:[]),...(cashback?[['Cashback utilizado',-cashback/100]]:[]),...(other?[['Outros ajustes',-other/100]]:[]),['Frete',freight/100],['Total do pedido',total/100]];
+ return {items,rows,lineLabel:items.length&&itemGross!==gross?'Valor registrado':'Valor original'};
+}
 function itemListHtml(order){
- const lines=(Array.isArray(order.items)?order.items:[]).map(x=>'<tr><td>'+esc(x.name||x.code)+'</td><td>'+n(x.quantity)+'</td><td>'+brl(x.unitPrice)+'</td><td>'+brl(x.total)+'</td></tr>');
+ const lines=receiptFinancial(order).items.map(x=>'<tr><td>'+esc(x.name||x.code)+'</td><td>'+n(x.quantity)+'</td><td>'+brl(x.receiptUnit)+'</td><td>'+brl(x.receiptGross)+'</td></tr>');
  return '<div class="table-wrap"><table class="table"><thead><tr><th>Produto</th><th>Qtde.</th><th>Unitário</th><th>Total</th></tr></thead><tbody>'+lines.join('')+'</tbody></table></div>';
 }
 function orderDetailsHtml(order){
@@ -1057,9 +1072,7 @@ function orderDetailsHtml(order){
  '<br><b>Status:</b> '+esc(order.status||'—')+' · <b>Integração:</b> '+esc(order.integration_status||'—')+
  '<br><b>Pagamento:</b> '+esc(order.payment||'Não informado')+'<br><b>Modalidade:</b> '+esc(order.modality||'—')+'</p>'+
  itemListHtml(order)+
- '<p><b>Subtotal:</b> '+brl(order.subtotal)+'<br><b>Frete:</b> '+brl(order.freight)+
- '<br><b>Desconto promocional informado:</b> '+brl(order.discount)+
- '<br><b>Total do pedido:</b> '+brl(order.total)+'</p>';
+ '<p>'+receiptFinancial(order).rows.map(([label,value])=>'<b>'+esc(label)+':</b> '+brl(value)).join('<br>')+'</p>';
 }
 function isMercadoPagoOrder(order){
  return /MERCADO\s*PAGO|MERCADOPAGO/i.test(s(order?.payment))||!!order?.paymentStatus;
@@ -1210,15 +1223,15 @@ function printDocument(title,html,thermal=false){
  w.focus();setTimeout(()=>{try{w.print();}catch(_){toast('Abra o menu da nova aba e escolha Imprimir → Salvar como PDF.',true)}},450);
 }
 function thermalOrderDetailsHtml(order){
- const items=Array.isArray(order.items)?order.items:[];
- const lines=items.map(x=>'<div class="receipt-item"><div class="receipt-name">'+esc(x.name||x.code||'Produto')+'</div><div class="receipt-values"><span>Qtd: '+esc(n(x.quantity))+'</span><span>Un: '+esc(brl(x.unitPrice))+'</span><span>'+esc(brl(x.total))+'</span></div></div>').join('');
- const amounts=[['Subtotal',order.subtotal],['Frete',order.freight],['Desconto promocional informado',order.discount],['Total do pedido',order.total]];
+ const financial=receiptFinancial(order),items=financial.items;
+ const lines=items.map(x=>'<div class="receipt-item"><div class="receipt-name">'+esc(x.name||x.code||'Produto')+'</div><div class="receipt-values"><span>Qtd: '+esc(n(x.quantity))+'</span><span>Un: '+esc(brl(x.receiptUnit))+'</span><span>'+esc(brl(x.receiptGross))+'</span></div></div>').join('');
+ const amounts=financial.rows;
  return '<p><b>Pedido #'+esc(order.code||'—')+'</b> · '+esc(dt(order.created_at))+'</p>'+
  '<p><b>Cliente:</b> '+esc(order.name||'Não informado')+'<br><b>WhatsApp:</b> '+esc(tel(order.phone))+
  '<br><b>Status:</b> '+esc(order.status||'—')+'<br><b>Integração:</b> '+esc(order.integration_status||'—')+
  '<br><b>Pagamento:</b> '+esc(order.payment||'Não informado')+'<br><b>Modalidade:</b> '+esc(order.modality||'—')+'</p>'+
- '<div class="receipt-heading">PRODUTOS</div>'+(lines||'<p>Itens não informados.</p>')+
- '<div class="receipt-sum">'+amounts.map(([label,value],i)=>'<div class="receipt-line'+(i===3?' receipt-total':'')+'"><span>'+esc(label)+'</span><b>'+esc(brl(value))+'</b></div>').join('')+'</div>';
+ '<div class="receipt-heading">PRODUTOS · '+esc(financial.lineLabel)+'</div>'+(lines||'<p>Itens não informados.</p>')+
+ '<div class="receipt-sum">'+amounts.map(([label,value],i)=>'<div class="receipt-line'+(i===amounts.length-1?' receipt-total':'')+'"><span>'+esc(label)+'</span><b>'+esc(brl(value))+'</b></div>').join('')+'</div>';
 }
 function pdfOrder(code,thermal=true){
  const x=st.orders.find(v=>s(v.code)===s(code))||(window.__customerOrders||[]).find(v=>s(v.code)===s(code));
