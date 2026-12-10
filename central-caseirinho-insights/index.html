@@ -1131,8 +1131,8 @@ body{background:#edf3f9;color:var(--ink)}
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261208-crm151" defer></script><script src="./erp-production-register.js?v=20261210-labels2" defer></script>
-<script src="./thermal-orders.js?v=20261204-monitor131" defer></script>
+<script src="./app.js?v=20261210-receiptgross1" defer></script><script src="./erp-production-register.js?v=20261210-labels2" defer></script>
+<script src="./thermal-orders.js?v=20261210-receiptgross1" defer></script>
 <script src="./fiscal-sandbox.js?v=20261204-fiscal2" defer></script>
 <script src="./central-premium.js?v=20261201-fix106" defer></script>
 <script src="./store-hours-admin.js?v=20261116-2" defer></script>
@@ -1171,4 +1171,4 @@ body{background:#edf3f9;color:var(--ink)}
 <script src="./devedores.js?v=20261201-fiado112" defer></script>
 <script src="./convenios-receber.js?v=20261119-1" defer></script>
 <script src="./cart-recovery.js?v=20261122-3" defer></script>
-<script>document.addEventListener('DOMContentLoaded',()=>{const button=document.getElementById('stationSettings'),status=document.getElementById('stationPrintStatus');if(!window.CaseirinhoThermal){if(status)status.textContent='Monitor indisponível. Toque para tentar carregar novamente.';if(button)button.onclick=()=>{if(status)status.textContent='Tentando conectar o monitor…';const script=document.createElement('script');script.src='./thermal-orders.js?v=20261204-monitor131&retry=1';script.onload=()=>{if(window.CaseirinhoThermal)window.CaseirinhoThermal.dialog();else if(status)status.textContent='Falha na inicialização. Atualize a Central.'};script.onerror=()=>{if(status)status.textContent='Falha ao carregar monitor. Atualize a Central e confira a conexão.'};document.head.appendChild(script)}}});</script></body></html>
+<script>document.addEventListener('DOMContentLoaded',()=>{const button=document.getElementById('stationSettings'),status=document.getElementById('stationPrintStatus');if(!window.CaseirinhoThermal){if(status)status.textContent='Monitor indisponível. Toque para tentar carregar novamente.';if(button)button.onclick=()=>{if(status)status.textContent='Tentando conectar o monitor…';const script=document.createElement('script');script.src='./thermal-orders.js?v=20261210-receiptgross1&retry=1';script.onload=()=>{if(window.CaseirinhoThermal)window.CaseirinhoThermal.dialog();else if(status)status.textContent='Falha na inicialização. Atualize a Central.'};script.onerror=()=>{if(status)status.textContent='Falha ao carregar monitor. Atualize a Central e confira a conexão.'};document.head.appendChild(script)}}});</script></body></html>
