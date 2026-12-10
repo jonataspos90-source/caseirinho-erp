@@ -113,7 +113,7 @@ function receipt(o){
  const showPrice=v=>v===null?'Conferir valor no ERP':thermalMoney(v);
  const items=its.map((i,n)=>{
    const l=lines[n],name=i.nome||i.produtoNome||i.descricao||i.produto?.nome||'Produto';
-   return `<div class="item"><b>${esc(thermalQty(l.q))} × ${esc(name)}</b><div class="detail">Unit.: <b>${esc(showPrice(l.unit))}</b> · Item: <b>${esc(showPrice(l.paid))}</b></div>${l.savings>0?`<div class="detail">Desconto no item: -${esc(thermalMoney(l.savings))}</div>`:''}${i.observacao||i.obs?`<div class="note">${esc(i.observacao||i.obs)}</div>`:''}</div>`;
+   return `<div class="item"><b>${esc(thermalQty(l.q))} × ${esc(name)}</b><div class="detail">Unit. original: <b>${esc(showPrice(thermalAmount(i.precoUnitarioOriginal)??(l.gross!==null&&l.q>0?thermalRound(l.gross/l.q):l.unit)))}</b> · Item: <b>${esc(showPrice(l.gross))}</b></div>${i.observacao||i.obs?`<div class="note">${esc(i.observacao||i.obs)}</div>`:''}</div>`;
  }).join('');
   // O backend é a autoridade para cobrança. A comanda não cria preços nem reaplica descontos.
   const promotionalFromItems=thermalRound(lines.reduce((sum,l)=>sum+(l.savings||0),0));
