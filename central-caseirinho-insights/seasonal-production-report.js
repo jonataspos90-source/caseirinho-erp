@@ -29,16 +29,16 @@ function summarize(list){
   const entries=itemsOf(o);
   if(!entries.length)errors.push('Pedido #'+o.code+' sem itens; confira no ERP');
   for(const p of entries){
-   const q=itemQty(p),name=itemName(p),id=itemId(p),key=id?'id:'+id:'name:'+name.toLocaleLowerCase('pt-BR');
+   const q=itemQty(p),name=itemName(p),id=itemId(p),day=String(o.deliveryDate||'A confirmar'),key=day+'|'+(id?'id:'+id:'name:'+name.toLocaleLowerCase('pt-BR'));
    if(!q){errors.push('Quantidade inválida: pedido #'+o.code+' — '+name);continue}
-   if(!groups.has(key))groups.set(key,{name,id,quantity:0,orders:new Map()});
+   if(!groups.has(key))groups.set(key,{name,id,day,quantity:0,orders:new Map()});
    const g=groups.get(key);g.quantity+=q;g.orders.set(o.code,(g.orders.get(o.code)||0)+q);
   }
  }
- return {groups:[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')),errors};
+ return {groups:[...groups.values()].sort((a,b)=>a.day.localeCompare(b.day)||a.name.localeCompare(b.name,'pt-BR')),errors};
 }
 function draw(){
- const list=rows(),picked=chosen(),summary=summarize(picked);
+ const list=rows().sort((a,b)=>String(a.deliveryDate||'').localeCompare(String(b.deliveryDate||''))||String(a.code).localeCompare(String(b.code))),picked=chosen(),summary=summarize(picked);
  $('prodTotalOrders').textContent=list.length;
  $('prodSelected').textContent=picked.length;
  $('prodUnits').textContent=fmt(summary.groups.reduce((s,g)=>s+g.quantity,0));
@@ -48,7 +48,7 @@ function draw(){
   const s=o.seasonal||{},checked=selectedCodes.has(String(o.id)),paid=s.depositStatus==='PAID';
   return '<tr><td><input class="prod-pick" type="checkbox" data-id="'+esc(o.id)+'" '+(checked?'checked':'')+' aria-label="Selecionar pedido '+esc(o.code)+'"></td><td><b>#'+esc(o.code)+'</b><br><small>'+esc(o.name)+'</small></td><td>'+esc(date(o.deliveryDate))+'<br>'+esc(o.logistics?.deliveryWindow||'Horário a confirmar')+'<br>'+esc(o.logistics?.address||'')+'</td><td>'+esc(s.campaignTitle||'—')+'</td><td>'+itemsOf(o).map(p=>esc(fmt(itemQty(p))+' × '+itemName(p))).join('<br>')+'</td><td><span style="color:'+(paid?'#176538':'#975600')+'">'+(paid?'Sinal confirmado':'Aguardando sinal')+'</span></td></tr>'
  }).join(''):'<tr><td colspan="6">Nenhum pedido encontrado no período e filtros escolhidos.</td></tr>';
- $('prodGrouped').innerHTML=summary.groups.length?summary.groups.map(g=>'<tr><td>'+esc(g.name)+'</td><td><b>'+esc(fmt(g.quantity))+'</b></td><td>'+[...g.orders].map(([c,q])=>'#'+esc(c)+' ('+esc(fmt(q))+')').join(', ')+'</td></tr>').join(''):'<tr><td colspan="3">Selecione pedidos para montar a produção.</td></tr>';
+ $('prodGrouped').innerHTML=summary.groups.length?summary.groups.map(g=>'<tr><td>'+esc(date(g.day))+'</td><td>'+esc(g.name)+'</td><td><b>'+esc(fmt(g.quantity))+'</b></td><td>'+[...g.orders].map(([c,q])=>'#'+esc(c)+' ('+esc(fmt(q))+')').join(', ')+'</td></tr>').join(''):'<tr><td colspan="4">Selecione pedidos para montar a produção.</td></tr>';
  const pending=picked.filter(o=>o.seasonal?.depositStatus!=='PAID').length;
  $('prodPending').textContent=pending?'Atenção: '+pending+' pedido(s) sem sinal confirmado foram selecionados. Não iniciar produção até conferência.':'Produção baseada nos pedidos selecionados.';
  $('prodPrint').disabled=!picked.length||!summary.groups.length||!!summary.errors.length;
@@ -68,7 +68,7 @@ function controls(){
  '<p id="prodTimestamp" class="subtitle"></p><div class="toolbar"><button type="button" class="btn small" id="prodAll">Selecionar filtrados</button><button type="button" class="btn small" id="prodNone">Limpar seleção</button></div>'+
  '<div class="toolbar" style="display:flex;flex-wrap:wrap;gap:8px"><span class="badge">Pedidos exibidos: <b id="prodTotalOrders">0</b></span><span class="badge">Selecionados: <b id="prodSelected">0</b></span><span class="badge">Produtos distintos: <b id="prodItemCount">0</b></span><span class="badge">Unidades: <b id="prodUnits">0</b></span></div>'+
  '<div style="overflow:auto;max-height:400px"><table style="width:100%;min-width:690px"><thead><tr><th>✓</th><th>Pedido / Cliente</th><th>Entrega</th><th>Campanha</th><th>Itens</th><th>Sinal</th></tr></thead><tbody id="prodTable"></tbody></table></div>'+
- '<h4>📋 Consolidação de produção</h4><div style="overflow:auto"><table style="width:100%;min-width:460px"><thead><tr><th>Produto / Sabor</th><th>Total para produzir</th><th>Pedidos vinculados</th></tr></thead><tbody id="prodGrouped"></tbody></table></div>'+
+ '<h4>📋 Consolidação de produção</h4><div style="overflow:auto"><table style="width:100%;min-width:460px"><thead><tr><th>Data</th><th>Produto / Sabor</th><th>Total para produzir</th><th>Pedidos vinculados</th></tr></thead><tbody id="prodGrouped"></tbody></table></div>'+
  '<p class="notice" id="prodPending"></p><p class="notice" id="prodWarning" style="color:#a12525"></p>'+
  '<div class="toolbar"><button type="button" class="btn primary" id="prodPrint" disabled>🖨️ Imprimir mapa de produção</button><button type="button" class="btn" id="prodPrintCards" disabled>🏷️ Imprimir fichas por pedido</button></div>'+
  '<p class="subtitle">Os relatórios possuem vínculo por número de pedido, identificação do cliente, data de entrega, quantidade, checklist e espaço de assinatura. Dados até 400 pedidos por consulta; confira o período em campanhas com grande volume.</p>';
@@ -121,7 +121,7 @@ async function printReport(cards){
  if(pending.length&&!confirm(pending.length+' pedido(s) sem sinal confirmado. Deseja imprimir para conferência? Não libere produção sem confirmação.'))return;
  const heading='<h1>Caseirinho Massas Artesanais</h1><p><b>'+esc(cards?'Fichas de separação e identificação':'Mapa consolidado de produção')+'</b> · Emitido: '+esc(new Date().toLocaleString('pt-BR'))+'</p><p>Pedidos: '+list.length+' · Produtos distintos: '+groups.length+' · Quantidade total: '+fmt(groups.reduce((sum,g)=>sum+g.quantity,0))+'</p>';
  const banner=pending.length?'<p class="notice"><b>ATENÇÃO:</b> '+pending.length+' pedido(s) sem confirmação do sinal. Impressão para conferência; não significa liberação de produção.</p>':'';
- const table= '<table><thead><tr><th>Produto / Sabor</th><th>Quantidade total</th><th>Pedidos de origem</th><th>Produzido</th><th>Conferido</th></tr></thead><tbody>'+groups.map(g=>'<tr><td>'+esc(g.name)+'</td><td><b>'+fmt(g.quantity)+'</b></td><td>'+[...g.orders].map(([code,q])=>'#'+esc(code)+' ('+fmt(q)+')').join(', ')+'</td><td>☐</td><td>☐</td></tr>').join('')+'</tbody></table>';
+ const table= '<table><thead><tr><th>Data</th><th>Produto / Sabor</th><th>Quantidade total</th><th>Pedidos de origem</th><th>Produzido</th><th>Conferido</th></tr></thead><tbody>'+groups.map(g=>'<tr><td>'+esc(date(g.day))+'</td><td>'+esc(g.name)+'</td><td><b>'+fmt(g.quantity)+'</b></td><td>'+[...g.orders].map(([code,q])=>'#'+esc(code)+' ('+fmt(q)+')').join(', ')+'</td><td>☐</td><td>☐</td></tr>').join('')+'</tbody></table>';
  const details=list.slice().sort((a,b)=>String(a.deliveryDate).localeCompare(String(b.deliveryDate))).map(o=>{
   const p=o.seasonal||{};
   return '<section class="sheet"><h2>Pedido #'+esc(o.code)+' — '+esc(o.name)+'</h2><p><b>Data:</b> '+esc(date(o.deliveryDate))+' · <b>'+esc(o.mode==='ENTREGA'?'Entrega':'Retirada')+'</b> · <b>Campanha:</b> '+esc(p.campaignTitle)+'</p><p><b>Janela:</b> '+esc(o.logistics?.deliveryWindow||'A confirmar')+'<br><b>Endereço:</b> '+esc(o.logistics?.address||'Não informado')+'<br><b>Observações:</b> '+esc(o.logistics?.notes||'Nenhuma')+'</p><p><b>Telefone:</b> '+esc(o.phone)+' · <b>Sinal:</b> '+(p.depositStatus==='PAID'?'Confirmado':'PENDENTE')+' · <b>Saldo:</b> '+(p.balanceStatus==='PAID'?'Quitado':'Pendente')+'</p><table><thead><tr><th>Produto</th><th>Quantidade</th><th>Produzido</th><th>Embalado</th></tr></thead><tbody>'+itemsOf(o).map(i=>'<tr><td>'+esc(itemName(i))+'</td><td>'+fmt(itemQty(i))+'</td><td>☐</td><td>☐</td></tr>').join('')+'</tbody></table><p>Observações de produção: __________________________________________________________</p><p>Separado por: _____________________ Conferido por: _____________________</p><p>Entrega/retirada: ______________________ Assinatura: _______________________</p></section>';
