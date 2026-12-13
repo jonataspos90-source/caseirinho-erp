@@ -19,6 +19,9 @@ function mount(){
   if(!confirm('Confirmar pedido #'+code+' como '+labels[next]+'? Essa ação fica registrada no histórico.'))return;
   busy=true;b.disabled=true;b.textContent='Salvando...';
   try{
+   const snapshot=await bridge().api('seasonal-orders');
+   const order=snapshot.orders.find(x=>s(x.id)===s(id));
+   if(!order||order.integrityDifferences?.length||order.seasonal?.depositStatus!=='PAID')throw Error('Pedido com divergência ou sem sinal confirmado. Reconcilie antes de avançar.');
    const result=await bridge().api('seasonal-orders/'+encodeURIComponent(id)+'/production',{method:'POST',body:{status:next,confirm:true}});
    if(!result?.ok)throw Error('O servidor não confirmou a etapa.');
    notice('✅ Pedido #'+code+' atualizado para '+labels[next]+'.');
@@ -44,11 +47,11 @@ async function load(){
   const list=o.orders.filter(x=>x.seasonal?.campaignId&&!['CANCELADO','CANCELLED','RECUSADO','REJEITADO','REJECTED','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO'].includes(s(x.status).toUpperCase()))
    .sort((a,b)=>s(a.deliveryDate).localeCompare(s(b.deliveryDate))||s(a.code).localeCompare(s(b.code)));
   $('seasonPcpCards').innerHTML=list.length?'<div class="mobile-list">'+list.map(x=>{
-   const p=x.seasonal||{},paid=p.depositStatus==='PAID';
+   const p=x.seasonal||{},divergent=!!x.integrityDifferences?.length,paid=p.depositStatus==='PAID'&&!divergent;
    const stage=paid?s(p.productionStatus||steps[0]).toUpperCase():'AGUARDANDO_SINAL';
    const index=steps.indexOf(stage),next=paid&&index>=0&&index<steps.length-1?steps[index+1]:'';
    const date=/^\d{4}-\d{2}-\d{2}$/.test(s(x.deliveryDate))?s(x.deliveryDate).slice(8)+'/'+s(x.deliveryDate).slice(5,7)+'/'+s(x.deliveryDate).slice(0,4):'A confirmar';
-   return '<article class="mobile-record"><div class="mobile-record-head"><b>Pedido #'+esc(x.code)+' · '+esc(x.name)+'</b><span class="badge '+(paid?'good':'warn')+'">'+esc(labels[stage]||'Aguardando sinal')+'</span></div><p>📅 '+esc(date)+' · '+esc(x.mode==='ENTREGA'?'Entrega':'Retirada')+' · '+esc(p.campaignTitle||'Encomendas')+'</p><p>'+ (Array.isArray(x.items)?x.items:[]).map(i=>esc(s(i.quantidade??i.quantity??1)+' × '+s(i.nome||i.name||'Produto'))).join(' · ')+'</p><div class="record-actions">'+(next?'<button class="btn small primary" type="button" data-pcp-id="'+esc(x.id)+'" data-pcp-code="'+esc(x.code)+'" data-pcp-next="'+esc(next)+'">✓ Marcar '+esc(labels[next])+'</button>':paid?'<span class="badge good">✅ Preparação concluída</span>':'<span class="badge warn">🔒 Produção não liberada sem sinal</span>')+'</div></article>';
+   return '<article class="mobile-record"><div class="mobile-record-head"><b>Pedido #'+esc(x.code)+' · '+esc(x.name)+'</b><span class="badge '+(paid?'good':'warn')+'">'+esc(labels[stage]||'Aguardando sinal')+'</span></div><p>📅 '+esc(date)+' · '+esc(x.mode==='ENTREGA'?'Entrega':'Retirada')+' · '+esc(p.campaignTitle||'Encomendas')+'</p><p>'+ (Array.isArray(x.items)?x.items:[]).map(i=>esc(s(i.quantidade??i.quantity??1)+' × '+s(i.nome||i.name||'Produto'))).join(' · ')+'</p>'+(divergent?'<p class="notice error">Pedido #'+esc(x.code)+' bloqueado: '+esc(x.integrityDifferences.join(', '))+'</p>':'')+'<div class="record-actions">'+(next?'<button class="btn small primary" type="button" data-pcp-id="'+esc(x.id)+'" data-pcp-code="'+esc(x.code)+'" data-pcp-next="'+esc(next)+'">✓ Marcar '+esc(labels[next])+'</button>':paid?'<span class="badge good">✅ Preparação concluída</span>':'<span class="badge warn">🔒 Produção não liberada sem sinal</span>')+'</div></article>';
   }).join('')+'</div>':'<p class="notice">Nenhuma encomenda pendente de produção.</p>';
   loadedAt=Date.now();
  }catch(err){notice('Falha no diagnóstico. Nenhum dado foi alterado: '+err.message,true);$('seasonPcpCards').textContent='Confira a conexão antes de atualizar os pedidos.'}

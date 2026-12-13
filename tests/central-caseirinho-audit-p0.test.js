@@ -1,0 +1,12 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const c=fs.readFileSync(path.join(__dirname,'../central-caseirinho-insights/app.js'),'utf8');
+const compare=new Function("const s=v=>String(v??'').trim(),n=v=>Number(v)||0;"+c.slice(c.indexOf('function compareSeasonSnapshots('),c.indexOf('function logisticsHtml('))+';return compareSeasonSnapshots')();
+const pending=new Function("const s=v=>String(v??'').trim();"+c.slice(c.indexOf('function isMercadoPagoOrder('),c.indexOf('function seasonalForOrder('))+';return mpPending')();
+const o={id:'fake',code:'TESTE',total:100,subtotal:100,freight:0,items:[{produtoId:'p',name:'Teste',quantity:2,unitPrice:50,total:100}],seasonal:{depositDue:50,depositPaid:0}};
+test('snapshots iguais',()=>assert.deepEqual(compare({orders:[o]},{orders:[o]}).orders[0].integrityDifferences,[]));
+test('item e total divergentes',()=>{const d=compare({orders:[{...o,total:150,items:[{...o.items[0],quantity:3}]}]},{orders:[o]}).orders[0].integrityDifferences;assert.ok(d.includes('itens, quantidades ou preços'));assert.ok(d.includes('total'))});
+test('pedido ausente',()=>assert.ok(compare({orders:[o]},{orders:[]}).orders[0].integrityDifferences.length));
+test('MP sem confirmação',()=>assert.equal(pending({payment:'Mercado Pago'}),true));
+test('MP aprovado',()=>assert.equal(pending({payment:'Mercado Pago',paymentStatus:'APROVADO'}),false));
+test('PIX manual não é MP',()=>assert.equal(pending({payment:'PIX_SINAL_50_MANUAL'}),false));
+test('contestação bloqueia mesmo com registro manual',()=>assert.equal(pending({payment:'Mercado Pago',paymentStatus:'CONTESTADO',manualPayment:{status:'CONFIRMADO'}}),true));

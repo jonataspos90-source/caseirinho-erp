@@ -140,7 +140,7 @@ function setupInstall(){
    sessionStorage.setItem(refreshKey,'1');
    window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=20261208-crm151',{
+  navigator.serviceWorker.register('./sw.js?v=20261213-audit4',{
    scope:'./',updateViaCache:'none'
   }).then(reg=>{
    let lastUpdate=0;
@@ -176,7 +176,7 @@ function api(path,options){
  const key=token+'|'+path;
  const previous=activeReads.get(key);
  if(previous)return previous;
- const pending=requestApi(path,options,token).finally(()=>{if(activeReads.get(key)===pending)activeReads.delete(key)});
+ const pending=(path==='seasonal-orders'?Promise.all([requestApi(path,options,token),requestApi('orders?seasonal=1',undefined,token)]).then(([season,original])=>compareSeasonSnapshots(season,original)):requestApi(path,options,token)).finally(()=>{if(activeReads.get(key)===pending)activeReads.delete(key)});
  activeReads.set(key,pending);
  return pending;
 }
@@ -221,6 +221,47 @@ async function requestApi(path,options,sessionToken){
  if(st.token!==sessionToken)throw Error('Sessão alterada. Consulte novamente.');
  if(!response.ok){const err=new Error(s(data.error||('HTTP '+response.status)));err.httpStatus=response.status;throw err;}
  return data;
+}
+// Confronta duas leituras novas: nunca libera produção usando uma cópia divergente.
+function compareSeasonSnapshots(season,original){
+ const byCode=new Map((original.orders||[]).map(o=>[s(o.code),o]));
+ const cents=v=>Math.round(n(v)*100);
+ const signature=o=>JSON.stringify((o.items||[]).map(i=>[s(i.produtoId||i.productId||i.code),s(i.name||i.nome),n(i.quantity??i.quantidade),cents(i.unitPrice??i.precoUnitario),cents(i.total)]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+ const fields=['depositDue','depositPaid','balanceDue','balancePaid','depositStatus','balanceStatus'];
+ return {...season,orders:(season.orders||[]).map(o=>{
+  const original=byCode.get(s(o.code)),differences=[...(o.integrityDifferences||[])];
+  if(!original)differences.push('pedido ausente da consulta de Pedidos');
+  else {
+   if(s(original.id)!==s(o.id))differences.push('identificador');
+   if(signature(original)!==signature(o))differences.push('itens, quantidades ou preços');
+   for(const k of ['total','subtotal','freight'])if(cents(original[k])!==cents(o[k]))differences.push(k==='total'?'total':k==='subtotal'?'subtotal':'frete');
+   for(const k of fields)if(s(original.seasonal?.[k])!==s(o.seasonal?.[k]))differences.push(k);
+  }
+  return {...o,integrityDifferences:differences};
+ })};
+}
+function logisticsHtml(o){
+ const l=o.logistics;
+ if(!l)return '<p class="notice warn">Dados de entrega indisponíveis nesta versão da API.</p>';
+ return '<p><b>Data:</b> '+esc(seasonTextDate(l.deliveryDate))+'<br><b>Janela:</b> '+esc(l.deliveryWindow||'A confirmar')+
+ (l.mode==='ENTREGA'?'<br><b>Endereço:</b> '+esc(l.address||'Não informado'):'')+
+ '<br><b>Observações do cliente:</b> '+esc(l.notes||'Nenhuma')+'</p>'+
+ (l.missing?.length?'<p class="notice warn">⚠️ Pendência logística #'+esc(o.code)+': '+esc(l.missing.join(', '))+'</p>':'');
+}
+function depositAuditHtml(o){
+ const a=o.depositAudit;if(!a)return '';
+ return '<p><b>Sinal registrado:</b> '+(a.baseAmount==null?'base histórica não identificada':('50% de '+brl(a.baseAmount)+' = '+brl(a.recorded)))+
+ ' · '+esc(a.recordedBase==='PRODUCTS'?'Produtos':a.recordedBase==='TOTAL'?'Total com frete':'Base a conferir')+'</p>'+
+ (a.requiresReview?'<p class="notice warn">⚠️ Pedido #'+esc(o.code)+' — regra vigente: '+esc(a.base==='PRODUCTS'?'Produtos':'Total com frete')+'; sinal esperado '+brl(a.expected)+'. Ajuste manual necessário; valor histórico preservado.</p>':'');
+}
+function integrityHtml(o){
+ return o.integrityDifferences?.length?'<p class="notice error">⚠️ Pedido #'+esc(o.code)+' bloqueado na produção: '+esc(o.integrityDifferences.join(', '))+'<br><button class="btn small" data-action="reconcileSeasonOriginal" data-id="'+esc(o.id)+'">Reler pedido original</button></p>':'';
+}
+async function reconcileSeasonOriginal(id){
+ if(!confirm('Reler o pedido original? Os valores registrados não serão alterados.'))return;
+ try{const result=await api('seasonal-orders/'+encodeURIComponent(id)+'/reconcile-original',{method:'POST',body:{confirm:true}});
+ await seasonLoadOrders();hideModal();toast('Releitura registrada por '+s(result.actor)+'. Atualize a produção antes de imprimir.');
+ }catch(e){toast('Reconciliação não confirmada: '+e.message,true);}
 }
 // Fila de consultas: cada resultado é entregue assim que chega, sem esperar o grupo.
 async function fetchDashboardGroups(paths,onResult){
@@ -421,17 +462,21 @@ function renderRanking(){
  table(['Posição','Cliente','WhatsApp','Visitas registradas','Última entrada','Pedidos'],ranked.map((x,i)=>'<tr><td><strong>'+(i+1)+'</strong></td><td>'+esc(x.name)+'</td><td>'+esc(tel(x.phone))+'</td><td>'+n(x.visits)+'</td><td>'+dt(x.last_visit)+'</td><td>'+n(x.orders)+'</td></tr>')):
  '<div class="empty"><b>Sem dados suficientes para ranking</b><p>Não existem visitas comprovadas com STORE_ANALYTICS_STORE_OPEN e IDENTIFIED vinculados ao mesmo dispositivo e visitId. Não usamos pings ou pré-cadastros como visitas.</p></div>';
 }
+function orderCounterMatch(order,f,filter){
+ if(!f||f.testOrder||order.testOrder)return false;
+ const status=s(f.status||order.status).toUpperCase();
+ if(filter==='READY')return !f.completed&&['ACEITO','ABERTO','PRONTO'].includes(status);
+ if(filter==='CASHBACK_PENDING')return f.completed&&f.approval==='PENDENTE'&&f.eligible===true&&n(f.credit)<=0;
+ if(filter==='CASHBACK_GRANTED')return n(f.credit)>0;
+ if(filter==='COMPLETED')return !!f.completed;
+ return false;
+}
 function renderOrderFulfillmentKpis(){
- const items=[...st.fulfillment.values()];
- const ready=items.filter(x=>!x.completed&&['ACEITO','ABERTO','PRONTO'].includes(x.status));
- const granted=items.filter(x=>Number(x.credit)>0);
- const complete=items.filter(x=>x.completed);
- E('orderFulfillmentKpis').innerHTML=[
-  statsCard('📦','Aguardando conclusão',ready.length,'Aceitos, inclusive os que aguardam integração ERP'),
-  statsCard('💚','Cashback a decidir',ready.filter(x=>x.approval==='PENDENTE'&&(x.eligible||x.canOverrideFirstPurchase)).length,'Elegíveis e exceções disponíveis ao administrador'),
-  statsCard('✅','Créditos liberados',granted.length,brl(granted.reduce((sum,x)=>sum+Number(x.credit||0),0))+' em cashback'),
-  statsCard('🎉','Entregues / retirados',complete.length,'Pedidos com situação finalizada')
- ].join('');
+ const groups=[['READY','📦','Aguardando conclusão','Pedidos aceitos não finalizados'],['CASHBACK_PENDING','💚','Cashback a decidir','Concluídos elegíveis sem decisão'],['CASHBACK_GRANTED','✅','Créditos liberados','Pedidos com crédito positivo'],['COMPLETED','🎉','Entregues / retirados','Pedidos com situação finalizada']];
+ E('orderFulfillmentKpis').innerHTML=groups.map(([key,icon,label,note])=>{
+ const list=st.orders.filter(o=>orderCounterMatch(o,st.fulfillment.get(s(o.code)),key));
+ return '<button type="button" class="btn" style="text-align:left;display:block" data-order-counter="'+key+'">'+statsCard(icon,label,list.length,key==='CASHBACK_GRANTED'?brl(list.reduce((a,o)=>a+n(st.fulfillment.get(s(o.code))?.credit),0))+' em cashback':note)+'</button>';
+ }).join('');
 }
 // Alerta informativo para duplicidades históricas, sem cancelamento automático.
 let duplicateOrdersSource=null,duplicateOrdersCache=new Map();
@@ -472,7 +517,7 @@ function renderOrders(){
  renderOrderFulfillmentKpis();
  const potentialDuplicates=suspectedDuplicateOrders(st.orders);
  const q=s(E('orderSearch').value).toLowerCase().trim(),f=E('orderFilter').value;
- const rows=st.orders.filter(x=>{const v=st.fulfillment.get(s(x.code));const match=(s(x.code)+' '+s(x.name)+' '+s(x.phone)+' '+(x.items||[]).map(i=>i.name).join(' ')).toLowerCase().includes(q);const status=s(v?.status||x.status).toUpperCase();const integrated=v?.integration==='IMPORTADO'&&v?.erpLinked;const filter=f==='all'||x.integration_status===f||f==='NEW'&&['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(status)||f==='READY'&&!v?.completed&&['ACEITO','ABERTO','PRONTO'].includes(status)||f==='CASHBACK_PENDING'&&!v?.completed&&v?.approval==='PENDENTE'||f==='CASHBACK_GRANTED'&&n(v?.credit)>0||f==='COMPLETED'&&v?.completed;return match&&filter;});
+ const rows=st.orders.filter(x=>{const v=st.fulfillment.get(s(x.code));const match=(s(x.code)+' '+s(x.name)+' '+s(x.phone)+' '+(x.items||[]).map(i=>i.name).join(' ')).toLowerCase().includes(q);const status=s(v?.status||x.status).toUpperCase();const integrated=v?.integration==='IMPORTADO'&&v?.erpLinked;const filter=f==='all'||x.integration_status===f||f==='NEW'&&['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(status)||orderCounterMatch(x,v,f);return match&&filter;});
  const host=E('ordersTable');
  const opened=new Set([...host.querySelectorAll('.order-more[open]')].map(el=>el.dataset.orderCode));
  const itemCount=x=>{const count=(x.items||[]).length;return count+' '+(count===1?'item':'itens');};
@@ -1071,12 +1116,13 @@ function orderDetailsHtml(order){
  '<p><b>Cliente:</b> '+esc(order.name||'Não informado')+'<br><b>WhatsApp:</b> '+esc(tel(order.phone))+
  '<br><b>Status:</b> '+esc(order.status||'—')+' · <b>Integração:</b> '+esc(order.integration_status||'—')+
  '<br><b>Pagamento:</b> '+esc(order.payment||'Não informado')+'<br><b>Modalidade:</b> '+esc(order.modality||'—')+'</p>'+
- itemListHtml(order)+
+ logisticsHtml(order)+(mpPending(order)?'<p class="notice error">⚠️ Pagamento Mercado Pago não confirmado. '+(Date.now()-Date.parse(order.created_at)>30*60000?'Pendente há mais de 30 minutos. ':'')+''+(order.providerChargeLinked===false?'Cobrança sem identificador vinculado; requer conciliação manual. ':'')+'Confira antes de aceitar.</p>':'')+itemListHtml(order)+
  '<p>'+receiptFinancial(order).rows.map(([label,value])=>'<b>'+esc(label)+':</b> '+brl(value)).join('<br>')+'</p>';
 }
 function isMercadoPagoOrder(order){
- return /MERCADO\s*PAGO|MERCADOPAGO/i.test(s(order?.payment))||!!order?.paymentStatus;
+ return /MERCADO[ _-]?PAGO/i.test(s(order?.payment))||!!order?.paymentStatus;
 }
+function mpPending(order){return isMercadoPagoOrder(order)&&(s(order?.paymentStatus).toUpperCase()==='CONTESTADO'||s(order?.paymentStatus).toUpperCase()!=='APROVADO'&&order?.manualPayment?.status!=='CONFIRMADO');}
 function seasonalForOrder(order){return (st.seasonOrders?.orders||[]).find(x=>s(x.code)===s(order?.code));}
 function isSeasonalOrder(order){return !!seasonalForOrder(order)||s(order?.payment)==='PIX_SINAL_50_MANUAL';}
 function paymentBadge(order){
@@ -1182,13 +1228,13 @@ function orderButton(order){
  const status=s(rule?.status||order.status).toUpperCase();
  const code=esc(order.code);
  const credit=['ACEITO','ABERTO','PRONTO','ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(status)?'<button class="btn small '+(order.fiado?'gold':'')+'" type="button" data-ca-flag="'+code+'" data-active="'+Boolean(order.fiado)+'" aria-pressed="'+Boolean(order.fiado)+'">'+(order.fiado?'☑ Fiado':'☐ Marcar fiado')+'</button> '+(order.phone?'<button type="button" class="btn small" data-ca-phone="'+esc(order.phone)+'">💳 Extrato cliente</button> ':''):'';
- const first=credit+'<button class="btn small" type="button" data-action="viewOrder" data-order="'+code+'">📦 Ver itens</button> '+
+ const first=credit+'<button class="btn small" type="button" data-audit-trail="'+code+'">Histórico</button><button class="btn small" type="button" data-action="viewOrder" data-order="'+code+'">📦 Ver itens</button> '+
  '<button class="btn small gold" type="button" data-action="pdfOrder" data-order="'+code+'">🖨 PDF 80 mm</button> '+
  (isMercadoPagoOrder(order)?'<button class="btn small" type="button" data-action="verifyOrderPayment" data-order="'+code+'">🔄 Conferir MP</button> ':'')+
  (isSeasonalOrder(order)?'<button class="btn small gold" type="button" data-action="openSeasonalReceipt" data-order="'+code+'">💰 Recebimentos da encomenda</button> ':!order.manualPayment&&order.paymentStatus!=='APROVADO'?'<button class="btn small" type="button" data-action="changePaymentMethod" data-order="'+code+'">💳 Alterar pagamento</button> ':'');
- if(rule?.completed||['ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(status))return first+'<span class="badge good">✅ Concluído</span> <button class="btn small" type="button" data-action="goReceivables">💳 Conta Cliente</button>';
+ if(rule?.completed||['ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(status))return first+'<span class="badge good">✅ Concluído</span> <button class="btn small" type="button" data-action="goReceivables">💳 Conta Cliente</button>'+(orderCounterMatch(order,rule,'CASHBACK_PENDING')?'<button class="btn small primary" data-action="fulfillOrder" data-order="'+code+'">💚 Decidir cashback</button>':'');
  if(['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(status))
-  return first+'<button class="btn small primary" type="button" data-action="quickAcceptOrder" data-order="'+code+'">✅ Aceitar pedido</button>';
+  return mpPending(order)?first+'<span class="badge warn">🔒 Aguardando confirmação MP</span>':first+'<button class="btn small primary" type="button" data-action="quickAcceptOrder" data-order="'+code+'">✅ Aceitar pedido</button>';
  if(['ACEITO','ABERTO','PRONTO'].includes(status)){
   const approved=rule?.approval==='APROVADO',rejected=rule?.approval==='REJEITADO';
   const label=approved?(rule?.manualFirstPurchaseApproved?'💚 Exceção aprovada':'💚 Cashback aprovado'):rejected?'🚫 Cashback não liberado':'💚 Decidir cashback';
@@ -1629,6 +1675,7 @@ async function quickAcceptOrder(code){
  if(quickAcceptPending.has(code))return;
  const order=orderLookup(code);
  if(!order)return toast('Pedido não localizado. Atualize a lista.',true);
+ if(mpPending(order))return toast('Aceite bloqueado: confirme o pagamento Mercado Pago.',true);
  const current=s(fulfillStatus(code)?.status||order.status).toUpperCase();
  if(!['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(current))
   return toast('Este pedido não está aguardando aceite. Atualize a lista.',true);
@@ -1767,12 +1814,12 @@ function quickFinishOrder(code){
  const confirmedAlready=mpConfirmed||legacyConfirmed||ledgerSettled;
  const cashEligible=f.canApprove===true||f.eligible===true;
  const existingFiado=!!order.fiado&&!confirmedAlready;
- const decision='<div class="quick-finish-step"><h3>1️⃣ Escolha o cashback</h3>'+
-  '<p>Para pagamento parcial ou Conta Cliente, o cashback fica pendente até o pedido ser quitado.</p>'+
+ const decision='<div class="quick-finish-step"><h3>1️⃣ Cashback (opcional na finalização)</h3>'+
+  '<p>A entrega não depende da decisão do cashback. Se desejar, decida depois da quitação.</p>'+
   '<div class="fulfillment-options quick-finalize">'+
   (cashEligible?'<label><input type="radio" name="quickCashbackDecision" value="APROVADO"> 💚 Aprovar cashback de '+brl(f.estimate)+' (apenas quitado)</label>':'')+
-  '<label><input type="radio" name="quickCashbackDecision" value="PENDENTE"> ⏳ Aguardar quitação para decidir o cashback</label>'+
-  '<label><input type="radio" name="quickCashbackDecision" value="REJEITADO" checked> 🚫 Não liberar cashback</label></div>'+
+  '<label><input type="radio" name="quickCashbackDecision" value="PENDENTE" checked> ⏳ Decidir depois</label>'+
+  '<label><input type="radio" name="quickCashbackDecision" value="REJEITADO"> 🚫 Não liberar cashback</label></div>'+
   (!cashEligible?'<p class="notice warn">Cashback não elegível agora: '+esc((f.reasons||[]).join(' ')||'Critérios ainda não atendidos.')+'</p>':'')+'</div>';
  const details=(order.items||[]).map(x=>'<li>'+esc(n(x.quantity)+'× '+s(x.name))+'</li>').join('');
  const options=confirmedAlready
@@ -1793,7 +1840,7 @@ function quickFinishOrder(code){
   '<label class="form-label" for="quickPaymentReference">Comprovante / referência (se houver)</label>'+
   '<input id="quickPaymentReference" maxlength="140" placeholder="Pix, NSU do cartão, número do comprovante" '+(confirmedAlready?'disabled':'')+'>'+
   '<div class="fulfillment-options quick-finalize" id="quickPaymentConfirmation"><label class="quick-check"><input type="checkbox" id="fulfillmentPayment"'+(confirmedAlready?' checked disabled':'')+'> ✅ Confirmo que o valor informado entrou de verdade no caixa, na conta ou na maquininha</label></div>'+
-  '<div id="quickPaymentSummary" class="notice"></div>'+
+  '<label id="quickDueLabel" hidden>Vencimento do saldo a receber<input type="date" id="quickDueDate" value="'+esc(s(order.receivables?.dueDate||order.deliveryDate||'').slice(0,10))+'"></label><div id="quickPaymentSummary" class="notice"></div>'+
   (confirmedAlready?'<div class="notice success">Pagamento já confirmado no pedido. A finalização não criará outra cobrança.</div>':
    isMercadoPagoOrder(order)?'<div class="notice warn">⚠️ Este pedido possui tentativa Mercado Pago. Se ela ainda estiver pendente, o servidor bloqueará outra baixa até a conciliação.</div>':'')+
   '<p class="muted"><b>Conta Cliente:</b> informe R$ 0,00 para venda totalmente a prazo. Se o cliente pagar apenas uma parte, informe o valor real recebido; a diferença ficará a receber.</p></div>'+
@@ -1812,7 +1859,7 @@ function quickFinishOrder(code){
   const submit=E('quickFinishSubmit');if(submit)submit.textContent='✅ CONFIRMAR '+(pickup?'RETIRADA':'ENTREGA')+(noReceipt?' SEM RECEBIMENTO':' E FINALIZAR AGORA');
   const cents=confirmedAlready?0:Math.round((Number(amountInput?.value)||0)*100);
   const total=Math.round(Number(order.total)*100),effectivePrior=confirmedAlready?total:previousCents;
-  const balance=Math.max(0,total-effectivePrior-cents);
+  const balance=Math.max(0,total-effectivePrior-cents);const dueLabel=E('quickDueLabel');if(dueLabel)dueLabel.hidden=balance===0;
   const paymentConfirm=E('quickPaymentConfirmation'),paymentCheck=E('fulfillmentPayment');
   if(paymentConfirm){
    paymentConfirm.hidden=!confirmedAlready&&cents===0;
@@ -1854,7 +1901,7 @@ function quickConfirmOrder(code){
   return showFinishAlert('Escolha a decisão de cashback, inclusive Aguardar quitação.',true);
  if(method!=='CONFIRMADO'&&amount+Math.max(0,Number(orderLookup(code)?.receivables?.receivedCents)||0)<Math.round(Number(orderLookup(code)?.total||0)*100)&&decision==='APROVADO')
   return showFinishAlert('Pagamento parcial: cashback precisa ficar pendente até a quitação.',true);
- if(method==='CONFIRMADO'&&decision==='PENDENTE')return showFinishAlert('Pedido quitado: escolha aprovar ou não liberar cashback.',true);
+ // A decisão pode ficar pendente inclusive para pedido quitado.
  const form=E('modalContent');if(!form)return toast('Janela de conclusão indisponível. Atualize a Central.',true);
  const old=form.querySelector('input[name="fulfillmentCashback"]');if(old)old.remove();
  const input=document.createElement('input');input.type='radio';input.name='fulfillmentCashback';input.value=decision;input.checked=true;input.hidden=true;form.appendChild(input);
@@ -1885,7 +1932,7 @@ async function manageOrderFulfillment(code){
    '<div class="notice">✅ O pedido já consta como <b>'+esc(f.status)+'</b>. '+(eligible?'Há cashback elegível ainda não creditado.':'Nenhum crédito elegível está confirmado para liberação.')+'</div>';
   modal('✅ Situação do pedido '+code,base+content+
   (awaitingPayment?'<button class="btn primary" type="button" data-action="goReceivables">💳 Consultar saldo em Conta Cliente</button>':
-   eligible&&!paid?'<button class="btn primary" type="button" data-action="releaseOrderCashback" data-order="'+esc(code)+'">💚 Liberar '+brl(f.estimate)+' de cashback</button>':''));
+   eligible&&!paid?'<button class="btn primary" type="button" data-action="releaseOrderCashback" data-order="'+esc(code)+'">💚 Liberar '+brl(f.estimate)+' de cashback</button>':'')+(!paid&&f.approval==='PENDENTE'&&eligible?'<button class="btn" data-action="rejectCompletedCashback" data-order="'+esc(code)+'">Não liberar cashback</button>':''));
   return;
  }
  const isPickup=s(f.modalidade).toUpperCase()==='RETIRADA',delivery=isPickup?'RETIRADO':'ENTREGUE';
@@ -1897,7 +1944,7 @@ async function manageOrderFulfillment(code){
  (eligible?'<button class="btn" type="button" data-action="approveOrderCashback" data-order="'+esc(code)+'">💚 Aprovar cashback agora (saldo só após entrega)</button>':'')+
  '<h3>2. Confirmações obrigatórias</h3><div class="fulfillment-options">'+
  '<label><input type="checkbox" id="fulfillmentDelivered"> Confirmo que o cliente '+(isPickup?'retirou':'recebeu')+' o pedido.</label>'+
- '<label><input type="checkbox" id="fulfillmentPayment"> Conferi o recebimento do pagamento (não cria lançamento financeiro).</label></div>'+
+ '<label><input type="checkbox" id="fulfillmentPayment"> Conferi o recebimento do pagamento (gera registro vinculado ao pedido).</label></div>'+
  '<div class="notice">Ao confirmar, o pedido passa para <b>'+delivery+'</b> na loja e sua receita de produtos passa a entrar nas vendas concluídas e no DRE. '+(imported?'A situação será atualizada também no ERP.':'A integração ERP ficará sinalizada como pendente, sem bloquear a retirada ou entrega.')+' '+(eligible?'Se aprovar o cashback, o crédito será lançado uma única vez.':'O cashback não está elegível nesta confirmação.')+'</div>'+
  '<button class="btn primary" type="button" data-action="completeOrder" data-order="'+esc(code)+'">✅ Confirmar '+(isPickup?'retirada':'entrega')+' e finalizar pedido</button>'+
  (!imported?'<p class="notice warn">ℹ️ Ainda sem integração ERP: a venda poderá ser concluída e entrará no DRE. O vínculo com ERP será conciliado separadamente; não lance a receita manualmente.</p>':''));
@@ -1931,6 +1978,7 @@ async function confirmOrderComplete(code){
  const message='CONFIRMAÇÃO DEFINITIVA: pedido '+code+' ('+brl(x?.total)+') será '+(s(rule?.modalidade).toUpperCase()==='RETIRADA'?'RETIRADO':'ENTREGUE')+
   (method?' · Recebimento agora: '+brl(amountCents/100)+' · Conta Cliente: '+brl(remaining/100):'')+
   ' · Cashback: '+(decision==='APROVADO'?brl(rule?.estimate):decision==='PENDENTE'?'aguardando quitação':'não liberar')+'. Confirmar?';
+ if(remaining>0&&E('quickDueDate')&&!E('quickDueDate').value)return showFinishAlert('Informe a data combinada de vencimento do saldo.',true);
  if(!window.confirm(message))return;
  completionPending.add(code);
  const button=E('quickFinishSubmit');
@@ -1941,7 +1989,7 @@ async function confirmOrderComplete(code){
    if(method){
     if(!completionRequestIds.has(code))completionRequestIds.set(code,crypto.randomUUID());
     Object.assign(received,{paymentMethod:method,paymentAmountCents:amountCents,paymentRequestId:completionRequestIds.get(code),
-     paymentReference:s(E('quickPaymentReference')?.value||'').trim()});
+     paymentReference:s(E('quickPaymentReference')?.value||'').trim(),dueDate:remaining>0?s(E('quickDueDate')?.value||''):null});
    }
    out=await api('orders/'+encodeURIComponent(code)+'/complete',{method:'POST',body:received});
   if(!out?.ok||!['RETIRADO','ENTREGUE','CONCLUIDO','FINALIZADO'].includes(s(out.status).toUpperCase()))
@@ -1993,7 +2041,7 @@ async function loadFichas(){
  E('fichaStatus').className='notice';E('fichaStatus').textContent='Consultando fichas técnicas e custos no ERP…';
  try{
   const result=await api('fichas');st.fichasData=result;
-  E('fichaStatus').textContent='Somente receitas de produção própria e subprodutos. Margem sobre custo da ficha; custo real = último apontamento válido. Preço do cardápio, quando cadastrado. Receitas piloto exigem pesagem.';
+  E('fichaStatus').textContent='Somente receitas de produção própria e subprodutos. Margem sobre custo de compras vigente, quando disponível; senão, custo estimado da ficha identificado. Histórico de apontamento preservado. Receitas piloto exigem pesagem.';
   renderFichas();
  }catch(err){E('fichaStatus').className='notice error';E('fichaStatus').textContent='Falha ao consultar fichas: '+err.message;}
 }
@@ -2020,10 +2068,10 @@ function renderFichas(){
  ].join('');
  const q=s(E('fichaSearch').value).trim().toLowerCase(),filter=E('fichaFilter').value;
  const list=products.filter(p=>(s(p.name)+' '+s(p.code)).toLowerCase().includes(q)&&(filter==='all'&&p.hasFicha||filter==='sem_ficha'&&!p.hasFicha||filter==='incomplete'&&p.hasFicha&&p.costStatus!=='CUSTO_CALCULADO'||filter==='ok'&&p.costStatus==='CUSTO_CALCULADO'||filter==='sazonal'&&p.hasFicha&&(p.seasonal||s(p.id).startsWith('season-item-'))||filter==='subproduto'&&p.hasFicha&&!isFinishedProduct(p)||filter==='acabado'&&p.hasFicha&&isFinishedProduct(p)||filter==='margem'&&sold.includes(p)&&((fichaSalePrice(p)-Number(p.unitCost))/fichaSalePrice(p)*100)<30));
- E('fichasList').innerHTML=list.length?'<div class="table-wrap" style="overflow:auto"><table style="width:100%;min-width:850px"><thead><tr><th>Produto / ficha</th><th>Rendimento</th><th>Custo ficha</th><th>Custo real</th><th>Venda</th><th>Resultado bruto</th><th>Margem</th><th>Ações</th></tr></thead><tbody>'+list.map(p=>{
-  const f=fichaFor(p.id),price=fichaSalePrice(p),cost=p.costStatus==='CUSTO_CALCULADO'?Number(p.unitCost):null,actual=Number(p.actualCost)>0?Number(p.actualCost):null,profit=price>0&&cost!=null?price-cost:null,margin=profit==null?null:profit/price*100;
+ E('fichasList').innerHTML=list.length?'<div class="table-wrap" style="overflow:auto"><table style="width:100%;min-width:850px"><thead><tr><th>Produto / ficha</th><th>Rendimento</th><th>Custo ficha</th><th>Custo por compras / atualização</th><th>Último apontamento</th><th>Venda</th><th>Resultado bruto</th><th>Margem</th><th>Ações</th></tr></thead><tbody>'+list.map(p=>{
+  const f=fichaFor(p.id),price=fichaSalePrice(p),cost=p.costStatus==='CUSTO_CALCULADO'?Number(p.unitCost):null,actual=Number(p.actualCost)>0?Number(p.actualCost):null,purchase=Number(p.purchaseCost)>0?Number(p.purchaseCost):null,marginCost=purchase!=null&&!p.purchaseCostStale?purchase:cost,profit=price>0&&marginCost!=null?price-marginCost:null,margin=profit==null?null:profit/price*100;
   const y=f?.weightGrams?Number(f.weightGrams).toLocaleString('pt-BR')+' g':f?Number(f.yield).toLocaleString('pt-BR')+' '+s(f.unit):'—';
-  return '<tr><td><b>'+esc(p.name)+'</b><br><small>'+esc(p.code)+' · '+esc((p.types||[]).join(', '))+(p.seasonal||s(p.id).startsWith('season-item-')?' · Encomenda':'')+'</small>'+(p.warnings?.length?'<br><small>'+esc(p.warnings.join(' · '))+'</small>':'')+(f?.yieldValidated===false?'<br><small>Receita piloto</small>':'')+'</td><td>'+esc(y)+'</td><td>'+ (cost==null?'—':brl(cost))+'</td><td>'+(actual==null?'—':brl(actual)+'<br><small>'+esc(s(p.actualCostDate).slice(0,10))+'</small>')+'</td><td>'+(price>0?brl(price):'—')+'</td><td>'+(profit==null?'—':brl(profit))+'</td><td>'+(margin==null?'—':'<span class="badge '+(margin<30?'warn':'good')+'">'+margin.toFixed(1).replace('.',',')+'%</span>')+'</td><td><div class="record-actions"><button type="button" class="btn small primary" data-ficha-edit="'+esc(p.id)+'">'+(f?'Editar':'Cadastrar')+'</button>'+(f?'<button type="button" class="btn small" data-ficha-print="'+esc(p.id)+'">80 mm</button>':'')+'</div></td></tr>';
+  return '<tr><td><b>'+esc(p.name)+'</b><br><small>'+esc(p.code)+' · '+esc((p.types||[]).join(', '))+(p.seasonal||s(p.id).startsWith('season-item-')?' · Encomenda':'')+'</small>'+(p.warnings?.length?'<br><small>'+esc(p.warnings.join(' · '))+'</small>':'')+(f?.yieldValidated===false?'<br><small>Receita piloto</small>':'')+'</td><td>'+esc(y)+'</td><td>'+ (cost==null?'—':brl(cost))+'</td><td>'+(purchase==null?'Sem compras válidas':brl(purchase)+'<br><small>'+esc(p.purchaseCostDate||'—')+'</small>')+(p.purchaseCostStale?'<br><span class="badge warn">Custo vencido/ausente</span>':'')+(p.purchaseWarnings?.length?'<br><small>'+esc(p.purchaseWarnings.join(' · '))+'</small>':'')+'</td><td>'+(actual==null?'—':brl(actual)+'<br><small>'+esc(s(p.actualCostDate).slice(0,10))+'</small>')+(p.yieldWarning?'<br><span class="badge warn">Rendimento a conferir</span>':'')+'</td><td>'+(price>0?brl(price):'—')+'</td><td>'+(profit==null?'—':brl(profit))+'</td><td>'+(margin==null?'—':'<span class="badge '+(margin<30?'warn':'good')+'">'+margin.toFixed(1).replace('.',',')+'%</span><br><small>'+esc(purchase!=null&&!p.purchaseCostStale?'Compras vigentes':'Ficha estimada')+'</small>')+'</td><td><div class="record-actions"><button type="button" class="btn small primary" data-ficha-edit="'+esc(p.id)+'">'+(f?'Editar':'Cadastrar')+'</button>'+(f?'<button type="button" class="btn small" data-ficha-print="'+esc(p.id)+'">80 mm</button>':'')+'</div></td></tr>';
  }).join('')+'</tbody></table></div>':cellEmpty('Nenhuma ficha encontrada neste filtro.');
 }
 function fichaOptions(selected,role='component'){
@@ -2343,29 +2391,30 @@ function toggleOrderAlerts(){
   toast('🔔 Alertas ativados. Mantenha a Central aberta para receber avisos de novos pedidos.');
  }
 }
-let orderPolling=false;
+let orderPolling=false,alertPendingIds=[],lastAlertAt=0,lastAlertKey='';
+async function ackNewOrders(){
+ const ids=[...alertPendingIds];if(!ids.length)return;
+ try{await api('new-orders-alert/ack',{method:'POST',body:{ids}});alertPendingIds=[];E('newOrderBanner').hidden=true;}
+ catch(e){toast('Não foi possível registrar a visualização. O lembrete será mantido.',true);}
+}
 async function pollNewOrders(){
  if(!st.token||orderPolling||document.visibilityState==='hidden')return;
  orderPolling=true;
  try{
-  const data=await api('new-orders-alert'),items=data.orders||[],seen=alertSeen();
-  const fresh=items.filter(x=>!seen.has(s(x.id))&&new Date(x.createdAt).getTime()>Date.now()-8*3600000);
-  const first=seen.size===0;
-  items.forEach(x=>seen.add(s(x.id)));
-  if(seen.size>350){const keep=items.map(x=>s(x.id));st.orderAlertSeen=new Set(keep);}
-  try{localStorage.setItem(ORDER_SEEN_KEY,JSON.stringify([...st.orderAlertSeen].slice(-350)));}catch(_){}
-  if(!first&&fresh.length){
-   coreReadAt.delete(st.token+'|orders');coreReadAt.delete(st.token+'|summary');if(st.view==='orders'||st.view==='dashboard'&&isDigital())void loadAll({background:true});
-   E('newOrderBannerText').textContent=fresh.length+' novo(s) pedido(s): '+fresh.slice(0,3).map(x=>'#'+x.code+' · '+x.name+' · '+brl(x.total)).join(' | ');
-   E('newOrderBanner').hidden=false;
-   if(st.orderAlertEnabled){beep();setTimeout(beep,350);
-    if('Notification'in window&&Notification.permission==='granted'&&document.visibilityState!=='visible'){
-     try{new Notification('🍝 Caseirinho · '+fresh.length+' novo(s) pedido(s)',{body:fresh.slice(0,2).map(x=>'#'+x.code+' · '+brl(x.total)).join(' | '),tag:'caseirinho-new-orders'});}catch(_){}
-    }
-   }
-   toast('🔔 '+fresh.length+' novo(s) pedido(s) na loja!');
+  const data=await api('new-orders-alert'),items=data.orders||[],fresh=items.filter(x=>!x.acknowledged),key=fresh.map(x=>s(x.id)).sort().join('|');
+  alertPendingIds=fresh.map(x=>s(x.id));
+  const closed=data.hours?.closed===true;
+  if(!fresh.length){E('newOrderBanner').hidden=true;lastAlertKey='';return;}
+  E('newOrderBannerText').textContent=fresh.length+' pedido(s) aguardando visualização'+(closed?' · Loja fechada. Próxima abertura: '+s(data.hours.nextOpening||'a confirmar'):'')+' · '+fresh.slice(0,3).map(x=>'#'+x.code+' · '+x.name+' · '+brl(x.total)).join(' | ');
+  E('newOrderBanner').hidden=false;
+  if(key!==lastAlertKey||Date.now()-lastAlertAt>=5*60000){
+   lastAlertKey=key;lastAlertAt=Date.now();
+   coreReadAt.delete(st.token+'|orders');coreReadAt.delete(st.token+'|summary');
+   if(st.view==='orders'||st.view==='dashboard'&&isDigital())void loadAll({background:true});
+   if(st.orderAlertEnabled){beep();setTimeout(beep,350);}
+   toast('🔔 '+fresh.length+' pedido(s) aguardando conferência.');
   }
- }catch(_){/* Evita falsos alarmes se estiver offline. */}finally{orderPolling=false;}
+ }catch(_){/* não reconhece pedidos em caso de falha de rede */}finally{orderPolling=false;}
 }
 function bindMoreFeatures(){
  E('fichaSearch').addEventListener('input',debounceRender(renderFichas));
@@ -2377,8 +2426,8 @@ function bindMoreFeatures(){
  E('cashbackFilter').addEventListener('change',renderCashbacks);
  E('csvCashbacks').addEventListener('click',cashbackCSV);
  E('orderAlertToggle').addEventListener('click',toggleOrderAlerts);
- E('openNewOrders').addEventListener('click',()=>{E('newOrderBanner').hidden=true;nav('orders');void loadAll({view:'orders'});});
- E('dismissNewOrders').addEventListener('click',()=>E('newOrderBanner').hidden=true);
+ E('openNewOrders').addEventListener('click',()=>{void ackNewOrders();nav('orders');void loadAll({view:'orders'});});
+ E('dismissNewOrders').addEventListener('click',()=>{void ackNewOrders();});
  document.addEventListener('click',e=>{
   const printFicha=e.target.closest('[data-ficha-print]');if(printFicha)return printFicha80(printFicha.dataset.fichaPrint,printFicha.dataset.fichaPrintId);
   const ficha=e.target.closest('[data-ficha-edit]');if(ficha)return openFicha(ficha.dataset.fichaEdit);
@@ -2894,7 +2943,7 @@ function seasonChooseCampaign(id){
  seasonBannerImages=Array.isArray(campaign?.bannerImages)?[...campaign.bannerImages]:[];seasonRenderImages();
  const setters={seasonTitle:campaign?.title||'',seasonBanner:campaign?.bannerText||'',seasonDescription:campaign?.description||'',
  seasonFrom:campaign?.orderFrom||'',seasonUntil:campaign?.orderUntil||'',seasonDates:(campaign?.fulfillmentDates||[]).join('\n'),
- seasonMinValue:campaign?.minimumOrderValue||0,seasonMaxValue:campaign?.maximumOrderValue||0,seasonMinTotalQty:campaign?.minTotalQuantity||1};
+ seasonMinValue:campaign?.minimumOrderValue||0,seasonMaxValue:campaign?.maximumOrderValue||0,seasonMinTotalQty:campaign?.minTotalQuantity||1,seasonDepositBase:campaign?.depositBase||'TOTAL'};
  Object.entries(setters).forEach(([k,v])=>E(k).value=v);
  E('seasonPickup').checked=campaign?.allowPickup!==false;E('seasonDelivery').checked=campaign?.allowDelivery!==false;E('seasonActive').checked=campaign?.active!==false;
  E('seasonAccepting').checked=campaign?.acceptingOrders!==false;
@@ -2999,7 +3048,7 @@ function seasonOrderDetails(id){
  '<br><strong>Campanha:</strong> '+esc(info.campaignTitle||'—')+
  '<br><strong>Entrega/retirada:</strong> '+esc(seasonTextDate(order.deliveryDate))+' · '+esc(order.mode==='ENTREGA'?'Entrega':'Retirada')+
  '<br><strong>Status do pedido:</strong> '+esc(order.status||'—')+'</p>'+
- '<h3>Itens da encomenda</h3>'+itemHtml+
+ logisticsHtml(order)+integrityHtml(order)+depositAuditHtml(order)+'<h3>Itens da encomenda</h3>'+itemHtml+
  '<p><strong>Total:</strong> '+brl(order.total)+
  '<br><strong>Sinal (50%):</strong> '+brl(info.depositDue)+' · '+esc(seasonRejected(order)?'Encerrado':info.depositStatus==='PAID'?'Confirmado':'Pendente')+
  '<br><strong>Saldo:</strong> '+brl(info.balanceDue)+' · '+esc(seasonRejected(order)?'Encerrado':info.balanceStatus==='PAID'?'Quitado':'Pendente')+'</p>'+
@@ -3012,7 +3061,7 @@ const seasonHasReceipt=o=>{const f=o.seasonal||{};return n(f.depositPaid)>0||n(f
 function seasonOrderFilter(){
  const q=s(E('seasonOrderSearch').value).toLowerCase(),filter=E('seasonOrderFilter').value;
  return(st.seasonOrders?.orders||[]).filter(o=>!!s(o.seasonal?.campaignId)).filter(o=>(s(o.code)+' '+s(o.name)+' '+s(o.phone)+' '+s(o.seasonal?.campaignTitle)).toLowerCase().includes(q)&&
- (filter==='history'?seasonRejected(o):filter==='completed'?seasonCompleted(o):seasonOpen(o)&&(filter==='all'||filter==='deposit'&&o.seasonal?.depositStatus!=='PAID'||filter==='paid'&&o.seasonal?.depositStatus==='PAID'||filter==='balance'&&o.seasonal?.depositStatus==='PAID'&&o.seasonal?.balanceStatus!=='PAID')));
+ (filter==='history'?seasonRejected(o):filter==='completed'?seasonCompleted(o):seasonOpen(o)&&(filter==='deposit_rule'&&o.depositAudit?.requiresReview||filter==='logistics'&&o.logistics?.missing?.length||filter==='divergence'&&o.integrityDifferences?.length||filter==='all'||filter==='deposit'&&o.seasonal?.depositStatus!=='PAID'||filter==='paid'&&o.seasonal?.depositStatus==='PAID'||filter==='balance'&&o.seasonal?.depositStatus==='PAID'&&o.seasonal?.balanceStatus!=='PAID')));
 }
 function renderSeasonOrders(){
  const holder=E('seasonOrderList');if(!st.seasonOrders){holder.innerHTML=cellEmpty('Toque em Atualizar encomendas para consultar os pedidos.');return;}
@@ -3023,7 +3072,7 @@ function renderSeasonOrders(){
   const canReject=open&&!seasonHasReceipt(o);
   return '<article class="mobile-record season-order-card" data-season-order-card="'+esc(o.id)+'" tabindex="0" role="group" aria-label="Encomenda '+esc(o.code)+'"><div class="mobile-record-head"><b>🎄 '+esc(o.code)+'</b><span class="badge '+(rejected?'bad':completed||balanceOk||depositOk?'good':'warn')+'">'+esc(label)+'</span></div>'+
   (Number.isInteger(f.numeroSorte)&&f.numeroSorte>=1&&f.numeroSorte<=100?'<p><span class="badge good">🍀 Número da sorte: '+String(f.numeroSorte).padStart(2,'0')+'</span></p>':'')+'<p><b>'+esc(o.name)+'</b> · '+esc(o.phone)+'<br>'+esc(f.campaignTitle)+' · '+esc(seasonTextDate(o.deliveryDate))+' · '+esc(o.mode==='ENTREGA'?'Entrega':'Retirada')+'</p>'+
-  (rejected?'<p><b>Valor original:</b> '+brl(o.total)+' · <b>Encerrada, sem cobrança pendente.</b></p>'+(o.rejectionReason?'<p>Motivo: '+esc(o.rejectionReason)+'</p>':''):'<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal mínimo: <b>'+brl(f.depositDue)+'</b> · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>')+
+  logisticsHtml(o)+integrityHtml(o)+depositAuditHtml(o)+(rejected?'<p><b>Valor original:</b> '+brl(o.total)+' · <b>Encerrada, sem cobrança pendente.</b></p>'+(o.rejectionReason?'<p>Motivo: '+esc(o.rejectionReason)+'</p>':''):'<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal mínimo: <b>'+brl(f.depositDue)+'</b> · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>')+
   '<div class="record-actions">'+(open?(!depositOk?'<button class="btn small primary" data-season-settle="'+esc(o.id)+'" data-stage="DEPOSIT">💚 Confirmar sinal recebido</button>':'<span class="badge good">✅ Sinal confirmado</span>')+
   (depositOk?'<button class="btn small gold" data-season-settle="'+esc(o.id)+'" data-stage="BALANCE">'+(balanceOk?'📦 Confirmar entrega (já quitado)':'💰 Confirmar saldo na entrega')+'</button>':'')+
   (balanceOk?'<span class="badge good">✅ Saldo quitado</span>':'')+'<button class="btn small" type="button" data-season-message="'+esc(o.id)+'">📋 Mensagem para cliente</button>':'')+
@@ -3069,7 +3118,7 @@ async function saveSeasonalCampaign(){
  const dates=s(E('seasonDates').value).split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean).map(x=>/^\d{2}\/\d{2}\/\d{4}$/.test(x)?x.slice(6)+'-'+x.slice(3,5)+'-'+x.slice(0,2):x);
  const body={id:E('seasonCampaignSelect').value||undefined,title:s(E('seasonTitle').value).trim(),description:s(E('seasonDescription').value).trim(),
  bannerText:s(E('seasonBanner').value).trim(),bannerImages:[...seasonBannerImages],orderFrom:E('seasonFrom').value,orderUntil:E('seasonUntil').value,fulfillmentDates:[...new Set(dates)].sort(),
- minimumOrderValue:Number(E('seasonMinValue').value)||0,maximumOrderValue:Number(E('seasonMaxValue').value)||0,minTotalQuantity:Number(E('seasonMinTotalQty').value)||1,
+ depositBase:E('seasonDepositBase').value,minimumOrderValue:Number(E('seasonMinValue').value)||0,maximumOrderValue:Number(E('seasonMaxValue').value)||0,minTotalQuantity:Number(E('seasonMinTotalQty').value)||1,
  allowPickup:E('seasonPickup').checked,allowDelivery:E('seasonDelivery').checked,active:E('seasonActive').checked,
  acceptingOrders:E('seasonAccepting').checked,publishReadyProducts:true,products:[...st.seasonProductRules.values()]};
  if(!body.title)return seasonAlert('Informe o nome da campanha.',true);
@@ -3242,6 +3291,9 @@ function bindSeasonAdmin(){
  E('seasonLoadOrders').addEventListener('click',seasonLoadOrders);
  E('seasonLoadLeads').addEventListener('click',seasonLoadLeads);
  E('seasonOrderSearch').addEventListener('input',debounceRender(renderSeasonOrders));
+ E('seasonOrderFilter').add(new Option('⚠️ Pendências de entrega/retirada','logistics'));
+ E('seasonOrderFilter').add(new Option('⚠️ Divergências do pedido','divergence'));
+ E('seasonOrderFilter').add(new Option('⚠️ Sinais fora da regra vigente','deposit_rule'));
  E('seasonOrderFilter').addEventListener('change',renderSeasonOrders);
  document.addEventListener('click',e=>{
   const edit=e.target.closest('[data-season-edit]');if(edit){E('seasonCampaignSelect').value=edit.dataset.seasonEdit;seasonChooseCampaign(edit.dataset.seasonEdit);E('seasonCampaignSelect').scrollIntoView({behavior:'smooth',block:'center'});seasonAlert('✏️ Campanha selecionada para edição. Altere os campos e clique em Salvar e publicar para gravar.');return;}
@@ -3301,6 +3353,7 @@ function bind(){
  let orderSearchTimer=null;
  E('orderSearch').addEventListener('input',()=>{clearTimeout(orderSearchTimer);orderSearchTimer=setTimeout(renderOrders,170)});
  E('orderFilter').addEventListener('change',renderOrders);
+ E('orderFulfillmentKpis').addEventListener('click',e=>{const b=e.target.closest('[data-order-counter]');if(!b)return;E('orderSearch').value='';E('orderFilter').value=b.dataset.orderCounter;renderOrders();});
  window.matchMedia('(max-width:1150px)').addEventListener?.('change',()=>{if(st.view==='orders')renderOrders();});
  E('orderQuickNewFilter').addEventListener('click',()=>{E('orderFilter').value='NEW';nav('orders');renderOrders();});
  E('refreshFulfillment').addEventListener('click',refreshFulfillment);
@@ -3344,6 +3397,7 @@ function bind(){
  const type=b.dataset.action,phone=b.dataset.phone,id=b.dataset.id;
  if(type==='customerOrders')return showCustomerOrders(phone);
  if(type==='viewOrder')return showOrder(b.dataset.order);
+ if(type==='reconcileSeasonOriginal')return reconcileSeasonOriginal(id);
  if(type==='quickAcceptOrder')return quickAcceptOrder(b.dataset.order);
  if(type==='changePaymentMethod')return changePaymentMethod(b.dataset.order);
  if(type==='openSeasonalReceipt')return openSeasonalReceipt(b.dataset.order);
@@ -3362,6 +3416,7 @@ function bind(){
  if(type==='fulfillOrder')return manageOrderFulfillment(b.dataset.order);
  if(type==='approveOrderCashback')return approveOrderCashback(b.dataset.order);
  if(type==='releaseOrderCashback')return releaseOrderCashback(b.dataset.order);
+ if(type==='rejectCompletedCashback'){if(!confirm('Registrar decisão de não liberar cashback?'))return;api('orders/'+encodeURIComponent(b.dataset.order)+'/cashback-decision',{method:'POST',body:{decision:'REJEITADO'}}).then(async()=>{hideModal();await loadAll({view:'orders'});nav('orders');toast('Decisão registrada.');}).catch(e=>toast(e.message,true));return;}
  if(type==='completeOrder')return confirmOrderComplete(b.dataset.order);
  if(type==='pdfOrder')return pdfOrder(b.dataset.order);
  if(type==='pdfOrderA4')return pdfOrder(b.dataset.order,false);

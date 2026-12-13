@@ -11,7 +11,7 @@ let snapshot=null;
 function mount(){
  const report=$('productionReport');if(!report||$('seasonIngredients'))return;
  const div=document.createElement('section');div.id='seasonIngredients';div.style.cssText='margin:20px 0 0;padding:18px;border:1px solid #d9e9dd;border-radius:15px;background:white';
- div.innerHTML='<h3>🥔 Pré-lista de ingredientes da produção</h3><p class="subtitle">Cálculo teórico baseado nas fichas técnicas. Selecione as encomendas no relatório acima e consulte os insumos. Não movimenta estoque ou cria compras.</p><div class="toolbar"><button type="button" class="btn primary" id="ingredientsCalc">📋 Calcular ingredientes selecionados</button><button type="button" class="btn" id="ingredientsCsv" disabled>⬇ Exportar CSV</button><button type="button" class="btn" id="ingredientsPrint" disabled>🖨️ Imprimir</button></div><p id="ingredientsMessage" class="notice">Aguardando seleção de encomendas.</p><div style="overflow:auto"><table style="width:100%;min-width:500px"><thead><tr><th>Insumo / Componente</th><th>Necessidade teórica</th><th>Confirmada</th><th>Potencial</th><th>Custo bruto estimado</th><th>Unidade ERP</th><th>Produtos de origem</th></tr></thead><tbody id="ingredientsRows"></tbody></table></div><div id="ingredientsWarnings"></div><p class="subtitle">Fórmula: quantidade encomendada × quantidade do componente ÷ rendimento da ficha. Confira a compatibilidade de unidades, perdas, conversões e saldos antes de comprar.</p>';
+ div.innerHTML='<h3>🥔 Pré-lista de ingredientes da produção</h3><p class="subtitle">Cálculo teórico baseado nas fichas técnicas. Selecione as encomendas no relatório acima e consulte os insumos. Não movimenta estoque ou cria compras.</p><div class="toolbar"><button type="button" class="btn primary" id="ingredientsCalc">📋 Calcular ingredientes selecionados</button><button type="button" class="btn" id="ingredientsCsv" disabled>⬇ Exportar CSV</button><button type="button" class="btn" id="ingredientsPrint" disabled>🖨️ Imprimir</button></div><p id="ingredientsMessage" class="notice">Aguardando seleção de encomendas.</p><div style="overflow:auto"><table style="width:100%;min-width:500px"><thead><tr><th>Insumo / Componente</th><th>Necessidade teórica</th><th>Confirmada</th><th>Potencial</th><th>Saldo ERP</th><th>Saldo válido FEFO</th><th>Compra sugerida (confirmados)</th><th>Custo bruto estimado</th><th>Unidade ERP</th><th>Produtos de origem</th></tr></thead><tbody id="ingredientsRows"></tbody></table></div><div id="ingredientsWarnings"></div><p class="subtitle">Fórmula: quantidade encomendada × quantidade do componente ÷ rendimento da ficha. Confira a compatibilidade de unidades, perdas, conversões e saldos antes de comprar.</p>';
  report.append(div);
  $('ingredientsCalc').onclick=calculate;
  $('ingredientsCsv').onclick=csv;
@@ -25,15 +25,16 @@ async function calculate(){
  const btn=$('ingredientsCalc');btn.disabled=true;btn.textContent='Calculando...';snapshot=null;
  $('ingredientsCsv').disabled=true;$('ingredientsPrint').disabled=true;
  try{
-  const [o,f]=await Promise.all([bridge.api('seasonal-orders'),bridge.api('fichas')]);
+  const [o,f,lotData]=await Promise.all([bridge.api('seasonal-orders'),bridge.api('fichas'),bridge.api('stock-lots')]);
   if(!o?.ok||!Array.isArray(o.orders)||!f?.ok||!Array.isArray(f.fichas)||!Array.isArray(f.products))throw Error('Dados de encomendas ou fichas incompletos');
   const source=o.orders.filter(x=>chosen.has(String(x.id)));
   if(source.length!==chosen.size)throw Error('A lista mudou. Atualize encomendas e refaça a seleção.');
+  const conflicts=source.filter(x=>x.integrityDifferences?.length);if(conflicts.length)throw Error('Pedido(s) bloqueado(s): '+conflicts.map(x=>'#'+x.code+' '+x.integrityDifferences.join(', ')).join('; '));
   const orders=source.filter(x=>!['CANCELADO','CANCELLED','RECUSADO','REJEITADO','REJECTED','ESTORNADO','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO','COMPLETED','DELIVERED'].includes(String(x.status).toUpperCase()));
   const excluded=source.length-orders.length;
   const productMap=new Map(f.products.map(x=>[String(x.id),x]));
   const fichaMap=new Map(f.fichas.filter(x=>String(x.status||'ATIVO').toUpperCase()!=='INATIVO').map(x=>[String(x.productId),x]));
-  const rows=new Map(),warnings=[];
+  const rows=new Map(),warnings=[],lotsByProduct=new Map();for(const l of lotData.rows||[]){if(l.status!=='ATIVO')continue;const id=String(l.productId);if(!lotsByProduct.has(id))lotsByProduct.set(id,[]);lotsByProduct.get(id).push(l);}
   if(excluded)warnings.push(excluded+' pedido(s) cancelados/concluídos excluídos.');
   function explode(id,required,name,paid,path,orderCode){
    if(path.includes(id)){warnings.push('Ciclo de fichas: '+[...path,id].join(' > '));return;}
@@ -65,10 +66,19 @@ async function calculate(){
     explode(id,q,name,order.seasonal?.depositStatus==='PAID',[],order.code);
    }
   }
-  for(const row of rows.values())if(row.cost===null)warnings.push(row.name+': custo unitário indisponível.');
+  for(const row of rows.values()){
+   if(row.cost===null)warnings.push(row.name+': custo unitário indisponível.');
+   const p=productMap.get(row.id),lots=lotsByProduct.get(row.id)||[],stock=p?.stockAvailable;
+   row.stock=stock==null?null:Number(stock);row.validStock=null;row.purchase=null;
+   if(lots.length){const tracked=lots.reduce((a,l)=>a+Number(l.remaining||0),0);if(row.stock!=null&&Math.abs(tracked-row.stock)<0.000001)row.validStock=lots.filter(l=>!l.expired).reduce((a,l)=>a+Number(l.remaining||0),0);
+    else warnings.push(row.name+': saldo de lotes não conciliado com ERP.');}
+   else warnings.push(row.name+': sem validade registrada; saldo ERP sujeito a conferência física.');
+   const available=lots.length?row.validStock:row.stock;
+   if(available!=null){const min=Math.max(0,Number(p?.stockMinimum)||0),max=Math.max(min,Number(p?.stockMaximum)||0),after=available-row.confirmed;row.purchase=after<min?Math.max(0,max-after):0;}
+  }
   const sorted=[...rows.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   snapshot={rows:sorted,warnings:[...new Set(warnings)],orders:orders.length,checkedAt:new Date()};
-  $('ingredientsRows').innerHTML=sorted.length?sorted.map(r=>'<tr><td>'+esc(r.name)+'</td><td><b>'+fmt(r.total)+'</b></td><td>'+fmt(r.confirmed)+'</td><td>'+fmt(r.pending)+'</td><td>'+(r.cost===null?'Não disponível':(r.total*r.cost).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}))+'</td><td>'+esc(r.unit)+'</td><td>'+esc([...r.parents].join(', '))+'</td></tr>').join(''):'<tr><td colspan="7">Nenhum componente calculável. Confira fichas e produtos vinculados.</td></tr>';
+  $('ingredientsRows').innerHTML=sorted.length?sorted.map(r=>'<tr><td>'+esc(r.name)+'</td><td><b>'+fmt(r.total)+'</b></td><td>'+fmt(r.confirmed)+'</td><td>'+fmt(r.pending)+'</td><td>'+(r.stock==null?'A conferir':fmt(r.stock))+'</td><td>'+(r.validStock==null?'Sem conciliação':fmt(r.validStock))+'</td><td>'+(r.purchase==null?'A conferir':fmt(r.purchase))+'</td><td>'+(r.cost===null?'Não disponível':(r.total*r.cost).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}))+'</td><td>'+esc(r.unit)+'</td><td>'+esc([...r.parents].join(', '))+'</td></tr>').join(''):'<tr><td colspan="10">Nenhum componente calculável. Confira fichas e produtos vinculados.</td></tr>';
   $('ingredientsMessage').textContent='Consultado em '+snapshot.checkedAt.toLocaleString('pt-BR')+' · '+orders.length+' encomenda(s) ativas (com ou sem sinal) · '+sorted.length+' insumos calculados.';
   $('ingredientsWarnings').innerHTML=snapshot.warnings.length?'<p class="notice" style="color:#8a4d12"><b>Itens para conferir:</b><br>'+snapshot.warnings.map(esc).join('<br>')+'</p>':'';
   $('ingredientsCsv').disabled=!sorted.length;$('ingredientsPrint').disabled=!sorted.length;
@@ -82,7 +92,7 @@ function ensureFresh(){
 }
 function csv(){
  if(!ensureFresh())return;
- const data=[['Insumo','Código ERP','Quantidade teórica','Confirmada','Potencial','Custo bruto estimado','Unidade','Origem'],...snapshot.rows.map(r=>[r.name,r.id,String(Number(r.total.toFixed(3))).replace('.',','),r.confirmed,r.pending,r.cost===null?'':(r.total*r.cost).toFixed(2),r.unit,[...r.parents].join(' | ')])];
+ const data=[['Insumo','Código ERP','Quantidade teórica','Confirmada','Potencial','Saldo ERP','Saldo válido FEFO','Compra sugerida','Custo bruto estimado','Unidade','Origem'],...snapshot.rows.map(r=>[r.name,r.id,String(Number(r.total.toFixed(3))).replace('.',','),r.confirmed,r.pending,r.stock??'',r.validStock??'',r.purchase??'',r.cost===null?'':(r.total*r.cost).toFixed(2),r.unit,[...r.parents].join(' | ')])];
  const output='\ufeff'+data.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const url=URL.createObjectURL(new Blob([output],{type:'text/csv;charset=utf-8'}));
  const a=document.createElement('a');a.href=url;a.download='caseirinho-necessidade-insumos.csv';a.click();

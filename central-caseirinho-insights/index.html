@@ -388,14 +388,14 @@ body{background:#edf3f9;color:var(--ink)}
  <p>São registros com integração pendente ou em andamento. Confira se foram testes, pagamentos pendentes ou vendas reais antes de agir.</p>
  <div id="opsOrderList"></div></article>
  <article class="card" style="margin-top:15px"><h2>🛍️ Publicação e notificações</h2>
- <div id="opsCatalogAlerts"></div>
+ <div id="opsCatalogAlerts"></div><article class="card"><h3>Pagamentos online pendentes</h3><button class="btn" type="button" id="auditPaymentRefresh">Atualizar fila</button><div id="auditPaymentRows" role="status"></div></article>
  <p class="notice">A auditoria não altera preços, não confirma pagamentos e não reprocessa pedidos. Para corrigir, use os módulos responsáveis.</p>
  </article></section>
 <section id="menu" class="section"><div class="section-head"><div><h2>🍝 Cardápio escrito</h2><p>Preços publicados no Neon. Selecione uma categoria ou envie o resumo com o link do aplicativo.</p></div></div>
   <div class="toolbar"><select class="menu-select" id="menuCategory"><option value="all">Todas as categorias</option></select><button class="btn" id="copyMenu">📋 Copiar cardápio</button><button class="btn whatsapp" id="menuShare">💬 Preparar envio</button></div>
   <div id="priceWarnings"></div><div class="menu-grid"><article class="card"><h2>Produtos e valores</h2><div id="menuItems"></div></article><article class="card"><h2>Mensagem pronta</h2><div id="menuText" class="menu-list"></div><p><small>Ao escolher uma categoria, o texto é atualizado. Para cardápios longos, a mensagem é resumida e inclui o endereço da loja.</small></p></article></div>
  </section>
- <section id="products" class="section">
+ <section id="products" class="section"><article class="card"><h3>Conciliação de preços por canal</h3><button class="btn" type="button" id="auditPriceRefresh">Consultar divergências</button><div id="auditPriceRows" role="status"></div></article>
  <div class="section-head"><div><h2>🏷️ Produtos e preços</h2><p>Cadastre produtos com preço, foto, descrição e categoria; publique no e-commerce ou salve como rascunho. Edite também preço de venda, quantidades e situação de venda (ativo, inativo ou indisponível).</p></div><div class="actions"><button class="btn primary" type="button" id="createProduct">➕ Novo produto</button><button class="btn" type="button" id="productsRefresh">↻ Atualizar</button></div></div>
  <article class="card category-manager" id="categoryManagerPanel">
   <div class="section-head"><div><h3>🏷️ Gerenciar categorias do E-commerce</h3>
@@ -491,7 +491,7 @@ body{background:#edf3f9;color:var(--ink)}
    <p>Confira quem tem pedidos concluídos ou fiados aceitos com saldo financeiro confirmado. Valores sem conciliação ficam fora da cobrança.</p></div>
    <div class="actions"><button class="btn primary" id="debtRefresh" type="button">↻ Consultar saldos</button>
     <button class="btn" id="debtCsv" type="button" disabled>⬇ CSV</button></div></div>
-  <div id="debtNotice" class="notice">Toque em Consultar saldos para apurar os clientes e pedidos com saldo confirmado.</div>
+  <section class="card"><h3>Contas a receber unificadas</h3><p>Sinais, saldos, fiado e repasses líquidos; sem somar duas vezes o mesmo pedido.</p><button class="btn primary" id="auditReceivablesRefresh" type="button">Atualizar visão única</button><div id="auditReceivablesRows" role="status">Clique em Atualizar para consultar.</div></section><div id="debtNotice" class="notice">Toque em Consultar saldos para apurar os clientes e pedidos com saldo confirmado.</div>
   <div id="debtSummary"></div>
   <input id="debtSearch" type="search" placeholder="Pesquisar cliente, telefone ou pedido…" aria-label="Pesquisar clientes com saldo" hidden>
   <div id="debtRows"></div>
@@ -582,7 +582,7 @@ body{background:#edf3f9;color:var(--ink)}
 </div>
 <div id="finRevenuePanel" class="fin-panel" hidden>
  <article class="card"><div class="section-head"><div><h2>💵 Receitas e vendas</h2><p>Receita das vendas concluídas no aplicativo/ERP e vendas avulsas sem duplicar pedidos existentes.</p></div><button class="btn primary" type="button" data-fin-kind="RECEITA_AVULSA">＋ Lançar receita fora do app</button></div>
-  <div id="finRevenueKpis" class="grid stats"></div><h3>🧾 Receitas avulsas da competência</h3><div id="finRevenueList"></div>
+  <div id="finRevenueKpis" class="grid stats"></div><h3>Receitas e recebíveis vinculados aos pedidos</h3><div class="toolbar"><label>Competência <input id="auditJournalMonth" type="month"></label><button type="button" class="btn primary" id="auditJournalRefresh">Atualizar lançamentos dos pedidos</button></div><div id="auditJournalRows" role="status">Clique em Atualizar para consultar.</div><h3>🧾 Receitas avulsas da competência</h3><div id="finRevenueList"></div>
   <p class="notice">Vendas do aplicativo e do ERP são importadas automaticamente. Registre manualmente apenas receitas que não constem nelas.</p>
  </article>
 </div>
@@ -804,7 +804,7 @@ body{background:#edf3f9;color:var(--ink)}
 </div>
 </section>
 <section id="productRegister" class="section"><div class="card"><div class="section-head"><div><h2>Cadastro de Produtos</h2><p>Cadastro integral do ERP, inclusive insumos não publicados.</p></div><div class="toolbar"><button class="btn primary" type="button" id="prLabels">🏷️ Imprimir etiquetas</button><button class="btn primary" type="button" id="prReload">Atualizar</button></div></div><div class="toolbar"><input id="prSearch" placeholder="Buscar nome, código, GTIN ou NCM"><select id="prType"><option value="">Todos os tipos</option><option>Produto acabado</option><option>Revenda</option><option>MP</option><option>Subproduto</option><option>Embalagem</option></select><button type="button" class="btn" data-view="products">Cadastro comercial / preços</button><button type="button" class="btn" data-view="fiscalSandbox">Parametrização fiscal</button></div><div id="prResults"></div></div></section>
-<section id="productionRegister" class="section"><div class="card"><div class="section-head"><div><h2>Apontamento de Produção</h2><p>Planejamento de consumo e consulta dos apontamentos do ERP.</p></div><button type="button" class="btn primary" id="prodReload">Atualizar</button></div><div id="prodForm"></div><h3>Histórico de apontamentos</h3><div id="prodHistory"></div></div></section>
+<section id="productionRegister" class="section"><div class="card"><div class="section-head"><div><h2>Apontamento de Produção</h2><p>Planejamento de consumo e consulta dos apontamentos do ERP.</p></div><button type="button" class="btn primary" id="prodReload">Atualizar</button></div><div id="prodForm"></div><h3>Histórico de apontamentos</h3><div id="prodHistory"></div></div><article class="card"><h3>Estoque por lotes e validade (FEFO)</h3><p>Cadastre apenas lotes conferidos fisicamente. O registro não adiciona estoque.</p><button class="btn" type="button" id="auditLotsRefresh">Consultar lotes</button><div id="auditLotsRows"></div></article></section>
 <section id="fichas" class="section">
  <div class="section-head"><div><h2>📋 Fichas Técnicas do ERP</h2><p>Consulte, cadastre ou altere fichas diretamente no mesmo cadastro usado pelo ERP Caseirinho.</p></div><div class="actions"><button class="btn primary" id="newFicha">➕ Nova ficha</button><button class="btn" id="refreshFichas">↻ Atualizar</button></div></div>
  <div id="fichaStatus" class="notice">O custo unitário é calculado a partir dos componentes e do rendimento. Insumo sem custo não gera margem presumida.</div>
@@ -812,7 +812,7 @@ body{background:#edf3f9;color:var(--ink)}
  <div class="toolbar"><input id="fichaSearch" type="search" placeholder="Buscar nome ou código do produto..."><select id="fichaFilter"><option value="all">Somente produtos com ficha</option><option value="acabado">Produtos acabados</option><option value="subproduto">Subprodutos e recheios</option><option value="sazonal">Encomendas</option><option value="sem_ficha">Produção sem ficha</option><option value="incomplete">Custo incompleto</option><option value="ok">Custo calculado</option><option value="margem">Margem abaixo de 30%</option></select></div>
  <div id="fichasList"></div>
  </section>
- <section id="cashbacks" class="section">
+ <section id="cashbacks" class="section"><article class="card"><h3>Validade dos novos créditos de cashback</h3><button class="btn" type="button" id="auditExpiryRefresh">Consultar configuração</button><div id="auditExpiryRows"></div></article>
  <div class="section-head"><div><h2>💚 Cashback dos Clientes</h2><p>Saldo disponível, créditos, utilização e movimentações verificadas no Neon.</p></div><button class="btn primary" id="refreshCashbacks">↻ Atualizar saldos</button></div>
  <div class="notice">Saldo disponível = lançamentos válidos menos reservas ativas. Nenhum saldo é inventado com base em pedidos pendentes.</div>
  <div id="cashbackError" class="notice error" hidden></div><div class="grid stats" id="cashbackKpis"></div>
@@ -887,7 +887,7 @@ body{background:#edf3f9;color:var(--ink)}
     <label>Encomendar até *<input id="seasonUntil" type="date"></label>
     <label class="full">Datas disponíveis para retirada/entrega * (uma por linha, AAAA-MM-DD)<textarea id="seasonDates" rows="3" placeholder="Digite, por exemplo: 2026-12-23&#10;2026-12-24"></textarea><small>As datas precisam ser digitadas; os exemplos em cinza não são preenchimento.</small></label>
     <label>Pedido mínimo (R$)<input id="seasonMinValue" type="number" step=".01" min="0" value="0"></label>
-    <label>Valor máximo da encomenda (R$; 0 = sem limite)<input id="seasonMaxValue" type="number" step=".01" min="0" value="0"></label>
+    <label>Base do sinal de 50%<select id="seasonDepositBase"><option value="TOTAL">Total com frete</option><option value="PRODUCTS">Produtos sem frete</option></select><small>Pedidos existentes não serão recalculados.</small></label><label>Valor máximo da encomenda (R$; 0 = sem limite)<input id="seasonMaxValue" type="number" step=".01" min="0" value="0"></label>
     <label>Quantidade mínima total (UN)<input id="seasonMinTotalQty" type="number" min="1" step="1" value="1"></label>
     <label>Permissões de atendimento<div class="season-checks"><label><input id="seasonPickup" type="checkbox" checked> Retirada</label><label><input id="seasonDelivery" type="checkbox" checked> Entrega</label><label><input id="seasonActive" type="checkbox" checked> Publicar campanha na loja</label><label><input id="seasonAccepting" type="checkbox" checked> Aceitar novas encomendas</label></div></label>
    </div>
@@ -1131,7 +1131,7 @@ body{background:#edf3f9;color:var(--ink)}
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261210-receiptgross1" defer></script><script src="./erp-production-register.js?v=20261210-labels2" defer></script>
+<script src="./app.js?v=20261213-audit4" defer></script><script src="./erp-production-register.js?v=20261213-audit4" defer></script>
 <script src="./thermal-orders.js?v=20261210-receiptgross1" defer></script>
 <script src="./fiscal-sandbox.js?v=20261204-fiscal2" defer></script>
 <script src="./central-premium.js?v=20261201-fix106" defer></script>
@@ -1139,13 +1139,13 @@ body{background:#edf3f9;color:var(--ink)}
 <script src="./seasonal-merch-admin.js?v=20261117-save-verify1" defer></script>
 <script src="./seasonal-best-deal-admin.js?v=20261116-virtual3" defer></script>
 <script src="./seasonal-bulk-products.js?v=20261129-complete-editor-v91" defer></script>
- <script src="./seasonal-production-report.js?v=20261207-previsao1" defer></script>
- <script src="./seasonal-pcp-workflow.js?v=20261119-1" defer></script>
- <script src="./seasonal-ingredients-planning.js?v=20261207-mrp2" defer></script>
+ <script src="./seasonal-production-report.js?v=20261213-audit-p0" defer></script>
+ <script src="./seasonal-pcp-workflow.js?v=20261213-audit-p0" defer></script>
+ <script src="./seasonal-ingredients-planning.js?v=20261213-audit4" defer></script>
  <script src="./daily-ops-pulse.js?v=20261204-margem136" defer></script>
  
  <script src="./seasonal-draw.js?v=20261206-jingle147" defer></script>
- <script src="./seasonal-management.js?v=20261207-gestao4" defer></script>
+ <script src="./seasonal-management.js?v=20261213-audit-p0" defer></script>
  <script src="./seasonal-workspace.js?v=20261207-gestao3" defer></script>
  <script src="./home-card-images-admin.js?v=20261119-1" defer></script>
  <script src="./workspace-modules.js?v=20261201-credit107" defer></script>
@@ -1156,7 +1156,7 @@ body{background:#edf3f9;color:var(--ink)}
 <script src="./cashback-pending-erp.js?v=1" defer></script>
 <script src="./order-reject.js?v=20261201-orders111" defer></script>
 <script src="./operations-recovery.js?v=1" defer></script>
-<script src="./financeiro.js?v=20261203-safe-save127" defer></script>
+<script src="./financeiro.js?v=20261203-safe-save127" defer></script><script src="./audit-financial.js?v=20261213-audit4" defer></script>
 <script src="./finance-closing.js?v=20261202-close118" defer></script>
 <script src="./finance-losses.js?v=20261201-fix106" defer></script>
 <script src="./employee-statements.js?v=20261201-brand108" defer></script>
