@@ -388,14 +388,14 @@ body{background:#edf3f9;color:var(--ink)}
  <p>São registros com integração pendente ou em andamento. Confira se foram testes, pagamentos pendentes ou vendas reais antes de agir.</p>
  <div id="opsOrderList"></div></article>
  <article class="card" style="margin-top:15px"><h2>🛍️ Publicação e notificações</h2>
- <div id="opsCatalogAlerts"></div>
+ <div id="opsCatalogAlerts"></div><article class="card"><h3>Pagamentos online pendentes</h3><button class="btn" type="button" id="auditPaymentRefresh">Atualizar fila</button><div id="auditPaymentRows" role="status"></div></article>
  <p class="notice">A auditoria não altera preços, não confirma pagamentos e não reprocessa pedidos. Para corrigir, use os módulos responsáveis.</p>
  </article></section>
 <section id="menu" class="section"><div class="section-head"><div><h2>🍝 Cardápio escrito</h2><p>Preços publicados no Neon. Selecione uma categoria ou envie o resumo com o link do aplicativo.</p></div></div>
   <div class="toolbar"><select class="menu-select" id="menuCategory"><option value="all">Todas as categorias</option></select><button class="btn" id="copyMenu">📋 Copiar cardápio</button><button class="btn whatsapp" id="menuShare">💬 Preparar envio</button></div>
   <div id="priceWarnings"></div><div class="menu-grid"><article class="card"><h2>Produtos e valores</h2><div id="menuItems"></div></article><article class="card"><h2>Mensagem pronta</h2><div id="menuText" class="menu-list"></div><p><small>Ao escolher uma categoria, o texto é atualizado. Para cardápios longos, a mensagem é resumida e inclui o endereço da loja.</small></p></article></div>
  </section>
- <section id="products" class="section">
+ <section id="products" class="section"><article class="card"><h3>Conciliação de preços por canal</h3><button class="btn" type="button" id="auditPriceRefresh">Consultar divergências</button><div id="auditPriceRows" role="status"></div></article>
  <div class="section-head"><div><h2>🏷️ Produtos e preços</h2><p>Cadastre produtos com preço, foto, descrição e categoria; publique no e-commerce ou salve como rascunho. Edite também preço de venda, quantidades e situação de venda (ativo, inativo ou indisponível).</p></div><div class="actions"><button class="btn primary" type="button" id="createProduct">➕ Novo produto</button><button class="btn" type="button" id="productsRefresh">↻ Atualizar</button></div></div>
  <article class="card category-manager" id="categoryManagerPanel">
   <div class="section-head"><div><h3>🏷️ Gerenciar categorias do E-commerce</h3>
@@ -1131,7 +1131,7 @@ body{background:#edf3f9;color:var(--ink)}
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261213-audit2" defer></script><script src="./erp-production-register.js?v=20261210-labels2" defer></script>
+<script src="./app.js?v=20261213-audit3" defer></script><script src="./erp-production-register.js?v=20261213-audit3" defer></script>
 <script src="./thermal-orders.js?v=20261210-receiptgross1" defer></script>
 <script src="./fiscal-sandbox.js?v=20261204-fiscal2" defer></script>
 <script src="./central-premium.js?v=20261201-fix106" defer></script>
@@ -1156,7 +1156,7 @@ body{background:#edf3f9;color:var(--ink)}
 <script src="./cashback-pending-erp.js?v=1" defer></script>
 <script src="./order-reject.js?v=20261201-orders111" defer></script>
 <script src="./operations-recovery.js?v=1" defer></script>
-<script src="./financeiro.js?v=20261203-safe-save127" defer></script><script src="./audit-financial.js?v=20261213-audit2" defer></script>
+<script src="./financeiro.js?v=20261203-safe-save127" defer></script><script src="./audit-financial.js?v=20261213-audit3" defer></script>
 <script src="./finance-closing.js?v=20261202-close118" defer></script>
 <script src="./finance-losses.js?v=20261201-fix106" defer></script>
 <script src="./employee-statements.js?v=20261201-brand108" defer></script>
