@@ -491,7 +491,7 @@ body{background:#edf3f9;color:var(--ink)}
    <p>Confira quem tem pedidos concluídos ou fiados aceitos com saldo financeiro confirmado. Valores sem conciliação ficam fora da cobrança.</p></div>
    <div class="actions"><button class="btn primary" id="debtRefresh" type="button">↻ Consultar saldos</button>
     <button class="btn" id="debtCsv" type="button" disabled>⬇ CSV</button></div></div>
-  <div id="debtNotice" class="notice">Toque em Consultar saldos para apurar os clientes e pedidos com saldo confirmado.</div>
+  <section class="card"><h3>Contas a receber unificadas</h3><p>Sinais, saldos, fiado e repasses líquidos; sem somar duas vezes o mesmo pedido.</p><button class="btn primary" id="auditReceivablesRefresh" type="button">Atualizar visão única</button><div id="auditReceivablesRows" role="status">Clique em Atualizar para consultar.</div></section><div id="debtNotice" class="notice">Toque em Consultar saldos para apurar os clientes e pedidos com saldo confirmado.</div>
   <div id="debtSummary"></div>
   <input id="debtSearch" type="search" placeholder="Pesquisar cliente, telefone ou pedido…" aria-label="Pesquisar clientes com saldo" hidden>
   <div id="debtRows"></div>
@@ -582,7 +582,7 @@ body{background:#edf3f9;color:var(--ink)}
 </div>
 <div id="finRevenuePanel" class="fin-panel" hidden>
  <article class="card"><div class="section-head"><div><h2>💵 Receitas e vendas</h2><p>Receita das vendas concluídas no aplicativo/ERP e vendas avulsas sem duplicar pedidos existentes.</p></div><button class="btn primary" type="button" data-fin-kind="RECEITA_AVULSA">＋ Lançar receita fora do app</button></div>
-  <div id="finRevenueKpis" class="grid stats"></div><h3>🧾 Receitas avulsas da competência</h3><div id="finRevenueList"></div>
+  <div id="finRevenueKpis" class="grid stats"></div><h3>Receitas e recebíveis vinculados aos pedidos</h3><div class="toolbar"><label>Competência <input id="auditJournalMonth" type="month"></label><button type="button" class="btn primary" id="auditJournalRefresh">Atualizar lançamentos dos pedidos</button></div><div id="auditJournalRows" role="status">Clique em Atualizar para consultar.</div><h3>🧾 Receitas avulsas da competência</h3><div id="finRevenueList"></div>
   <p class="notice">Vendas do aplicativo e do ERP são importadas automaticamente. Registre manualmente apenas receitas que não constem nelas.</p>
  </article>
 </div>
@@ -1131,7 +1131,7 @@ body{background:#edf3f9;color:var(--ink)}
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261213-audit-p0" defer></script><script src="./erp-production-register.js?v=20261210-labels2" defer></script>
+<script src="./app.js?v=20261213-audit2" defer></script><script src="./erp-production-register.js?v=20261210-labels2" defer></script>
 <script src="./thermal-orders.js?v=20261210-receiptgross1" defer></script>
 <script src="./fiscal-sandbox.js?v=20261204-fiscal2" defer></script>
 <script src="./central-premium.js?v=20261201-fix106" defer></script>
@@ -1156,7 +1156,7 @@ body{background:#edf3f9;color:var(--ink)}
 <script src="./cashback-pending-erp.js?v=1" defer></script>
 <script src="./order-reject.js?v=20261201-orders111" defer></script>
 <script src="./operations-recovery.js?v=1" defer></script>
-<script src="./financeiro.js?v=20261203-safe-save127" defer></script>
+<script src="./financeiro.js?v=20261203-safe-save127" defer></script><script src="./audit-financial.js?v=20261213-audit2" defer></script>
 <script src="./finance-closing.js?v=20261202-close118" defer></script>
 <script src="./finance-losses.js?v=20261201-fix106" defer></script>
 <script src="./employee-statements.js?v=20261201-brand108" defer></script>
