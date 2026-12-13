@@ -140,7 +140,7 @@ function setupInstall(){
    sessionStorage.setItem(refreshKey,'1');
    window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=20261213-audit-p0',{
+  navigator.serviceWorker.register('./sw.js?v=20261213-audit3',{
    scope:'./',updateViaCache:'none'
   }).then(reg=>{
    let lastUpdate=0;
@@ -1228,7 +1228,7 @@ function orderButton(order){
  const status=s(rule?.status||order.status).toUpperCase();
  const code=esc(order.code);
  const credit=['ACEITO','ABERTO','PRONTO','ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(status)?'<button class="btn small '+(order.fiado?'gold':'')+'" type="button" data-ca-flag="'+code+'" data-active="'+Boolean(order.fiado)+'" aria-pressed="'+Boolean(order.fiado)+'">'+(order.fiado?'☑ Fiado':'☐ Marcar fiado')+'</button> '+(order.phone?'<button type="button" class="btn small" data-ca-phone="'+esc(order.phone)+'">💳 Extrato cliente</button> ':''):'';
- const first=credit+'<button class="btn small" type="button" data-action="viewOrder" data-order="'+code+'">📦 Ver itens</button> '+
+ const first=credit+'<button class="btn small" type="button" data-audit-trail="'+code+'">Histórico</button><button class="btn small" type="button" data-action="viewOrder" data-order="'+code+'">📦 Ver itens</button> '+
  '<button class="btn small gold" type="button" data-action="pdfOrder" data-order="'+code+'">🖨 PDF 80 mm</button> '+
  (isMercadoPagoOrder(order)?'<button class="btn small" type="button" data-action="verifyOrderPayment" data-order="'+code+'">🔄 Conferir MP</button> ':'')+
  (isSeasonalOrder(order)?'<button class="btn small gold" type="button" data-action="openSeasonalReceipt" data-order="'+code+'">💰 Recebimentos da encomenda</button> ':!order.manualPayment&&order.paymentStatus!=='APROVADO'?'<button class="btn small" type="button" data-action="changePaymentMethod" data-order="'+code+'">💳 Alterar pagamento</button> ':'');
