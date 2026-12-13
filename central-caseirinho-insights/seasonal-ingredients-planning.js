@@ -29,6 +29,7 @@ async function calculate(){
   if(!o?.ok||!Array.isArray(o.orders)||!f?.ok||!Array.isArray(f.fichas)||!Array.isArray(f.products))throw Error('Dados de encomendas ou fichas incompletos');
   const source=o.orders.filter(x=>chosen.has(String(x.id)));
   if(source.length!==chosen.size)throw Error('A lista mudou. Atualize encomendas e refaça a seleção.');
+  const conflicts=source.filter(x=>x.integrityDifferences?.length);if(conflicts.length)throw Error('Pedido(s) bloqueado(s): '+conflicts.map(x=>'#'+x.code+' '+x.integrityDifferences.join(', ')).join('; '));
   const orders=source.filter(x=>!['CANCELADO','CANCELLED','RECUSADO','REJEITADO','REJECTED','ESTORNADO','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO','COMPLETED','DELIVERED'].includes(String(x.status).toUpperCase()));
   const excluded=source.length-orders.length;
   const productMap=new Map(f.products.map(x=>[String(x.id),x]));
