@@ -140,7 +140,7 @@ function setupInstall(){
    sessionStorage.setItem(refreshKey,'1');
    window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=20261213-audit3',{
+  navigator.serviceWorker.register('./sw.js?v=20261213-audit4',{
    scope:'./',updateViaCache:'none'
   }).then(reg=>{
    let lastUpdate=0;
@@ -1814,12 +1814,12 @@ function quickFinishOrder(code){
  const confirmedAlready=mpConfirmed||legacyConfirmed||ledgerSettled;
  const cashEligible=f.canApprove===true||f.eligible===true;
  const existingFiado=!!order.fiado&&!confirmedAlready;
- const decision='<div class="quick-finish-step"><h3>1️⃣ Escolha o cashback</h3>'+
-  '<p>Para pagamento parcial ou Conta Cliente, o cashback fica pendente até o pedido ser quitado.</p>'+
+ const decision='<div class="quick-finish-step"><h3>1️⃣ Cashback (opcional na finalização)</h3>'+
+  '<p>A entrega não depende da decisão do cashback. Se desejar, decida depois da quitação.</p>'+
   '<div class="fulfillment-options quick-finalize">'+
   (cashEligible?'<label><input type="radio" name="quickCashbackDecision" value="APROVADO"> 💚 Aprovar cashback de '+brl(f.estimate)+' (apenas quitado)</label>':'')+
-  '<label><input type="radio" name="quickCashbackDecision" value="PENDENTE"> ⏳ Aguardar quitação para decidir o cashback</label>'+
-  '<label><input type="radio" name="quickCashbackDecision" value="REJEITADO" checked> 🚫 Não liberar cashback</label></div>'+
+  '<label><input type="radio" name="quickCashbackDecision" value="PENDENTE" checked> ⏳ Decidir depois</label>'+
+  '<label><input type="radio" name="quickCashbackDecision" value="REJEITADO"> 🚫 Não liberar cashback</label></div>'+
   (!cashEligible?'<p class="notice warn">Cashback não elegível agora: '+esc((f.reasons||[]).join(' ')||'Critérios ainda não atendidos.')+'</p>':'')+'</div>';
  const details=(order.items||[]).map(x=>'<li>'+esc(n(x.quantity)+'× '+s(x.name))+'</li>').join('');
  const options=confirmedAlready
@@ -1840,7 +1840,7 @@ function quickFinishOrder(code){
   '<label class="form-label" for="quickPaymentReference">Comprovante / referência (se houver)</label>'+
   '<input id="quickPaymentReference" maxlength="140" placeholder="Pix, NSU do cartão, número do comprovante" '+(confirmedAlready?'disabled':'')+'>'+
   '<div class="fulfillment-options quick-finalize" id="quickPaymentConfirmation"><label class="quick-check"><input type="checkbox" id="fulfillmentPayment"'+(confirmedAlready?' checked disabled':'')+'> ✅ Confirmo que o valor informado entrou de verdade no caixa, na conta ou na maquininha</label></div>'+
-  '<div id="quickPaymentSummary" class="notice"></div>'+
+  '<label id="quickDueLabel" hidden>Vencimento do saldo a receber<input type="date" id="quickDueDate" value="'+esc(s(order.receivables?.dueDate||order.deliveryDate||'').slice(0,10))+'"></label><div id="quickPaymentSummary" class="notice"></div>'+
   (confirmedAlready?'<div class="notice success">Pagamento já confirmado no pedido. A finalização não criará outra cobrança.</div>':
    isMercadoPagoOrder(order)?'<div class="notice warn">⚠️ Este pedido possui tentativa Mercado Pago. Se ela ainda estiver pendente, o servidor bloqueará outra baixa até a conciliação.</div>':'')+
   '<p class="muted"><b>Conta Cliente:</b> informe R$ 0,00 para venda totalmente a prazo. Se o cliente pagar apenas uma parte, informe o valor real recebido; a diferença ficará a receber.</p></div>'+
@@ -1859,7 +1859,7 @@ function quickFinishOrder(code){
   const submit=E('quickFinishSubmit');if(submit)submit.textContent='✅ CONFIRMAR '+(pickup?'RETIRADA':'ENTREGA')+(noReceipt?' SEM RECEBIMENTO':' E FINALIZAR AGORA');
   const cents=confirmedAlready?0:Math.round((Number(amountInput?.value)||0)*100);
   const total=Math.round(Number(order.total)*100),effectivePrior=confirmedAlready?total:previousCents;
-  const balance=Math.max(0,total-effectivePrior-cents);
+  const balance=Math.max(0,total-effectivePrior-cents);const dueLabel=E('quickDueLabel');if(dueLabel)dueLabel.hidden=balance===0;
   const paymentConfirm=E('quickPaymentConfirmation'),paymentCheck=E('fulfillmentPayment');
   if(paymentConfirm){
    paymentConfirm.hidden=!confirmedAlready&&cents===0;
@@ -1901,7 +1901,7 @@ function quickConfirmOrder(code){
   return showFinishAlert('Escolha a decisão de cashback, inclusive Aguardar quitação.',true);
  if(method!=='CONFIRMADO'&&amount+Math.max(0,Number(orderLookup(code)?.receivables?.receivedCents)||0)<Math.round(Number(orderLookup(code)?.total||0)*100)&&decision==='APROVADO')
   return showFinishAlert('Pagamento parcial: cashback precisa ficar pendente até a quitação.',true);
- if(method==='CONFIRMADO'&&decision==='PENDENTE')return showFinishAlert('Pedido quitado: escolha aprovar ou não liberar cashback.',true);
+ // A decisão pode ficar pendente inclusive para pedido quitado.
  const form=E('modalContent');if(!form)return toast('Janela de conclusão indisponível. Atualize a Central.',true);
  const old=form.querySelector('input[name="fulfillmentCashback"]');if(old)old.remove();
  const input=document.createElement('input');input.type='radio';input.name='fulfillmentCashback';input.value=decision;input.checked=true;input.hidden=true;form.appendChild(input);
@@ -1978,6 +1978,7 @@ async function confirmOrderComplete(code){
  const message='CONFIRMAÇÃO DEFINITIVA: pedido '+code+' ('+brl(x?.total)+') será '+(s(rule?.modalidade).toUpperCase()==='RETIRADA'?'RETIRADO':'ENTREGUE')+
   (method?' · Recebimento agora: '+brl(amountCents/100)+' · Conta Cliente: '+brl(remaining/100):'')+
   ' · Cashback: '+(decision==='APROVADO'?brl(rule?.estimate):decision==='PENDENTE'?'aguardando quitação':'não liberar')+'. Confirmar?';
+ if(remaining>0&&E('quickDueDate')&&!E('quickDueDate').value)return showFinishAlert('Informe a data combinada de vencimento do saldo.',true);
  if(!window.confirm(message))return;
  completionPending.add(code);
  const button=E('quickFinishSubmit');
@@ -1988,7 +1989,7 @@ async function confirmOrderComplete(code){
    if(method){
     if(!completionRequestIds.has(code))completionRequestIds.set(code,crypto.randomUUID());
     Object.assign(received,{paymentMethod:method,paymentAmountCents:amountCents,paymentRequestId:completionRequestIds.get(code),
-     paymentReference:s(E('quickPaymentReference')?.value||'').trim()});
+     paymentReference:s(E('quickPaymentReference')?.value||'').trim(),dueDate:remaining>0?s(E('quickDueDate')?.value||''):null});
    }
    out=await api('orders/'+encodeURIComponent(code)+'/complete',{method:'POST',body:received});
   if(!out?.ok||!['RETIRADO','ENTREGUE','CONCLUIDO','FINALIZADO'].includes(s(out.status).toUpperCase()))
