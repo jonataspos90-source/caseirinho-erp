@@ -140,7 +140,7 @@ function setupInstall(){
    sessionStorage.setItem(refreshKey,'1');
    window.location.reload();
   });
-  navigator.serviceWorker.register('./sw.js?v=20261208-crm151',{
+  navigator.serviceWorker.register('./sw.js?v=20261213-audit-p0',{
    scope:'./',updateViaCache:'none'
   }).then(reg=>{
    let lastUpdate=0;
