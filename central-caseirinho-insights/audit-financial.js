@@ -6,7 +6,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'
 const money=c=>(Number(c||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const table=(head,rows)=>'<div class="table-wrap"><table class="table"><thead><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 let generation=0;
-function clear(){generation++;for(const id of ['auditJournalRows','auditReceivablesRows','auditPriceRows','auditPaymentRows','auditExpiryRows'])if($(id))$(id).textContent='Clique em Atualizar para consultar.';}
+function clear(){generation++;for(const id of ['auditJournalRows','auditReceivablesRows','auditPriceRows','auditPaymentRows','auditExpiryRows','auditLotsRows'])if($(id))$(id).textContent='Clique em Atualizar para consultar.';}
 async function journal(){
  const b=bridge(),t=b?.st?.token,g=++generation,host=$('auditJournalRows'),month=$('auditJournalMonth').value;
  if(!t||!month)return;host.textContent='Consultando registros…';
@@ -58,10 +58,25 @@ async function expiry(){
  $('expirySave').onclick=async()=>{const days=Number($('expiryDays').value);if(!Number.isInteger(days)||days<0||days>730)return alert('Informe 0 a 730 dias.');if(!confirm('Aplicar '+days+' dias somente para novos créditos?'))return;try{await b.api('cashback-expiry',{method:'PUT',body:{days,confirm:true}});await expiry();}catch(e){$('expiryFeedback').textContent=e.message;}};
  }catch(e){if(g===generation)host.textContent=e.message;}
 }
+async function lots(){
+ const b=bridge(),host=$('auditLotsRows'),t=b?.st?.token,g=++generation;if(!host||!t)return;
+ host.textContent='Consultando estoque e lotes…';
+ try{const [r,p]=await Promise.all([b.api('stock-lots'),b.api('fichas')]);if(g!==generation||t!==b.st.token)return;
+ const items=(p.products||[]).filter(x=>x.active!==false&&Number(x.stockAvailable)>0);
+ host.innerHTML='<p>'+esc(r.notice)+'</p><p>'+r.rows.length+' lotes cadastrados · '+r.rows.filter(x=>x.expired&&x.remaining>0).length+' com saldo vencido.</p>'+table(['Produto','Lote','Recebimento','Validade','Saldo','Situação'],r.rows.map(x=>[esc(x.productName),esc(x.lotCode),esc(x.receivedOn),esc(x.expiresOn),esc(x.remaining)+' '+esc(x.unit),x.expired?'VENCIDO':'Válido']))+
+ '<form id="auditLotForm"><h4>Identificar novo lote do estoque</h4><label>Produto<select name="productId" required><option value="">Selecione</option>'+items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — saldo '+esc(x.stockAvailable)+' '+esc(x.unit)+'</option>').join('')+'</select></label><label>Lote<input name="lotCode" required maxlength="80"></label><label>Recebimento<input type="date" name="receivedOn" required></label><label>Validade<input type="date" name="expiresOn" required></label><label>Quantidade física<input name="quantity" type="number" min="0.000001" step="any" required></label><label><input type="checkbox" name="confirmPhysical" required> Conferi este lote e o saldo fisicamente.</label><button type="submit" class="btn primary">Registrar lote</button><p role="status"></p></form>';
+ const form=$('auditLotForm');let requestId=null,signature='';
+ form.onsubmit=async e=>{e.preventDefault();if(t!==b.st.token)return;const data=Object.fromEntries(new FormData(form)),body={...data,quantity:Number(data.quantity),confirmPhysical:data.confirmPhysical==='on'},next=JSON.stringify(body),btn=form.querySelector('button'),status=form.querySelector('[role=status]');if(next!==signature){signature=next;requestId=crypto.randomUUID();}
+  if(!confirm('Registrar identificação do lote conferido, sem criar estoque adicional?'))return;
+  btn.disabled=true;try{await b.api('stock-lots',{method:'POST',body:{...body,requestId}});await lots();}catch(e){status.textContent=e.message;btn.disabled=false;}
+ };
+ }catch(e){if(g===generation)host.textContent=e.message;}
+}
 function init(){const month=$('auditJournalMonth');if(month){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));month.value=p.year+'-'+p.month;$('auditJournalRefresh').onclick=journal;month.onchange=journal;}
  if($('auditReceivablesRefresh'))$('auditReceivablesRefresh').onclick=receivables;
  if($('auditPriceRefresh'))$('auditPriceRefresh').onclick=prices;
  if($('auditExpiryRefresh'))$('auditExpiryRefresh').onclick=expiry;
+ if($('auditLotsRefresh'))$('auditLotsRefresh').onclick=lots;
  if($('auditPaymentRefresh'))$('auditPaymentRefresh').onclick=paymentQueue;
  document.addEventListener('click',e=>{const a=e.target.closest('[data-audit-trail]');if(a)trail(a.dataset.auditTrail);});
  window.addEventListener('caseirinho:view-changed',e=>{clear();if(e.detail?.view==='operations')paymentQueue();});
