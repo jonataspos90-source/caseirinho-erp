@@ -887,7 +887,7 @@ body{background:#edf3f9;color:var(--ink)}
     <label>Encomendar até *<input id="seasonUntil" type="date"></label>
     <label class="full">Datas disponíveis para retirada/entrega * (uma por linha, AAAA-MM-DD)<textarea id="seasonDates" rows="3" placeholder="Digite, por exemplo: 2026-12-23&#10;2026-12-24"></textarea><small>As datas precisam ser digitadas; os exemplos em cinza não são preenchimento.</small></label>
     <label>Pedido mínimo (R$)<input id="seasonMinValue" type="number" step=".01" min="0" value="0"></label>
-    <label>Valor máximo da encomenda (R$; 0 = sem limite)<input id="seasonMaxValue" type="number" step=".01" min="0" value="0"></label>
+    <label>Base do sinal de 50%<select id="seasonDepositBase"><option value="TOTAL">Total com frete</option><option value="PRODUCTS">Produtos sem frete</option></select><small>Pedidos existentes não serão recalculados.</small></label><label>Valor máximo da encomenda (R$; 0 = sem limite)<input id="seasonMaxValue" type="number" step=".01" min="0" value="0"></label>
     <label>Quantidade mínima total (UN)<input id="seasonMinTotalQty" type="number" min="1" step="1" value="1"></label>
     <label>Permissões de atendimento<div class="season-checks"><label><input id="seasonPickup" type="checkbox" checked> Retirada</label><label><input id="seasonDelivery" type="checkbox" checked> Entrega</label><label><input id="seasonActive" type="checkbox" checked> Publicar campanha na loja</label><label><input id="seasonAccepting" type="checkbox" checked> Aceitar novas encomendas</label></div></label>
    </div>
