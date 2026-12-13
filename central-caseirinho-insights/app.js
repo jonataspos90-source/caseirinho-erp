@@ -248,6 +248,12 @@ function logisticsHtml(o){
  '<br><b>Observações do cliente:</b> '+esc(l.notes||'Nenhuma')+'</p>'+
  (l.missing?.length?'<p class="notice warn">⚠️ Pendência logística #'+esc(o.code)+': '+esc(l.missing.join(', '))+'</p>':'');
 }
+function depositAuditHtml(o){
+ const a=o.depositAudit;if(!a)return '';
+ return '<p><b>Sinal registrado:</b> '+(a.baseAmount==null?'base histórica não identificada':('50% de '+brl(a.baseAmount)+' = '+brl(a.recorded)))+
+ ' · '+esc(a.recordedBase==='PRODUCTS'?'Produtos':a.recordedBase==='TOTAL'?'Total com frete':'Base a conferir')+'</p>'+
+ (a.requiresReview?'<p class="notice warn">⚠️ Pedido #'+esc(o.code)+' — regra vigente: '+esc(a.base==='PRODUCTS'?'Produtos':'Total com frete')+'; sinal esperado '+brl(a.expected)+'. Ajuste manual necessário; valor histórico preservado.</p>':'');
+}
 function integrityHtml(o){
  return o.integrityDifferences?.length?'<p class="notice error">⚠️ Pedido #'+esc(o.code)+' bloqueado na produção: '+esc(o.integrityDifferences.join(', '))+'<br><button class="btn small" data-action="reconcileSeasonOriginal" data-id="'+esc(o.id)+'">Reler pedido original</button></p>':'';
 }
@@ -2931,7 +2937,7 @@ function seasonChooseCampaign(id){
  seasonBannerImages=Array.isArray(campaign?.bannerImages)?[...campaign.bannerImages]:[];seasonRenderImages();
  const setters={seasonTitle:campaign?.title||'',seasonBanner:campaign?.bannerText||'',seasonDescription:campaign?.description||'',
  seasonFrom:campaign?.orderFrom||'',seasonUntil:campaign?.orderUntil||'',seasonDates:(campaign?.fulfillmentDates||[]).join('\n'),
- seasonMinValue:campaign?.minimumOrderValue||0,seasonMaxValue:campaign?.maximumOrderValue||0,seasonMinTotalQty:campaign?.minTotalQuantity||1};
+ seasonMinValue:campaign?.minimumOrderValue||0,seasonMaxValue:campaign?.maximumOrderValue||0,seasonMinTotalQty:campaign?.minTotalQuantity||1,seasonDepositBase:campaign?.depositBase||'TOTAL'};
  Object.entries(setters).forEach(([k,v])=>E(k).value=v);
  E('seasonPickup').checked=campaign?.allowPickup!==false;E('seasonDelivery').checked=campaign?.allowDelivery!==false;E('seasonActive').checked=campaign?.active!==false;
  E('seasonAccepting').checked=campaign?.acceptingOrders!==false;
@@ -3036,7 +3042,7 @@ function seasonOrderDetails(id){
  '<br><strong>Campanha:</strong> '+esc(info.campaignTitle||'—')+
  '<br><strong>Entrega/retirada:</strong> '+esc(seasonTextDate(order.deliveryDate))+' · '+esc(order.mode==='ENTREGA'?'Entrega':'Retirada')+
  '<br><strong>Status do pedido:</strong> '+esc(order.status||'—')+'</p>'+
- logisticsHtml(order)+integrityHtml(order)+'<h3>Itens da encomenda</h3>'+itemHtml+
+ logisticsHtml(order)+integrityHtml(order)+depositAuditHtml(order)+'<h3>Itens da encomenda</h3>'+itemHtml+
  '<p><strong>Total:</strong> '+brl(order.total)+
  '<br><strong>Sinal (50%):</strong> '+brl(info.depositDue)+' · '+esc(seasonRejected(order)?'Encerrado':info.depositStatus==='PAID'?'Confirmado':'Pendente')+
  '<br><strong>Saldo:</strong> '+brl(info.balanceDue)+' · '+esc(seasonRejected(order)?'Encerrado':info.balanceStatus==='PAID'?'Quitado':'Pendente')+'</p>'+
@@ -3049,7 +3055,7 @@ const seasonHasReceipt=o=>{const f=o.seasonal||{};return n(f.depositPaid)>0||n(f
 function seasonOrderFilter(){
  const q=s(E('seasonOrderSearch').value).toLowerCase(),filter=E('seasonOrderFilter').value;
  return(st.seasonOrders?.orders||[]).filter(o=>!!s(o.seasonal?.campaignId)).filter(o=>(s(o.code)+' '+s(o.name)+' '+s(o.phone)+' '+s(o.seasonal?.campaignTitle)).toLowerCase().includes(q)&&
- (filter==='history'?seasonRejected(o):filter==='completed'?seasonCompleted(o):seasonOpen(o)&&(filter==='logistics'&&o.logistics?.missing?.length||filter==='divergence'&&o.integrityDifferences?.length||filter==='all'||filter==='deposit'&&o.seasonal?.depositStatus!=='PAID'||filter==='paid'&&o.seasonal?.depositStatus==='PAID'||filter==='balance'&&o.seasonal?.depositStatus==='PAID'&&o.seasonal?.balanceStatus!=='PAID')));
+ (filter==='history'?seasonRejected(o):filter==='completed'?seasonCompleted(o):seasonOpen(o)&&(filter==='deposit_rule'&&o.depositAudit?.requiresReview||filter==='logistics'&&o.logistics?.missing?.length||filter==='divergence'&&o.integrityDifferences?.length||filter==='all'||filter==='deposit'&&o.seasonal?.depositStatus!=='PAID'||filter==='paid'&&o.seasonal?.depositStatus==='PAID'||filter==='balance'&&o.seasonal?.depositStatus==='PAID'&&o.seasonal?.balanceStatus!=='PAID')));
 }
 function renderSeasonOrders(){
  const holder=E('seasonOrderList');if(!st.seasonOrders){holder.innerHTML=cellEmpty('Toque em Atualizar encomendas para consultar os pedidos.');return;}
@@ -3060,7 +3066,7 @@ function renderSeasonOrders(){
   const canReject=open&&!seasonHasReceipt(o);
   return '<article class="mobile-record season-order-card" data-season-order-card="'+esc(o.id)+'" tabindex="0" role="group" aria-label="Encomenda '+esc(o.code)+'"><div class="mobile-record-head"><b>🎄 '+esc(o.code)+'</b><span class="badge '+(rejected?'bad':completed||balanceOk||depositOk?'good':'warn')+'">'+esc(label)+'</span></div>'+
   (Number.isInteger(f.numeroSorte)&&f.numeroSorte>=1&&f.numeroSorte<=100?'<p><span class="badge good">🍀 Número da sorte: '+String(f.numeroSorte).padStart(2,'0')+'</span></p>':'')+'<p><b>'+esc(o.name)+'</b> · '+esc(o.phone)+'<br>'+esc(f.campaignTitle)+' · '+esc(seasonTextDate(o.deliveryDate))+' · '+esc(o.mode==='ENTREGA'?'Entrega':'Retirada')+'</p>'+
-  logisticsHtml(o)+integrityHtml(o)+(rejected?'<p><b>Valor original:</b> '+brl(o.total)+' · <b>Encerrada, sem cobrança pendente.</b></p>'+(o.rejectionReason?'<p>Motivo: '+esc(o.rejectionReason)+'</p>':''):'<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal mínimo: <b>'+brl(f.depositDue)+'</b> · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>')+
+  logisticsHtml(o)+integrityHtml(o)+depositAuditHtml(o)+(rejected?'<p><b>Valor original:</b> '+brl(o.total)+' · <b>Encerrada, sem cobrança pendente.</b></p>'+(o.rejectionReason?'<p>Motivo: '+esc(o.rejectionReason)+'</p>':''):'<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal mínimo: <b>'+brl(f.depositDue)+'</b> · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>')+
   '<div class="record-actions">'+(open?(!depositOk?'<button class="btn small primary" data-season-settle="'+esc(o.id)+'" data-stage="DEPOSIT">💚 Confirmar sinal recebido</button>':'<span class="badge good">✅ Sinal confirmado</span>')+
   (depositOk?'<button class="btn small gold" data-season-settle="'+esc(o.id)+'" data-stage="BALANCE">'+(balanceOk?'📦 Confirmar entrega (já quitado)':'💰 Confirmar saldo na entrega')+'</button>':'')+
   (balanceOk?'<span class="badge good">✅ Saldo quitado</span>':'')+'<button class="btn small" type="button" data-season-message="'+esc(o.id)+'">📋 Mensagem para cliente</button>':'')+
@@ -3106,7 +3112,7 @@ async function saveSeasonalCampaign(){
  const dates=s(E('seasonDates').value).split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean).map(x=>/^\d{2}\/\d{2}\/\d{4}$/.test(x)?x.slice(6)+'-'+x.slice(3,5)+'-'+x.slice(0,2):x);
  const body={id:E('seasonCampaignSelect').value||undefined,title:s(E('seasonTitle').value).trim(),description:s(E('seasonDescription').value).trim(),
  bannerText:s(E('seasonBanner').value).trim(),bannerImages:[...seasonBannerImages],orderFrom:E('seasonFrom').value,orderUntil:E('seasonUntil').value,fulfillmentDates:[...new Set(dates)].sort(),
- minimumOrderValue:Number(E('seasonMinValue').value)||0,maximumOrderValue:Number(E('seasonMaxValue').value)||0,minTotalQuantity:Number(E('seasonMinTotalQty').value)||1,
+ depositBase:E('seasonDepositBase').value,minimumOrderValue:Number(E('seasonMinValue').value)||0,maximumOrderValue:Number(E('seasonMaxValue').value)||0,minTotalQuantity:Number(E('seasonMinTotalQty').value)||1,
  allowPickup:E('seasonPickup').checked,allowDelivery:E('seasonDelivery').checked,active:E('seasonActive').checked,
  acceptingOrders:E('seasonAccepting').checked,publishReadyProducts:true,products:[...st.seasonProductRules.values()]};
  if(!body.title)return seasonAlert('Informe o nome da campanha.',true);
@@ -3281,6 +3287,7 @@ function bindSeasonAdmin(){
  E('seasonOrderSearch').addEventListener('input',debounceRender(renderSeasonOrders));
  E('seasonOrderFilter').add(new Option('⚠️ Pendências de entrega/retirada','logistics'));
  E('seasonOrderFilter').add(new Option('⚠️ Divergências do pedido','divergence'));
+ E('seasonOrderFilter').add(new Option('⚠️ Sinais fora da regra vigente','deposit_rule'));
  E('seasonOrderFilter').addEventListener('change',renderSeasonOrders);
  document.addEventListener('click',e=>{
   const edit=e.target.closest('[data-season-edit]');if(edit){E('seasonCampaignSelect').value=edit.dataset.seasonEdit;seasonChooseCampaign(edit.dataset.seasonEdit);E('seasonCampaignSelect').scrollIntoView({behavior:'smooth',block:'center'});seasonAlert('✏️ Campanha selecionada para edição. Altere os campos e clique em Salvar e publicar para gravar.');return;}
