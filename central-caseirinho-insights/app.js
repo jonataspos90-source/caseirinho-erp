@@ -176,7 +176,7 @@ function api(path,options){
  const key=token+'|'+path;
  const previous=activeReads.get(key);
  if(previous)return previous;
- const pending=requestApi(path,options,token).finally(()=>{if(activeReads.get(key)===pending)activeReads.delete(key)});
+ const pending=(path==='seasonal-orders'?Promise.all([requestApi(path,options,token),requestApi('orders',undefined,token)]).then(([season,original])=>compareSeasonSnapshots(season,original)):requestApi(path,options,token)).finally(()=>{if(activeReads.get(key)===pending)activeReads.delete(key)});
  activeReads.set(key,pending);
  return pending;
 }
@@ -221,6 +221,41 @@ async function requestApi(path,options,sessionToken){
  if(st.token!==sessionToken)throw Error('Sessão alterada. Consulte novamente.');
  if(!response.ok){const err=new Error(s(data.error||('HTTP '+response.status)));err.httpStatus=response.status;throw err;}
  return data;
+}
+// Confronta duas leituras novas: nunca libera produção usando uma cópia divergente.
+function compareSeasonSnapshots(season,original){
+ const byCode=new Map((original.orders||[]).map(o=>[s(o.code),o]));
+ const cents=v=>Math.round(n(v)*100);
+ const signature=o=>JSON.stringify((o.items||[]).map(i=>[s(i.produtoId||i.productId||i.code),s(i.name||i.nome),n(i.quantity??i.quantidade),cents(i.unitPrice??i.precoUnitario),cents(i.total)]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+ const fields=['depositDue','depositPaid','balanceDue','balancePaid','depositStatus','balanceStatus'];
+ return {...season,orders:(season.orders||[]).map(o=>{
+  const original=byCode.get(s(o.code)),differences=[];
+  if(!original)differences.push('pedido ausente da consulta de Pedidos');
+  else {
+   if(s(original.id)!==s(o.id))differences.push('identificador');
+   if(signature(original)!==signature(o))differences.push('itens, quantidades ou preços');
+   for(const k of ['total','subtotal','freight'])if(cents(original[k])!==cents(o[k]))differences.push(k==='total'?'total':k==='subtotal'?'subtotal':'frete');
+   for(const k of fields)if(s(original.seasonal?.[k])!==s(o.seasonal?.[k]))differences.push(k);
+  }
+  return {...o,integrityDifferences:differences};
+ })};
+}
+function logisticsHtml(o){
+ const l=o.logistics;
+ if(!l)return '<p class="notice warn">Dados de entrega indisponíveis nesta versão da API.</p>';
+ return '<p><b>Data:</b> '+esc(seasonTextDate(l.deliveryDate))+'<br><b>Janela:</b> '+esc(l.deliveryWindow||'A confirmar')+
+ (l.mode==='ENTREGA'?'<br><b>Endereço:</b> '+esc(l.address||'Não informado'):'')+
+ '<br><b>Observações do cliente:</b> '+esc(l.notes||'Nenhuma')+'</p>'+
+ (l.missing?.length?'<p class="notice warn">⚠️ Pendência logística #'+esc(o.code)+': '+esc(l.missing.join(', '))+'</p>':'');
+}
+function integrityHtml(o){
+ return o.integrityDifferences?.length?'<p class="notice error">⚠️ Pedido #'+esc(o.code)+' bloqueado na produção: '+esc(o.integrityDifferences.join(', '))+'<br><button class="btn small" data-action="reconcileSeasonOriginal" data-id="'+esc(o.id)+'">Reler pedido original</button></p>':'';
+}
+async function reconcileSeasonOriginal(id){
+ if(!confirm('Reler o pedido original? Os valores registrados não serão alterados.'))return;
+ try{const result=await api('seasonal-orders/'+encodeURIComponent(id)+'/reconcile-original',{method:'POST',body:{confirm:true}});
+ await seasonLoadOrders();hideModal();toast('Releitura registrada por '+s(result.actor)+'. Atualize a produção antes de imprimir.');
+ }catch(e){toast('Reconciliação não confirmada: '+e.message,true);}
 }
 // Fila de consultas: cada resultado é entregue assim que chega, sem esperar o grupo.
 async function fetchDashboardGroups(paths,onResult){
@@ -1071,12 +1106,13 @@ function orderDetailsHtml(order){
  '<p><b>Cliente:</b> '+esc(order.name||'Não informado')+'<br><b>WhatsApp:</b> '+esc(tel(order.phone))+
  '<br><b>Status:</b> '+esc(order.status||'—')+' · <b>Integração:</b> '+esc(order.integration_status||'—')+
  '<br><b>Pagamento:</b> '+esc(order.payment||'Não informado')+'<br><b>Modalidade:</b> '+esc(order.modality||'—')+'</p>'+
- itemListHtml(order)+
+ logisticsHtml(order)+(mpPending(order)?'<p class="notice error">⚠️ Pagamento Mercado Pago não confirmado. '+(Date.now()-Date.parse(order.created_at)>30*60000?'Pendente há mais de 30 minutos. ':'')+'Confira antes de aceitar.</p>':'')+itemListHtml(order)+
  '<p>'+receiptFinancial(order).rows.map(([label,value])=>'<b>'+esc(label)+':</b> '+brl(value)).join('<br>')+'</p>';
 }
 function isMercadoPagoOrder(order){
- return /MERCADO\s*PAGO|MERCADOPAGO/i.test(s(order?.payment))||!!order?.paymentStatus;
+ return /MERCADO[ _-]?PAGO/i.test(s(order?.payment))||!!order?.paymentStatus;
 }
+function mpPending(order){return isMercadoPagoOrder(order)&&(s(order?.paymentStatus).toUpperCase()==='CONTESTADO'||s(order?.paymentStatus).toUpperCase()!=='APROVADO'&&order?.manualPayment?.status!=='CONFIRMADO');}
 function seasonalForOrder(order){return (st.seasonOrders?.orders||[]).find(x=>s(x.code)===s(order?.code));}
 function isSeasonalOrder(order){return !!seasonalForOrder(order)||s(order?.payment)==='PIX_SINAL_50_MANUAL';}
 function paymentBadge(order){
@@ -1188,7 +1224,7 @@ function orderButton(order){
  (isSeasonalOrder(order)?'<button class="btn small gold" type="button" data-action="openSeasonalReceipt" data-order="'+code+'">💰 Recebimentos da encomenda</button> ':!order.manualPayment&&order.paymentStatus!=='APROVADO'?'<button class="btn small" type="button" data-action="changePaymentMethod" data-order="'+code+'">💳 Alterar pagamento</button> ':'');
  if(rule?.completed||['ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(status))return first+'<span class="badge good">✅ Concluído</span> <button class="btn small" type="button" data-action="goReceivables">💳 Conta Cliente</button>';
  if(['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(status))
-  return first+'<button class="btn small primary" type="button" data-action="quickAcceptOrder" data-order="'+code+'">✅ Aceitar pedido</button>';
+  return mpPending(order)?first+'<span class="badge warn">🔒 Aguardando confirmação MP</span>':first+'<button class="btn small primary" type="button" data-action="quickAcceptOrder" data-order="'+code+'">✅ Aceitar pedido</button>';
  if(['ACEITO','ABERTO','PRONTO'].includes(status)){
   const approved=rule?.approval==='APROVADO',rejected=rule?.approval==='REJEITADO';
   const label=approved?(rule?.manualFirstPurchaseApproved?'💚 Exceção aprovada':'💚 Cashback aprovado'):rejected?'🚫 Cashback não liberado':'💚 Decidir cashback';
@@ -1629,6 +1665,7 @@ async function quickAcceptOrder(code){
  if(quickAcceptPending.has(code))return;
  const order=orderLookup(code);
  if(!order)return toast('Pedido não localizado. Atualize a lista.',true);
+ if(mpPending(order))return toast('Aceite bloqueado: confirme o pagamento Mercado Pago.',true);
  const current=s(fulfillStatus(code)?.status||order.status).toUpperCase();
  if(!['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(current))
   return toast('Este pedido não está aguardando aceite. Atualize a lista.',true);
@@ -2999,7 +3036,7 @@ function seasonOrderDetails(id){
  '<br><strong>Campanha:</strong> '+esc(info.campaignTitle||'—')+
  '<br><strong>Entrega/retirada:</strong> '+esc(seasonTextDate(order.deliveryDate))+' · '+esc(order.mode==='ENTREGA'?'Entrega':'Retirada')+
  '<br><strong>Status do pedido:</strong> '+esc(order.status||'—')+'</p>'+
- '<h3>Itens da encomenda</h3>'+itemHtml+
+ logisticsHtml(order)+integrityHtml(order)+'<h3>Itens da encomenda</h3>'+itemHtml+
  '<p><strong>Total:</strong> '+brl(order.total)+
  '<br><strong>Sinal (50%):</strong> '+brl(info.depositDue)+' · '+esc(seasonRejected(order)?'Encerrado':info.depositStatus==='PAID'?'Confirmado':'Pendente')+
  '<br><strong>Saldo:</strong> '+brl(info.balanceDue)+' · '+esc(seasonRejected(order)?'Encerrado':info.balanceStatus==='PAID'?'Quitado':'Pendente')+'</p>'+
@@ -3012,7 +3049,7 @@ const seasonHasReceipt=o=>{const f=o.seasonal||{};return n(f.depositPaid)>0||n(f
 function seasonOrderFilter(){
  const q=s(E('seasonOrderSearch').value).toLowerCase(),filter=E('seasonOrderFilter').value;
  return(st.seasonOrders?.orders||[]).filter(o=>!!s(o.seasonal?.campaignId)).filter(o=>(s(o.code)+' '+s(o.name)+' '+s(o.phone)+' '+s(o.seasonal?.campaignTitle)).toLowerCase().includes(q)&&
- (filter==='history'?seasonRejected(o):filter==='completed'?seasonCompleted(o):seasonOpen(o)&&(filter==='all'||filter==='deposit'&&o.seasonal?.depositStatus!=='PAID'||filter==='paid'&&o.seasonal?.depositStatus==='PAID'||filter==='balance'&&o.seasonal?.depositStatus==='PAID'&&o.seasonal?.balanceStatus!=='PAID')));
+ (filter==='history'?seasonRejected(o):filter==='completed'?seasonCompleted(o):seasonOpen(o)&&(filter==='logistics'&&o.logistics?.missing?.length||filter==='divergence'&&o.integrityDifferences?.length||filter==='all'||filter==='deposit'&&o.seasonal?.depositStatus!=='PAID'||filter==='paid'&&o.seasonal?.depositStatus==='PAID'||filter==='balance'&&o.seasonal?.depositStatus==='PAID'&&o.seasonal?.balanceStatus!=='PAID')));
 }
 function renderSeasonOrders(){
  const holder=E('seasonOrderList');if(!st.seasonOrders){holder.innerHTML=cellEmpty('Toque em Atualizar encomendas para consultar os pedidos.');return;}
@@ -3023,7 +3060,7 @@ function renderSeasonOrders(){
   const canReject=open&&!seasonHasReceipt(o);
   return '<article class="mobile-record season-order-card" data-season-order-card="'+esc(o.id)+'" tabindex="0" role="group" aria-label="Encomenda '+esc(o.code)+'"><div class="mobile-record-head"><b>🎄 '+esc(o.code)+'</b><span class="badge '+(rejected?'bad':completed||balanceOk||depositOk?'good':'warn')+'">'+esc(label)+'</span></div>'+
   (Number.isInteger(f.numeroSorte)&&f.numeroSorte>=1&&f.numeroSorte<=100?'<p><span class="badge good">🍀 Número da sorte: '+String(f.numeroSorte).padStart(2,'0')+'</span></p>':'')+'<p><b>'+esc(o.name)+'</b> · '+esc(o.phone)+'<br>'+esc(f.campaignTitle)+' · '+esc(seasonTextDate(o.deliveryDate))+' · '+esc(o.mode==='ENTREGA'?'Entrega':'Retirada')+'</p>'+
-  (rejected?'<p><b>Valor original:</b> '+brl(o.total)+' · <b>Encerrada, sem cobrança pendente.</b></p>'+(o.rejectionReason?'<p>Motivo: '+esc(o.rejectionReason)+'</p>':''):'<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal mínimo: <b>'+brl(f.depositDue)+'</b> · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>')+
+  logisticsHtml(o)+integrityHtml(o)+(rejected?'<p><b>Valor original:</b> '+brl(o.total)+' · <b>Encerrada, sem cobrança pendente.</b></p>'+(o.rejectionReason?'<p>Motivo: '+esc(o.rejectionReason)+'</p>':''):'<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal mínimo: <b>'+brl(f.depositDue)+'</b> · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>')+
   '<div class="record-actions">'+(open?(!depositOk?'<button class="btn small primary" data-season-settle="'+esc(o.id)+'" data-stage="DEPOSIT">💚 Confirmar sinal recebido</button>':'<span class="badge good">✅ Sinal confirmado</span>')+
   (depositOk?'<button class="btn small gold" data-season-settle="'+esc(o.id)+'" data-stage="BALANCE">'+(balanceOk?'📦 Confirmar entrega (já quitado)':'💰 Confirmar saldo na entrega')+'</button>':'')+
   (balanceOk?'<span class="badge good">✅ Saldo quitado</span>':'')+'<button class="btn small" type="button" data-season-message="'+esc(o.id)+'">📋 Mensagem para cliente</button>':'')+
@@ -3242,6 +3279,8 @@ function bindSeasonAdmin(){
  E('seasonLoadOrders').addEventListener('click',seasonLoadOrders);
  E('seasonLoadLeads').addEventListener('click',seasonLoadLeads);
  E('seasonOrderSearch').addEventListener('input',debounceRender(renderSeasonOrders));
+ E('seasonOrderFilter').add(new Option('⚠️ Pendências de entrega/retirada','logistics'));
+ E('seasonOrderFilter').add(new Option('⚠️ Divergências do pedido','divergence'));
  E('seasonOrderFilter').addEventListener('change',renderSeasonOrders);
  document.addEventListener('click',e=>{
   const edit=e.target.closest('[data-season-edit]');if(edit){E('seasonCampaignSelect').value=edit.dataset.seasonEdit;seasonChooseCampaign(edit.dataset.seasonEdit);E('seasonCampaignSelect').scrollIntoView({behavior:'smooth',block:'center'});seasonAlert('✏️ Campanha selecionada para edição. Altere os campos e clique em Salvar e publicar para gravar.');return;}
@@ -3344,6 +3383,7 @@ function bind(){
  const type=b.dataset.action,phone=b.dataset.phone,id=b.dataset.id;
  if(type==='customerOrders')return showCustomerOrders(phone);
  if(type==='viewOrder')return showOrder(b.dataset.order);
+ if(type==='reconcileSeasonOriginal')return reconcileSeasonOriginal(id);
  if(type==='quickAcceptOrder')return quickAcceptOrder(b.dataset.order);
  if(type==='changePaymentMethod')return changePaymentMethod(b.dataset.order);
  if(type==='openSeasonalReceipt')return openSeasonalReceipt(b.dataset.order);
