@@ -804,7 +804,7 @@ body{background:#edf3f9;color:var(--ink)}
 </div>
 </section>
 <section id="productRegister" class="section"><div class="card"><div class="section-head"><div><h2>Cadastro de Produtos</h2><p>Cadastro integral do ERP, inclusive insumos não publicados.</p></div><div class="toolbar"><button class="btn primary" type="button" id="prLabels">🏷️ Imprimir etiquetas</button><button class="btn primary" type="button" id="prReload">Atualizar</button></div></div><div class="toolbar"><input id="prSearch" placeholder="Buscar nome, código, GTIN ou NCM"><select id="prType"><option value="">Todos os tipos</option><option>Produto acabado</option><option>Revenda</option><option>MP</option><option>Subproduto</option><option>Embalagem</option></select><button type="button" class="btn" data-view="products">Cadastro comercial / preços</button><button type="button" class="btn" data-view="fiscalSandbox">Parametrização fiscal</button></div><div id="prResults"></div></div></section>
-<section id="productionRegister" class="section"><div class="card"><div class="section-head"><div><h2>Apontamento de Produção</h2><p>Planejamento de consumo e consulta dos apontamentos do ERP.</p></div><button type="button" class="btn primary" id="prodReload">Atualizar</button></div><div id="prodForm"></div><h3>Histórico de apontamentos</h3><div id="prodHistory"></div></div></section>
+<section id="productionRegister" class="section"><div class="card"><div class="section-head"><div><h2>Apontamento de Produção</h2><p>Planejamento de consumo e consulta dos apontamentos do ERP.</p></div><button type="button" class="btn primary" id="prodReload">Atualizar</button></div><div id="prodForm"></div><h3>Histórico de apontamentos</h3><div id="prodHistory"></div></div><article class="card"><h3>Estoque por lotes e validade (FEFO)</h3><p>Cadastre apenas lotes conferidos fisicamente. O registro não adiciona estoque.</p><button class="btn" type="button" id="auditLotsRefresh">Consultar lotes</button><div id="auditLotsRows"></div></article></section>
 <section id="fichas" class="section">
  <div class="section-head"><div><h2>📋 Fichas Técnicas do ERP</h2><p>Consulte, cadastre ou altere fichas diretamente no mesmo cadastro usado pelo ERP Caseirinho.</p></div><div class="actions"><button class="btn primary" id="newFicha">➕ Nova ficha</button><button class="btn" id="refreshFichas">↻ Atualizar</button></div></div>
  <div id="fichaStatus" class="notice">O custo unitário é calculado a partir dos componentes e do rendimento. Insumo sem custo não gera margem presumida.</div>
@@ -812,7 +812,7 @@ body{background:#edf3f9;color:var(--ink)}
  <div class="toolbar"><input id="fichaSearch" type="search" placeholder="Buscar nome ou código do produto..."><select id="fichaFilter"><option value="all">Somente produtos com ficha</option><option value="acabado">Produtos acabados</option><option value="subproduto">Subprodutos e recheios</option><option value="sazonal">Encomendas</option><option value="sem_ficha">Produção sem ficha</option><option value="incomplete">Custo incompleto</option><option value="ok">Custo calculado</option><option value="margem">Margem abaixo de 30%</option></select></div>
  <div id="fichasList"></div>
  </section>
- <section id="cashbacks" class="section">
+ <section id="cashbacks" class="section"><article class="card"><h3>Validade dos novos créditos de cashback</h3><button class="btn" type="button" id="auditExpiryRefresh">Consultar configuração</button><div id="auditExpiryRows"></div></article>
  <div class="section-head"><div><h2>💚 Cashback dos Clientes</h2><p>Saldo disponível, créditos, utilização e movimentações verificadas no Neon.</p></div><button class="btn primary" id="refreshCashbacks">↻ Atualizar saldos</button></div>
  <div class="notice">Saldo disponível = lançamentos válidos menos reservas ativas. Nenhum saldo é inventado com base em pedidos pendentes.</div>
  <div id="cashbackError" class="notice error" hidden></div><div class="grid stats" id="cashbackKpis"></div>
@@ -1131,7 +1131,7 @@ body{background:#edf3f9;color:var(--ink)}
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261213-audit3" defer></script><script src="./erp-production-register.js?v=20261213-audit3" defer></script>
+<script src="./app.js?v=20261213-audit4" defer></script><script src="./erp-production-register.js?v=20261213-audit4" defer></script>
 <script src="./thermal-orders.js?v=20261210-receiptgross1" defer></script>
 <script src="./fiscal-sandbox.js?v=20261204-fiscal2" defer></script>
 <script src="./central-premium.js?v=20261201-fix106" defer></script>
@@ -1141,7 +1141,7 @@ body{background:#edf3f9;color:var(--ink)}
 <script src="./seasonal-bulk-products.js?v=20261129-complete-editor-v91" defer></script>
  <script src="./seasonal-production-report.js?v=20261213-audit-p0" defer></script>
  <script src="./seasonal-pcp-workflow.js?v=20261213-audit-p0" defer></script>
- <script src="./seasonal-ingredients-planning.js?v=20261213-audit-p0" defer></script>
+ <script src="./seasonal-ingredients-planning.js?v=20261213-audit4" defer></script>
  <script src="./daily-ops-pulse.js?v=20261204-margem136" defer></script>
  
  <script src="./seasonal-draw.js?v=20261206-jingle147" defer></script>
@@ -1156,7 +1156,7 @@ body{background:#edf3f9;color:var(--ink)}
 <script src="./cashback-pending-erp.js?v=1" defer></script>
 <script src="./order-reject.js?v=20261201-orders111" defer></script>
 <script src="./operations-recovery.js?v=1" defer></script>
-<script src="./financeiro.js?v=20261203-safe-save127" defer></script><script src="./audit-financial.js?v=20261213-audit3" defer></script>
+<script src="./financeiro.js?v=20261203-safe-save127" defer></script><script src="./audit-financial.js?v=20261213-audit4" defer></script>
 <script src="./finance-closing.js?v=20261202-close118" defer></script>
 <script src="./finance-losses.js?v=20261201-fix106" defer></script>
 <script src="./employee-statements.js?v=20261201-brand108" defer></script>
