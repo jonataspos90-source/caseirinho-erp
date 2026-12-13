@@ -29,9 +29,10 @@ test('não concede saldo ao registrar decisão nem finaliza automaticamente',()=
  assert.doesNotMatch(flow,/\/release-cashback|\/complete'/);
  assert.match(flow,/Crédito somente após entrega/);
 });
-test('finalização rápida pede escolha de cashback e confirmação de entrega e recebimento',()=>{
+test('finalização rápida permite decidir cashback depois e exige entrega e recebimento',()=>{
  const js=get('app.js');
- assert.match(js,/1️⃣ Escolha o cashback/);
+ assert.match(js,/Cashback \(opcional na finalização\)/);
+ assert.match(js,/value="PENDENTE" checked> ⏳ Decidir depois/);
  assert.match(js,/quickCashbackDecision/);
  assert.match(js,/fulfillmentDelivered/);
  assert.match(js,/fulfillmentPayment/);
