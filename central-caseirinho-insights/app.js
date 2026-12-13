@@ -2390,29 +2390,30 @@ function toggleOrderAlerts(){
   toast('🔔 Alertas ativados. Mantenha a Central aberta para receber avisos de novos pedidos.');
  }
 }
-let orderPolling=false;
+let orderPolling=false,alertPendingIds=[],lastAlertAt=0,lastAlertKey='';
+async function ackNewOrders(){
+ const ids=[...alertPendingIds];if(!ids.length)return;
+ try{await api('new-orders-alert/ack',{method:'POST',body:{ids}});alertPendingIds=[];E('newOrderBanner').hidden=true;}
+ catch(e){toast('Não foi possível registrar a visualização. O lembrete será mantido.',true);}
+}
 async function pollNewOrders(){
  if(!st.token||orderPolling||document.visibilityState==='hidden')return;
  orderPolling=true;
  try{
-  const data=await api('new-orders-alert'),items=data.orders||[],seen=alertSeen();
-  const fresh=items.filter(x=>!seen.has(s(x.id))&&new Date(x.createdAt).getTime()>Date.now()-8*3600000);
-  const first=seen.size===0;
-  items.forEach(x=>seen.add(s(x.id)));
-  if(seen.size>350){const keep=items.map(x=>s(x.id));st.orderAlertSeen=new Set(keep);}
-  try{localStorage.setItem(ORDER_SEEN_KEY,JSON.stringify([...st.orderAlertSeen].slice(-350)));}catch(_){}
-  if(!first&&fresh.length){
-   coreReadAt.delete(st.token+'|orders');coreReadAt.delete(st.token+'|summary');if(st.view==='orders'||st.view==='dashboard'&&isDigital())void loadAll({background:true});
-   E('newOrderBannerText').textContent=fresh.length+' novo(s) pedido(s): '+fresh.slice(0,3).map(x=>'#'+x.code+' · '+x.name+' · '+brl(x.total)).join(' | ');
-   E('newOrderBanner').hidden=false;
-   if(st.orderAlertEnabled){beep();setTimeout(beep,350);
-    if('Notification'in window&&Notification.permission==='granted'&&document.visibilityState!=='visible'){
-     try{new Notification('🍝 Caseirinho · '+fresh.length+' novo(s) pedido(s)',{body:fresh.slice(0,2).map(x=>'#'+x.code+' · '+brl(x.total)).join(' | '),tag:'caseirinho-new-orders'});}catch(_){}
-    }
-   }
-   toast('🔔 '+fresh.length+' novo(s) pedido(s) na loja!');
+  const data=await api('new-orders-alert'),items=data.orders||[],fresh=items.filter(x=>!x.acknowledged),key=fresh.map(x=>s(x.id)).sort().join('|');
+  alertPendingIds=fresh.map(x=>s(x.id));
+  const closed=data.hours?.closed===true;
+  if(!fresh.length){E('newOrderBanner').hidden=true;lastAlertKey='';return;}
+  E('newOrderBannerText').textContent=fresh.length+' pedido(s) aguardando visualização'+(closed?' · Loja fechada. Próxima abertura: '+s(data.hours.nextOpening||'a confirmar'):'')+' · '+fresh.slice(0,3).map(x=>'#'+x.code+' · '+x.name+' · '+brl(x.total)).join(' | ');
+  E('newOrderBanner').hidden=false;
+  if(key!==lastAlertKey||Date.now()-lastAlertAt>=5*60000){
+   lastAlertKey=key;lastAlertAt=Date.now();
+   coreReadAt.delete(st.token+'|orders');coreReadAt.delete(st.token+'|summary');
+   if(st.view==='orders'||st.view==='dashboard'&&isDigital())void loadAll({background:true});
+   if(st.orderAlertEnabled){beep();setTimeout(beep,350);}
+   toast('🔔 '+fresh.length+' pedido(s) aguardando conferência.');
   }
- }catch(_){/* Evita falsos alarmes se estiver offline. */}finally{orderPolling=false;}
+ }catch(_){/* não reconhece pedidos em caso de falha de rede */}finally{orderPolling=false;}
 }
 function bindMoreFeatures(){
  E('fichaSearch').addEventListener('input',debounceRender(renderFichas));
@@ -2424,8 +2425,8 @@ function bindMoreFeatures(){
  E('cashbackFilter').addEventListener('change',renderCashbacks);
  E('csvCashbacks').addEventListener('click',cashbackCSV);
  E('orderAlertToggle').addEventListener('click',toggleOrderAlerts);
- E('openNewOrders').addEventListener('click',()=>{E('newOrderBanner').hidden=true;nav('orders');void loadAll({view:'orders'});});
- E('dismissNewOrders').addEventListener('click',()=>E('newOrderBanner').hidden=true);
+ E('openNewOrders').addEventListener('click',()=>{void ackNewOrders();nav('orders');void loadAll({view:'orders'});});
+ E('dismissNewOrders').addEventListener('click',()=>{void ackNewOrders();});
  document.addEventListener('click',e=>{
   const printFicha=e.target.closest('[data-ficha-print]');if(printFicha)return printFicha80(printFicha.dataset.fichaPrint,printFicha.dataset.fichaPrintId);
   const ficha=e.target.closest('[data-ficha-edit]');if(ficha)return openFicha(ficha.dataset.fichaEdit);
