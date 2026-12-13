@@ -462,17 +462,21 @@ function renderRanking(){
  table(['Posição','Cliente','WhatsApp','Visitas registradas','Última entrada','Pedidos'],ranked.map((x,i)=>'<tr><td><strong>'+(i+1)+'</strong></td><td>'+esc(x.name)+'</td><td>'+esc(tel(x.phone))+'</td><td>'+n(x.visits)+'</td><td>'+dt(x.last_visit)+'</td><td>'+n(x.orders)+'</td></tr>')):
  '<div class="empty"><b>Sem dados suficientes para ranking</b><p>Não existem visitas comprovadas com STORE_ANALYTICS_STORE_OPEN e IDENTIFIED vinculados ao mesmo dispositivo e visitId. Não usamos pings ou pré-cadastros como visitas.</p></div>';
 }
+function orderCounterMatch(order,f,filter){
+ if(!f||f.testOrder||order.testOrder)return false;
+ const status=s(f.status||order.status).toUpperCase();
+ if(filter==='READY')return !f.completed&&['ACEITO','ABERTO','PRONTO'].includes(status);
+ if(filter==='CASHBACK_PENDING')return f.completed&&f.approval==='PENDENTE'&&f.eligible===true&&n(f.credit)<=0;
+ if(filter==='CASHBACK_GRANTED')return n(f.credit)>0;
+ if(filter==='COMPLETED')return !!f.completed;
+ return false;
+}
 function renderOrderFulfillmentKpis(){
- const items=[...st.fulfillment.values()];
- const ready=items.filter(x=>!x.completed&&['ACEITO','ABERTO','PRONTO'].includes(x.status));
- const granted=items.filter(x=>Number(x.credit)>0);
- const complete=items.filter(x=>x.completed);
- E('orderFulfillmentKpis').innerHTML=[
-  statsCard('📦','Aguardando conclusão',ready.length,'Aceitos, inclusive os que aguardam integração ERP'),
-  statsCard('💚','Cashback a decidir',ready.filter(x=>x.approval==='PENDENTE'&&(x.eligible||x.canOverrideFirstPurchase)).length,'Elegíveis e exceções disponíveis ao administrador'),
-  statsCard('✅','Créditos liberados',granted.length,brl(granted.reduce((sum,x)=>sum+Number(x.credit||0),0))+' em cashback'),
-  statsCard('🎉','Entregues / retirados',complete.length,'Pedidos com situação finalizada')
- ].join('');
+ const groups=[['READY','📦','Aguardando conclusão','Pedidos aceitos não finalizados'],['CASHBACK_PENDING','💚','Cashback a decidir','Concluídos elegíveis sem decisão'],['CASHBACK_GRANTED','✅','Créditos liberados','Pedidos com crédito positivo'],['COMPLETED','🎉','Entregues / retirados','Pedidos com situação finalizada']];
+ E('orderFulfillmentKpis').innerHTML=groups.map(([key,icon,label,note])=>{
+ const list=st.orders.filter(o=>orderCounterMatch(o,st.fulfillment.get(s(o.code)),key));
+ return '<button type="button" class="btn" style="text-align:left;display:block" data-order-counter="'+key+'">'+statsCard(icon,label,list.length,key==='CASHBACK_GRANTED'?brl(list.reduce((a,o)=>a+n(st.fulfillment.get(s(o.code))?.credit),0))+' em cashback':note)+'</button>';
+ }).join('');
 }
 // Alerta informativo para duplicidades históricas, sem cancelamento automático.
 let duplicateOrdersSource=null,duplicateOrdersCache=new Map();
@@ -513,7 +517,7 @@ function renderOrders(){
  renderOrderFulfillmentKpis();
  const potentialDuplicates=suspectedDuplicateOrders(st.orders);
  const q=s(E('orderSearch').value).toLowerCase().trim(),f=E('orderFilter').value;
- const rows=st.orders.filter(x=>{const v=st.fulfillment.get(s(x.code));const match=(s(x.code)+' '+s(x.name)+' '+s(x.phone)+' '+(x.items||[]).map(i=>i.name).join(' ')).toLowerCase().includes(q);const status=s(v?.status||x.status).toUpperCase();const integrated=v?.integration==='IMPORTADO'&&v?.erpLinked;const filter=f==='all'||x.integration_status===f||f==='NEW'&&['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(status)||f==='READY'&&!v?.completed&&['ACEITO','ABERTO','PRONTO'].includes(status)||f==='CASHBACK_PENDING'&&!v?.completed&&v?.approval==='PENDENTE'||f==='CASHBACK_GRANTED'&&n(v?.credit)>0||f==='COMPLETED'&&v?.completed;return match&&filter;});
+ const rows=st.orders.filter(x=>{const v=st.fulfillment.get(s(x.code));const match=(s(x.code)+' '+s(x.name)+' '+s(x.phone)+' '+(x.items||[]).map(i=>i.name).join(' ')).toLowerCase().includes(q);const status=s(v?.status||x.status).toUpperCase();const integrated=v?.integration==='IMPORTADO'&&v?.erpLinked;const filter=f==='all'||x.integration_status===f||f==='NEW'&&['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(status)||orderCounterMatch(x,v,f);return match&&filter;});
  const host=E('ordersTable');
  const opened=new Set([...host.querySelectorAll('.order-more[open]')].map(el=>el.dataset.orderCode));
  const itemCount=x=>{const count=(x.items||[]).length;return count+' '+(count===1?'item':'itens');};
@@ -1228,7 +1232,7 @@ function orderButton(order){
  '<button class="btn small gold" type="button" data-action="pdfOrder" data-order="'+code+'">🖨 PDF 80 mm</button> '+
  (isMercadoPagoOrder(order)?'<button class="btn small" type="button" data-action="verifyOrderPayment" data-order="'+code+'">🔄 Conferir MP</button> ':'')+
  (isSeasonalOrder(order)?'<button class="btn small gold" type="button" data-action="openSeasonalReceipt" data-order="'+code+'">💰 Recebimentos da encomenda</button> ':!order.manualPayment&&order.paymentStatus!=='APROVADO'?'<button class="btn small" type="button" data-action="changePaymentMethod" data-order="'+code+'">💳 Alterar pagamento</button> ':'');
- if(rule?.completed||['ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(status))return first+'<span class="badge good">✅ Concluído</span> <button class="btn small" type="button" data-action="goReceivables">💳 Conta Cliente</button>';
+ if(rule?.completed||['ENTREGUE','RETIRADO','CONCLUIDO','FINALIZADO'].includes(status))return first+'<span class="badge good">✅ Concluído</span> <button class="btn small" type="button" data-action="goReceivables">💳 Conta Cliente</button>'+(orderCounterMatch(order,rule,'CASHBACK_PENDING')?'<button class="btn small primary" data-action="fulfillOrder" data-order="'+code+'">💚 Decidir cashback</button>':'');
  if(['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(status))
   return mpPending(order)?first+'<span class="badge warn">🔒 Aguardando confirmação MP</span>':first+'<button class="btn small primary" type="button" data-action="quickAcceptOrder" data-order="'+code+'">✅ Aceitar pedido</button>';
  if(['ACEITO','ABERTO','PRONTO'].includes(status)){
@@ -1928,7 +1932,7 @@ async function manageOrderFulfillment(code){
    '<div class="notice">✅ O pedido já consta como <b>'+esc(f.status)+'</b>. '+(eligible?'Há cashback elegível ainda não creditado.':'Nenhum crédito elegível está confirmado para liberação.')+'</div>';
   modal('✅ Situação do pedido '+code,base+content+
   (awaitingPayment?'<button class="btn primary" type="button" data-action="goReceivables">💳 Consultar saldo em Conta Cliente</button>':
-   eligible&&!paid?'<button class="btn primary" type="button" data-action="releaseOrderCashback" data-order="'+esc(code)+'">💚 Liberar '+brl(f.estimate)+' de cashback</button>':''));
+   eligible&&!paid?'<button class="btn primary" type="button" data-action="releaseOrderCashback" data-order="'+esc(code)+'">💚 Liberar '+brl(f.estimate)+' de cashback</button>':'')+(!paid&&f.approval==='PENDENTE'&&eligible?'<button class="btn" data-action="rejectCompletedCashback" data-order="'+esc(code)+'">Não liberar cashback</button>':''));
   return;
  }
  const isPickup=s(f.modalidade).toUpperCase()==='RETIRADA',delivery=isPickup?'RETIRADO':'ENTREGUE';
@@ -1940,7 +1944,7 @@ async function manageOrderFulfillment(code){
  (eligible?'<button class="btn" type="button" data-action="approveOrderCashback" data-order="'+esc(code)+'">💚 Aprovar cashback agora (saldo só após entrega)</button>':'')+
  '<h3>2. Confirmações obrigatórias</h3><div class="fulfillment-options">'+
  '<label><input type="checkbox" id="fulfillmentDelivered"> Confirmo que o cliente '+(isPickup?'retirou':'recebeu')+' o pedido.</label>'+
- '<label><input type="checkbox" id="fulfillmentPayment"> Conferi o recebimento do pagamento (não cria lançamento financeiro).</label></div>'+
+ '<label><input type="checkbox" id="fulfillmentPayment"> Conferi o recebimento do pagamento (gera registro vinculado ao pedido).</label></div>'+
  '<div class="notice">Ao confirmar, o pedido passa para <b>'+delivery+'</b> na loja e sua receita de produtos passa a entrar nas vendas concluídas e no DRE. '+(imported?'A situação será atualizada também no ERP.':'A integração ERP ficará sinalizada como pendente, sem bloquear a retirada ou entrega.')+' '+(eligible?'Se aprovar o cashback, o crédito será lançado uma única vez.':'O cashback não está elegível nesta confirmação.')+'</div>'+
  '<button class="btn primary" type="button" data-action="completeOrder" data-order="'+esc(code)+'">✅ Confirmar '+(isPickup?'retirada':'entrega')+' e finalizar pedido</button>'+
  (!imported?'<p class="notice warn">ℹ️ Ainda sem integração ERP: a venda poderá ser concluída e entrará no DRE. O vínculo com ERP será conciliado separadamente; não lance a receita manualmente.</p>':''));
@@ -3347,6 +3351,7 @@ function bind(){
  let orderSearchTimer=null;
  E('orderSearch').addEventListener('input',()=>{clearTimeout(orderSearchTimer);orderSearchTimer=setTimeout(renderOrders,170)});
  E('orderFilter').addEventListener('change',renderOrders);
+ E('orderFulfillmentKpis').addEventListener('click',e=>{const b=e.target.closest('[data-order-counter]');if(!b)return;E('orderSearch').value='';E('orderFilter').value=b.dataset.orderCounter;renderOrders();});
  window.matchMedia('(max-width:1150px)').addEventListener?.('change',()=>{if(st.view==='orders')renderOrders();});
  E('orderQuickNewFilter').addEventListener('click',()=>{E('orderFilter').value='NEW';nav('orders');renderOrders();});
  E('refreshFulfillment').addEventListener('click',refreshFulfillment);
@@ -3409,6 +3414,7 @@ function bind(){
  if(type==='fulfillOrder')return manageOrderFulfillment(b.dataset.order);
  if(type==='approveOrderCashback')return approveOrderCashback(b.dataset.order);
  if(type==='releaseOrderCashback')return releaseOrderCashback(b.dataset.order);
+ if(type==='rejectCompletedCashback'){if(!confirm('Registrar decisão de não liberar cashback?'))return;api('orders/'+encodeURIComponent(b.dataset.order)+'/cashback-decision',{method:'POST',body:{decision:'REJEITADO'}}).then(async()=>{hideModal();await loadAll({view:'orders'});nav('orders');toast('Decisão registrada.');}).catch(e=>toast(e.message,true));return;}
  if(type==='completeOrder')return confirmOrderComplete(b.dataset.order);
  if(type==='pdfOrder')return pdfOrder(b.dataset.order);
  if(type==='pdfOrderA4')return pdfOrder(b.dataset.order,false);
