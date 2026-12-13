@@ -6,7 +6,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'
 const money=c=>(Number(c||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const table=(head,rows)=>'<div class="table-wrap"><table class="table"><thead><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 let generation=0;
-function clear(){generation++;for(const id of ['auditJournalRows','auditReceivablesRows','auditPriceRows','auditPaymentRows'])if($(id))$(id).textContent='Clique em Atualizar para consultar.';}
+function clear(){generation++;for(const id of ['auditJournalRows','auditReceivablesRows','auditPriceRows','auditPaymentRows','auditExpiryRows'])if($(id))$(id).textContent='Clique em Atualizar para consultar.';}
 async function journal(){
  const b=bridge(),t=b?.st?.token,g=++generation,host=$('auditJournalRows'),month=$('auditJournalMonth').value;
  if(!t||!month)return;host.textContent='Consultando registros…';
@@ -17,7 +17,14 @@ async function journal(){
 async function receivables(){
  const b=bridge(),t=b?.st?.token,g=++generation,host=$('auditReceivablesRows');if(!t)return;host.textContent='Consultando recebíveis…';
  try{const r=await b.api('receivables-unified');if(g!==generation||b.st.token!==t)return;
- host.innerHTML='<div class="grid stats">'+Object.entries({...r.totals,TOTAL:r.totalCents}).map(([k,v])=>'<div class="stat"><strong>'+esc(k.replaceAll('_',' '))+'</strong><div class="n">'+money(v)+'</div></div>').join('')+'</div><p class="notice">'+esc(r.notice)+(r.truncated?' Consulta limitada.':'')+'</p>'+table(['Origem','Pedido / referência','Cliente','Saldo','Vencimento','Situação','Dias vencidos'],r.rows.map(o=>[esc(o.source),esc(o.code),esc(o.customer),money(o.balanceCents),esc(o.dueDate||'A definir'),esc(o.status),o.ageDays==null?'—':esc(Math.max(0,o.ageDays))]));
+ host.innerHTML='<div class="grid stats">'+Object.entries({...r.totals,TOTAL:r.totalCents}).map(([k,v])=>'<div class="stat"><strong>'+esc(k.replaceAll('_',' '))+'</strong><div class="n">'+money(v)+'</div></div>').join('')+'</div><p class="notice">'+esc(r.notice)+(r.truncated?' Consulta limitada.':'')+'</p>'+table(['Origem','Pedido / referência','Cliente','Saldo','Vencimento','Situação','Dias vencidos','Cobrança'],r.rows.map(o=>[esc(o.source),esc(o.code),esc(o.customer),money(o.balanceCents),esc(o.dueDate||'A definir'),esc(o.status),o.ageDays==null?'—':esc(Math.max(0,o.ageDays)),o.reminderDue?'<button type="button" class="btn small" data-reminder="'+esc(o.id)+'">Preparar WhatsApp</button>':esc(o.lastReminderAt?'Último: '+new Date(o.lastReminderAt).toLocaleDateString('pt-BR'):'—')]));
+ host.onclick=async e=>{const btn=e.target.closest('[data-reminder]');if(!btn)return;const row=r.rows.find(x=>x.id===btn.dataset.reminder);if(!row||b.st.token!==t)return;
+ const phone=String(row.phone||'').replace(/\D/g,'');if(!/^\d{10,13}$/.test(phone))return alert('WhatsApp inválido.');
+ const message='Olá, '+String(row.customer||'')+'! Aqui é do Caseirinho. Poderia conferir o saldo de '+money(row.balanceCents)+' referente ao pedido #'+row.code+'? Se já realizou o pagamento, por favor desconsidere e nos avise para conferirmos. Obrigado!';
+ const dialog=document.createElement('dialog');dialog.innerHTML='<h3>Conferir mensagem de cobrança</h3><p>Confira o saldo e o destinatário antes de enviar. Nenhuma mensagem será enviada automaticamente.</p><textarea rows="6" style="width:100%"></textarea><div class="toolbar"><button type="button" class="btn" data-wa>Abrir WhatsApp</button><button type="button" class="btn primary" data-sent disabled>Confirmar que enviei</button><button type="button" class="btn" data-close>Fechar</button></div><p data-status role="status"></p>';document.body.append(dialog);dialog.querySelector('textarea').value=message;dialog.onclose=()=>dialog.remove();dialog.querySelector('[data-close]').onclick=()=>dialog.close();dialog.showModal();
+ const reqId=crypto.randomUUID();dialog.querySelector('[data-wa]').onclick=()=>{window.open('https://wa.me/'+(phone.length<=11?'55'+phone:phone)+'?text='+encodeURIComponent(dialog.querySelector('textarea').value),'_blank','noopener,noreferrer');dialog.querySelector('[data-sent]').disabled=false;};
+ dialog.querySelector('[data-sent]').onclick=async()=>{if(b.st.token!==t||!confirm('Confirma que a mensagem foi enviada no WhatsApp?'))return;try{await b.api('receivables-unified/reminder',{method:'POST',body:{orderId:row.orderId,kind:row.source,requestId:reqId,confirmSent:true}});dialog.close();await receivables();}catch(err){dialog.querySelector('[data-status]').textContent=err.message;}};
+ };
  }catch(e){if(g===generation)host.textContent='Falha: '+e.message;}
 }
 async function prices(){
@@ -44,9 +51,17 @@ async function trail(code){
  try{const r=await b.api('orders/'+encodeURIComponent(code)+'/audit-trail');if(b.st.token!==t){dialog.close();return;}dialog.querySelector('[data-trail]').innerHTML=table(['Data','Evento','Responsável'],r.events.map(x=>[esc(new Date(x.created_at).toLocaleString('pt-BR')),esc(x.action),esc(x.actor||'Não registrado')]));
  }catch(e){dialog.querySelector('[data-trail]').textContent=e.message;}
 }
+async function expiry(){
+ const b=bridge(),host=$('auditExpiryRows'),t=b?.st?.token,g=++generation;if(!t||!host)return;
+ try{const r=await b.api('cashback-expiry');if(g!==generation||t!==b.st.token)return;
+ host.innerHTML='<p>'+esc(r.notice)+'</p><p>Cashback expirado: <b>'+money(Math.round(Number(r.expiredAmount)*100))+'</b></p><label>Validade em dias <input id="expiryDays" type="number" min="0" max="730" value="'+esc(r.days)+'"></label> <button class="btn primary" id="expirySave">Salvar validade</button><p id="expiryFeedback" role="status"></p>';
+ $('expirySave').onclick=async()=>{const days=Number($('expiryDays').value);if(!Number.isInteger(days)||days<0||days>730)return alert('Informe 0 a 730 dias.');if(!confirm('Aplicar '+days+' dias somente para novos créditos?'))return;try{await b.api('cashback-expiry',{method:'PUT',body:{days,confirm:true}});await expiry();}catch(e){$('expiryFeedback').textContent=e.message;}};
+ }catch(e){if(g===generation)host.textContent=e.message;}
+}
 function init(){const month=$('auditJournalMonth');if(month){const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));month.value=p.year+'-'+p.month;$('auditJournalRefresh').onclick=journal;month.onchange=journal;}
  if($('auditReceivablesRefresh'))$('auditReceivablesRefresh').onclick=receivables;
  if($('auditPriceRefresh'))$('auditPriceRefresh').onclick=prices;
+ if($('auditExpiryRefresh'))$('auditExpiryRefresh').onclick=expiry;
  if($('auditPaymentRefresh'))$('auditPaymentRefresh').onclick=paymentQueue;
  document.addEventListener('click',e=>{const a=e.target.closest('[data-audit-trail]');if(a)trail(a.dataset.auditTrail);});
  window.addEventListener('caseirinho:view-changed',e=>{clear();if(e.detail?.view==='operations')paymentQueue();});
