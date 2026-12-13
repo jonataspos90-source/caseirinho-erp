@@ -229,7 +229,7 @@ function compareSeasonSnapshots(season,original){
  const signature=o=>JSON.stringify((o.items||[]).map(i=>[s(i.produtoId||i.productId||i.code),s(i.name||i.nome),n(i.quantity??i.quantidade),cents(i.unitPrice??i.precoUnitario),cents(i.total)]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
  const fields=['depositDue','depositPaid','balanceDue','balancePaid','depositStatus','balanceStatus'];
  return {...season,orders:(season.orders||[]).map(o=>{
-  const original=byCode.get(s(o.code)),differences=[];
+  const original=byCode.get(s(o.code)),differences=[...(o.integrityDifferences||[])];
   if(!original)differences.push('pedido ausente da consulta de Pedidos');
   else {
    if(s(original.id)!==s(o.id))differences.push('identificador');
