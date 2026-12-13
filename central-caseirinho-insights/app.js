@@ -176,7 +176,7 @@ function api(path,options){
  const key=token+'|'+path;
  const previous=activeReads.get(key);
  if(previous)return previous;
- const pending=(path==='seasonal-orders'?Promise.all([requestApi(path,options,token),requestApi('orders',undefined,token)]).then(([season,original])=>compareSeasonSnapshots(season,original)):requestApi(path,options,token)).finally(()=>{if(activeReads.get(key)===pending)activeReads.delete(key)});
+ const pending=(path==='seasonal-orders'?Promise.all([requestApi(path,options,token),requestApi('orders?seasonal=1',undefined,token)]).then(([season,original])=>compareSeasonSnapshots(season,original)):requestApi(path,options,token)).finally(()=>{if(activeReads.get(key)===pending)activeReads.delete(key)});
  activeReads.set(key,pending);
  return pending;
 }
@@ -1112,7 +1112,7 @@ function orderDetailsHtml(order){
  '<p><b>Cliente:</b> '+esc(order.name||'Não informado')+'<br><b>WhatsApp:</b> '+esc(tel(order.phone))+
  '<br><b>Status:</b> '+esc(order.status||'—')+' · <b>Integração:</b> '+esc(order.integration_status||'—')+
  '<br><b>Pagamento:</b> '+esc(order.payment||'Não informado')+'<br><b>Modalidade:</b> '+esc(order.modality||'—')+'</p>'+
- logisticsHtml(order)+(mpPending(order)?'<p class="notice error">⚠️ Pagamento Mercado Pago não confirmado. '+(Date.now()-Date.parse(order.created_at)>30*60000?'Pendente há mais de 30 minutos. ':'')+'Confira antes de aceitar.</p>':'')+itemListHtml(order)+
+ logisticsHtml(order)+(mpPending(order)?'<p class="notice error">⚠️ Pagamento Mercado Pago não confirmado. '+(Date.now()-Date.parse(order.created_at)>30*60000?'Pendente há mais de 30 minutos. ':'')+''+(order.providerChargeLinked===false?'Cobrança sem identificador vinculado; requer conciliação manual. ':'')+'Confira antes de aceitar.</p>':'')+itemListHtml(order)+
  '<p>'+receiptFinancial(order).rows.map(([label,value])=>'<b>'+esc(label)+':</b> '+brl(value)).join('<br>')+'</p>';
 }
 function isMercadoPagoOrder(order){
