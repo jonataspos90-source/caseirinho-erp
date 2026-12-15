@@ -60,14 +60,14 @@ function biExport(pdf){
  const pane=document.querySelector('[data-dash-pane="'+biArea+'"]');if(!pane)return;
  const title=pane.getAttribute('aria-label'),month=$('cc2Month').value,period=biRange(month).join(' a ');
  const rows=[['Caseirinho Insights BI',title],['Competência',month],['Período comercial',period],['Consulta',$('cc2Status').textContent],['Indicador','Valor','Detalhes']];
- pane.querySelectorAll('.stat,.bi-metric').forEach(e=>{const label=e.querySelector('.n')?e.querySelector('strong'):e.querySelector('small'),v=e.querySelector('.n')||e.querySelector('b');rows.push([label?.textContent,v?.textContent,[...e.querySelectorAll('small')].map(x=>x.textContent).join(' | ')])});
+ pane.querySelectorAll('.stat,.bi-metric,.cp-tile,.cp-result').forEach(e=>{const label=e.querySelector('.n')?e.querySelector('strong'):e.querySelector('small'),v=e.querySelector('.n')||e.querySelector('b');rows.push([label?.textContent,v?.textContent,[...e.querySelectorAll('small')].map(x=>x.textContent).join(' | ')])});
  pane.querySelectorAll('table tr').forEach(tr=>rows.push([...tr.cells].map(x=>x.textContent)));
  pane.querySelectorAll('.cc2-chart div[style*="justify-content:space-between"]').forEach(e=>rows.push([e.querySelector('b')?.textContent,e.querySelector('strong')?.textContent]));
  if(biArea==='overview')A(results.finance?.days).forEach(d=>rows.push([d.day,cents(num(d.completedCents)===null?null:Number(d.completedCents)+(num(d.manualCents)??0))]));
  if(!pdf){const safe=x=>{let v=S(x);if(/^[\s]*[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(safe).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='caseirinho-bi-'+biArea+'-'+month+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return}
  const w=window.open('','_blank');if(!w){$('cc2Status').textContent='Permita janelas para imprimir.';return}
  const clone=pane.cloneNode(true);clone.querySelectorAll('form,input,select,.bi-filter,.cc2-open,.bi-alert button').forEach(x=>x.remove());clone.hidden=false;clone.style.display='block';
- w.document.write('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Caseirinho BI</title><style>body{font:13px Arial;color:#17263e;margin:24px}h1{font-size:24px}.grid,.bi-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat,.bi-metric,.bi-box,.cc2-chart{display:block;text-align:left;border:1px solid #dbe4f0;border-radius:10px;padding:12px;break-inside:avoid;margin:5px 0;background:white;color:#17263e}.stat .n,.bi-metric>b{display:block;font-size:20px;font-weight:bold}small{display:block;color:#526782}table{width:100%;border-collapse:collapse;font-size:11px}td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left;white-space:normal!important}button{font:inherit}button:not(.stat){display:none}.cc2-bars,.bi-daychart{display:none}@page{margin:12mm}</style><body><h1>Caseirinho Insights BI</h1><h2>'+esc(title)+'</h2><p>Competência: '+esc(month)+' · Comercial: '+esc(period)+'</p><p>'+esc($('cc2Status').textContent)+'</p>'+clone.outerHTML+'</body></html>');w.document.close();w.focus();w.print();
+ w.document.write('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Caseirinho BI</title><style>body{font:13px Arial;color:#17263e;margin:24px}h1{font-size:24px}.grid,.bi-metrics,.cp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat,.bi-metric,.bi-box,.cc2-chart,.cp-tile,.cp-result{display:block;text-align:left;border:1px solid #dbe4f0;border-radius:10px;padding:12px;break-inside:avoid;margin:5px 0;background:white;color:#17263e}.stat .n,.bi-metric>b,.cp-tile>b,.cp-result>b{display:block;font-size:20px;font-weight:bold}small{display:block;color:#526782}table{width:100%;border-collapse:collapse;font-size:11px}td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left;white-space:normal!important}button{font:inherit}button:not(.stat){display:none}.cc2-bars,.bi-daychart{display:none}@page{margin:12mm}</style><body><h1>Caseirinho Insights BI</h1><h2>'+esc(title)+'</h2><p>Competência: '+esc(month)+' · Comercial: '+esc(period)+'</p><p>'+esc($('cc2Status').textContent)+'</p>'+clone.outerHTML+'</body></html>');w.document.close();w.focus();w.print();
 }
 function biMount(panel){
  panel.querySelector('.cc2-filter').insertAdjacentHTML('beforeend','<button class="btn" type="button" id="biCSV">↓ Excel (CSV)</button><button class="btn" type="button" id="biPDF">▤ Imprimir / PDF</button><button class="btn" type="button" id="biTheme" aria-pressed="false">◐ Tema</button><button class="btn" type="button" id="biFull">⛶ Tela cheia</button>');
@@ -113,12 +113,7 @@ function renderBI(stateText){
  $('biCompare').innerHTML='';
  const chartDays=days.filter(x=>daily(x)!==null&&daily(x)>=0),max=Math.max(1,...chartDays.flatMap(x=>[daily(x),daily(old.get(S(x.day).slice(-2)))||0]));
  $('biTrend').innerHTML=chartDays.length?biBox('Evolução diária da receita','<p><span style="color:#2864d7">■ Atual</span>　<span style="color:#879bbd">■ Anterior</span></p><div class="bi-daychart">'+chartDays.map(x=>{const v=daily(old.get(S(x.day).slice(-2)));return '<div class="bi-day" title="'+esc(x.day+' | Atual '+cents(daily(x))+' | Anterior '+cents(v))+'"><i style="height:'+daily(x)/max*100+'%"></i><i style="height:'+Math.max(0,(v||0)/max*100)+'%"></i></div>'}).join('')+'</div>','Compare os dias equivalentes. Passe o cursor para consultar os valores.'):'';
- $('cc2Finance').innerHTML=f?biGrid([
- biMetric('Receita gerencial',cents(f.revenueCents),complete?biDelta(f.revenueCents,p?.revenueCents):biDelta(nowSum,prevSum),complete?'Mês anterior completo':'Variação nos '+pairs.length+' dias em comum'),
- biMetric('Resultado por compras (legado)',cents(f.netCents),complete?biDelta(f.netCents,p?.netCents):'','DRE da competência'),
- biMetric('Margem por compras (legado)',biPct(f.marginPercent),complete?biDelta(f.marginPercent,p?.marginPercent,true):'','Resultado sobre receita'),
- biMetric('Pedidos concluídos',qty(f.orders),complete?biDelta(f.orders,p?.orders):'','App + ERP, competência')
- ]):'<p class="notice">'+esc(stateText('finance'))+'</p>';
+ $('cc2Finance').innerHTML='';
  $('cc2Chart').innerHTML='';
  }
  const [from,to]=biRange(m),[pf,pe]=biPrev(from,to);
@@ -195,7 +190,7 @@ function contributionPremium(data,month,state){
  const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).toISOString().slice(0,10);
  let sellingDays=0;for(let d=biShift(today(),1);d<=end&&d.startsWith(month);d=biShift(d,1)){const w=new Date(d+'T12:00:00Z').getUTCDay();if(w>=2&&w<=6)sellingDays++;}
  const progress=target>0?Math.max(0,Math.min(100,x.revenueCents/target*100)):target===0?100:0;
- const tile=(tone,icon,label,value,detail,link='')=>'<div class="bi-metric cp-tile cp-'+tone+'"><span class="cp-icon" aria-hidden="true">'+icon+'</span><small>'+esc(label)+'</small><b>'+esc(value)+'</b><small>'+esc(detail)+'</small>'+link+'</div>';
+ const tile=(tone,icon,label,value,detail,link='')=>'<div class="cp-tile cp-'+tone+'"><span class="cp-icon" aria-hidden="true">'+icon+'</span><small>'+esc(label)+'</small><b>'+esc(value)+'</b><small>'+esc(detail)+'</small>'+link+'</div>';
  const detail=(label,target,sub)=>'<button type="button" class="cp-link" data-cc2-go="'+target+'" data-cc2-sub="'+sub+'">'+label+' →</button>';
  const pct=v=>v===null?'—':biPct(v*100);
  const note=!x.reconciled?'Receitas não conciliadas: resultado e metas indisponíveis.':x.complete?'Todos os itens possuem custo informado; valores históricos ainda usam o custo atual.':x.missingLines+' item(ns) sem custo e '+x.externalMissing+' lançamento(s) avulso(s) sem custo. Receita sem custo: '+fmt('uncoveredRevenueCents')+'. Complemento estimado: '+fmt('estimatedUncoveredCostCents')+'. Não representa resultado definitivo.';
@@ -203,21 +198,23 @@ function contributionPremium(data,month,state){
  const goal=biGet('profit-goal-'+month,1000);
  return '<section class="cp-panel"><header class="cp-header"><div><small>CASEIRINHO • CONTROLADORIA INTELIGENTE</small><h3>Performance financeira</h3><p>Faturamento não é lucro. Cada venda recupera o resultado pela contribuição após custos e taxas.</p></div><span class="cp-status">'+esc(forecast)+'</span></header>'+
  '<div class="cp-grid">'+
- tile('green','↗','Receita realizada',fmt('revenueCents'),'App + ERP + receitas avulsas',detail('Detalhar','financeiro','dre'))+
+ tile('green','↗','Receita realizada',fmt('revenueCents'),qty(results.finance?.summary?.orders)+' pedidos concluídos • inclui avulsas',detail('Detalhar','financeiro','dre'))+
  tile('amber','◈','CMV '+(x.complete?'apurado':'estimado'),fmt('estimatedCostCents'),'Custo conhecido: '+fmt('knownCostCents'),detail('Fichas e custos','fichas',''))+
  tile('blue','↗','Lucro bruto',fmt('grossCents'),'Receita menos CMV')+
  tile('purple','%','Margem de contribuição',pct(margin),'Após CMV, despesas variáveis e tributos')+
- tile('purple','▤','Despesas e obrigações',fmt('expensesCents'),'Inclui pessoal, perdas e parcelas',detail('Detalhar despesas','financeiro','dre'))+
+ tile('purple','▤','Despesas fixas e obrigações',fmt('fixedCents'),'Pessoal, perdas e parcelas',detail('Detalhar despesas','financeiro','dre'))+
+ tile('amber','−','Despesas variáveis e tributos',fmt('variableCents'),'Deduzidos da contribuição')+
  tile('blue','＋','Contribuição das vendas',fmt('contributionCents'),'Valor que cobre as despesas fixas')+
- '</div><div class="cp-result cp-'+(result===null?'blue':result<0?'red':'green')+' bi-metric"><small>RESULTADO GERENCIAL '+(x.complete?'':'ESTIMADO')+'</small><b>'+esc(cents(result))+'</b><small>'+esc(result===null?'Aguardando custos e conciliação':result<0?'Abaixo do ponto de equilíbrio':'Ponto de equilíbrio atingido')+'</small></div>'+
- '<div class="cp-heading"><h4>◎ Metas e ponto de equilíbrio</h4><p>Projeção pela margem de contribuição atual; novas vendas usam o CMV dos itens vendidos.</p></div><div class="cp-grid">'+
+ tile('teal','✓','Cobertura do CMV',x.revenueCents>0?pct(x.coveredRevenueCents/x.revenueCents):'—','Receita com custo: '+fmt('coveredRevenueCents'))+
+ '</div><div class="cp-result cp-'+(result===null?'blue':result<0?'red':'green')+'"><small>RESULTADO GERENCIAL '+(x.complete?'':'ESTIMADO')+'</small><b>'+esc(cents(result))+'</b><small>'+esc(result===null?'Aguardando custos e conciliação':result<0?'Abaixo do ponto de equilíbrio':'Ponto de equilíbrio atingido')+'</small></div>'+
+ '<div class="cp-heading"><h4>Metas e ponto de equilíbrio</h4><p>Projeção pela margem de contribuição atual; novas vendas usam o CMV dos itens vendidos.</p></div><div class="cp-grid">'+
  tile('blue','◎','Faturamento mínimo mensal',cents(target),'Para zerar o resultado')+
  tile('amber','↗','Falta faturar',cents(remaining),'Não confundir com prejuízo atual')+
  tile('teal','▦','Meta por dia de venda',remaining!==null&&sellingDays>0?cents(Math.ceil(remaining/sellingDays)):'—',sellingDays+' dias restantes (terça a sábado)')+
  tile('teal','★','Meta para lucrar R$ 1.000',result!==null&&margin>0?cents(x.revenueCents+model(1000)):'—','Faturamento total projetado')+
  '</div><div class="cp-progress"><div><strong>Progresso da meta</strong><b>'+esc(target===null?'—':biPct(progress))+'</b></div><div class="cp-track" role="progressbar" aria-label="Meta atingida" aria-valuenow="'+Math.round(progress)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+progress+'%"></i></div><small>'+esc(fmt('revenueCents')+' realizados de '+cents(target))+'</small></div>'+
  '<div class="cp-sim"><label for="cpProfit">Simulador • lucro desejado (R$)</label><input id="cpProfit" type="number" min="0" max="1000000" step="100" value="'+esc(goal)+'"><div><small>Faturamento adicional necessário</small><strong id="cpSimResult">'+esc(result!==null?cents(model(goal)):'—')+'</strong></div></div>'+
- '<p class="cp-note">'+esc(note)+' Compras de estoque excluídas desta visão: '+esc(fmt('purchasesExcludedCents'))+'. Valores não substituem DRE contábil nem fluxo de caixa.</p></section>';
+ '<div class="cp-heading"><h4>Qualidade dos custos</h4><p>Valores pendentes não são tratados como lucro.</p></div><div class="cp-grid cp-quality">'+tile('blue','✓','CMV conhecido',fmt('knownCostCents'),'Custo calculado ou informado')+tile('amber','!','Receita sem custo informado',fmt('uncoveredRevenueCents'),x.externalMissing+' lançamento(s) avulso(s) sem custo')+tile('amber','≈','CMV complementar estimado',fmt('estimatedUncoveredCostCents'),x.missingLines+' item(ns) sem custo')+tile('purple','▤','Compras excluídas do resultado',fmt('purchasesExcludedCents'),'Evita dupla dedução')+'</div><p class="cp-note">'+esc(note)+' Compras de estoque excluídas desta visão: '+esc(fmt('purchasesExcludedCents'))+'. Valores não substituem DRE contábil nem fluxo de caixa.</p></section>';
 }
 function wireContribution(data,month){
  const input=$('cpProfit'),out=$('cpSimResult'),x=data?.contribution;
