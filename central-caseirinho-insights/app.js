@@ -462,7 +462,7 @@ function compactOrderButton(order){
  const primary=[],secondary=[];
  for(const el of template.content.children){
   const action=el.dataset.action;
-  (['quickAcceptOrder','quickFinishOrder','viewOrder'].includes(action)?primary:secondary).push(el);
+  (['quickAcceptOrder','quickFinishOrder','viewOrder','bonusOrder'].includes(action)?primary:secondary).push(el);
  }
  primary.sort((a,b)=>Number(a.dataset.action==='viewOrder')-Number(b.dataset.action==='viewOrder'));
  return '<div class="order-actions-compact">'+primary.map(el=>el.outerHTML).join('')+
@@ -1080,6 +1080,7 @@ function isMercadoPagoOrder(order){
 function seasonalForOrder(order){return (st.seasonOrders?.orders||[]).find(x=>s(x.code)===s(order?.code));}
 function isSeasonalOrder(order){return !!seasonalForOrder(order)||s(order?.payment)==='PIX_SINAL_50_MANUAL';}
 function paymentBadge(order){
+ if(order.bonificacao)return badge('BONIFICACAO','🎁 Bonificação – '+(order.bonificacao.status==='CONCLUIDA'?'concluída':order.bonificacao.status==='AUTORIZADA'?'produção autorizada':'a autorizar'))+'<br><small>Sem cobrança / consumo próprio</small>';
  const original=paymentBadgeBase(order),lucky=order?.luckyNumber??seasonalForOrder(order)?.seasonal?.numeroSorte;
  return (order.fiado?badge('FIADO','☑ Fiado')+' ':'')+(Number.isInteger(lucky)&&lucky>=1&&lucky<=100?'<span class="badge good">🍀 Nº '+String(lucky).padStart(2,'0')+'</span> ':'')+original;
 }
@@ -1178,6 +1179,7 @@ async function saveManualPayment(code){
  }finally{manualPaymentPending.delete(code);if(button){button.disabled=false;button.textContent='✅ Confirmar recebimento e alterar pagamento';}}
 }
 function orderButton(order){
+ if(order.bonificacao){const code=esc(order.code);return '<button class="btn small primary" data-action="bonusOrder" data-order="'+code+'">🎁 '+(order.bonificacao.status==='CONCLUIDA'?'Ver custo / baixa':order.bonificacao.status==='AUTORIZADA'?'Conferir produção / baixar':'Autorizar bonificação')+'</button> <button class="btn small" data-action="pdfOrder" data-order="'+code+'">🖨 PDF</button>';}
  const rule=fulfillStatus(order.code);
  const status=s(rule?.status||order.status).toUpperCase();
  const code=esc(order.code);
@@ -1197,9 +1199,21 @@ function orderButton(order){
  }
  return first+'<span class="badge warn">'+esc(status||'Conferir')+'</span>';
 }
+async function openBonusOrder(code){
+ try{
+ const x=await api('orders/'+encodeURIComponent(code)+'/bonification'),b=x.bonus;
+ const lines=x.lines||[],items=b.status==='CONCLUIDA'?b.items||lines:lines;
+ const rows=items.map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+n(i.quantity)+' '+esc(i.unit)+'</td><td>'+n(i.available)+'</td><td>'+(i.unitCost?brl(i.unitCost):'Sem custo real')+'</td><td>'+(i.amountCents==null?'—':brl(i.amountCents/100))+'</td></tr>');
+ const done=b.status==='CONCLUIDA',approved=b.status==='AUTORIZADA';
+ modal('🎁 Consumo próprio · #'+code,'<div class="notice"><b>'+esc(b.status)+'</b> · Sem cobrança, receita, cashback ou contas a receber.<br>Data prevista: '+esc(x.date||'—')+(b.campaignTitle?' · '+esc(b.campaignTitle):'')+'</div>'+table(['Produto','Quantidade','Saldo conferido','Custo unitário','Custo total'],rows)+'<p><b>Custo '+(done?'registrado':'estimado pelo custo disponível')+':</b> '+(done?brl(b.costCents/100):x.amountCents==null?'Aguardando apontamento':brl(x.amountCents/100))+'</p>'+(done?'<div class="notice success">Baixa interna e despesa sem desembolso registradas uma única vez.</div>':approved?'<p>Realize o apontamento de produção no ERP (se necessário), sincronize e atualize. Confirme apenas após a retirada/consumo físico.</p><button class="btn" data-action="bonusOrder" data-order="'+esc(code)+'">🔄 Atualizar estoque/custo</button> '+(x.ready?'<button class="btn primary" data-action="bonusComplete" data-order="'+esc(code)+'" data-cost="'+x.amountCents+'">✅ Confirmar consumo e registrar custo</button>':'<div class="notice warn">Saldo ou custo real insuficiente. Conclua a produção antes de baixar.</div>'):'<p>Confira a solicitação. Autorizar não movimenta estoque nem contabiliza custo antes da produção/consumo.</p><button class="btn primary" data-action="bonusAuthorize" data-order="'+esc(code)+'">✅ Autorizar produção</button>'));
+ }catch(e){toast('Bonificação: '+e.message,true);}
+}
+const bonusBusy=new Set();
+async function updateBonusOrder(code,action,cost){if(bonusBusy.has(code))return;if(!confirm(action==='authorize'?'Autorizar o pedido de consumo próprio #'+code+'?':'Confirmar retirada/consumo físico de todos os itens, baixar estoque e registrar '+brl(cost/100)+' de custo sem cobrança?'))return;bonusBusy.add(code);try{const out=await api('orders/'+encodeURIComponent(code)+'/bonification',{method:'POST',body:{action,confirmPhysical:action==='complete',expectedCostCents:cost}});if(!out.ok)throw Error('Não confirmado');toast('✅ Bonificação '+(action==='authorize'?'autorizada':'concluída e registrada'));await loadAll({view:'orders'});await openBonusOrder(code);}catch(e){toast('Não foi possível confirmar: '+e.message,true);}finally{bonusBusy.delete(code);}}
 function showOrder(code){
  const x=st.orders.find(v=>s(v.code)===s(code))||(window.__customerOrders||[]).find(v=>s(v.code)===s(code));
  if(!x)return toast('Pedido não localizado. Atualize os pedidos.',true);
+ if(x.bonificacao)return openBonusOrder(code);
  modal('🛒 Pedido '+x.code,orderDetailsHtml(x)+'<div class="toolbar"><button class="btn primary" data-action="pdfOrder" data-order="'+esc(x.code)+'">🖨 Imprimir 80 mm</button><button class="btn" data-action="pdfOrderA4" data-order="'+esc(x.code)+'">📄 PDF A4</button><button class="btn gold" data-action="fulfillOrder" data-order="'+esc(x.code)+'">✅ Entrega / Cashback</button></div>');
 }
 async function showCustomerOrders(phone){
@@ -3343,6 +3357,9 @@ function bind(){
  const b=e.target.closest('[data-action]');if(!b)return;
  const type=b.dataset.action,phone=b.dataset.phone,id=b.dataset.id;
  if(type==='customerOrders')return showCustomerOrders(phone);
+ if(type==='bonusOrder')return openBonusOrder(b.dataset.order);
+ if(type==='bonusAuthorize')return updateBonusOrder(b.dataset.order,'authorize',0);
+ if(type==='bonusComplete')return updateBonusOrder(b.dataset.order,'complete',Number(b.dataset.cost));
  if(type==='viewOrder')return showOrder(b.dataset.order);
  if(type==='quickAcceptOrder')return quickAcceptOrder(b.dataset.order);
  if(type==='changePaymentMethod')return changePaymentMethod(b.dataset.order);
