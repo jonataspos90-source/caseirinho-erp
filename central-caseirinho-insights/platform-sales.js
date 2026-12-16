@@ -22,9 +22,18 @@ async function api(path,options={}){
 function notice(t,error=false){const x=E('finPlatformNotice');if(x){x.textContent=t;x.className='notice '+(error?'error':'success')}}
 function options(id=''){return'<option value="">Selecione um produto...</option>'+st.products.map(p=>
  '<option value="'+esc(p.id)+'"'+(p.id===id?' selected':'')+'>'+esc(p.name+' · '+p.unit+' · '+(p.unitCostCents==null?'Custo pendente':brl(p.unitCostCents)))+'</option>').join('')}
+function fixedPolicy(){return ['IFOOD','99FOOD'].includes(E('finPlatformName').value)&&(!st.edit||st.edit.pricingPolicy==='CASEIRINHO_30_25')}
+function syncPolicy(){
+ const fixed=fixedPolicy();
+ if(st.wasFixed&&!fixed&&!st.edit){E('finPlatformCommission').value='0';E('finPlatformTotalCost').value='';}
+ st.wasFixed=fixed;
+ for(const id of ['finPlatformCommission','finPlatformExtraFees','finPlatformDiscount','finPlatformTotalCost'])E(id).readOnly=fixed;
+ if(fixed){E('finPlatformCommission').value='30';E('finPlatformExtraFees').value='0';E('finPlatformDiscount').value='0';const g=cents(E('finPlatformGross').value);E('finPlatformTotalCost').value=g>0?(Math.round(g*25/100)/100).toFixed(2):'';}
+ for(const div of E('finPlatformLines').querySelectorAll('.platform-line')){div.querySelector('.platform-cost').disabled=fixed;costLabel(div)}
+}
 function costLabel(div){
  const id=div.querySelector('.platform-product')?.value,p=st.products.find(x=>x.id===id),small=div.querySelector('.platform-cost-hint');
- if(small)small.textContent=!p?'Selecione o produto':p.unitCostCents===null?'⚠️ Sem custo completo na ficha. Informe custo manual para obter margem.':'📋 Custo sugerido pelo ERP: '+brl(p.unitCostCents)+' / '+p.unit+' · '+p.costStatus;
+ if(small)small.textContent=fixedPolicy()?'CMV estimado: 25% do valor vendido.':!p?'Selecione o produto':p.unitCostCents===null?'⚠️ Sem custo completo na ficha. Informe custo manual para obter margem.':'📋 Custo sugerido pelo ERP: '+brl(p.unitCostCents)+' / '+p.unit+' · '+p.costStatus;
 }
 function addLine(initial={}){
  const root=E('finPlatformLines');if(!root||root.children.length>=80)return;
@@ -49,17 +58,17 @@ function dates(){
  E('finPlatformTo').value=t;E('finPlatformFrom').value=f==='DAY'?t:f==='WEEK'?plusDay(t,-6):t.slice(0,7)+'-01';
 }
 function readForm(){
- const mode=E('finPlatformMode').value;
+ const mode=E('finPlatformMode').value,fixed=fixedPolicy();
  const lines=mode==='ITEMS'?[...E('finPlatformLines').querySelectorAll('.platform-line')].map(div=>{
   const manual=div.querySelector('.platform-cost').value;
   return{productId:div.querySelector('.platform-product').value,quantity:Number(div.querySelector('.platform-qty').value),
    unitPriceCents:cents(div.querySelector('.platform-price').value),
-   ...(manual===''?{}:{manualUnitCostCents:cents(manual)})};
+   ...(fixed||manual===''?{}:{manualUnitCostCents:cents(manual)})};
  }):[];
  const grossCents=mode==='ITEMS'?lines.reduce((sum,x)=>sum+Math.round(x.quantity*x.unitPriceCents),0):cents(E('finPlatformGross').value);
- return{platform:E('finPlatformName').value,otherPlatform:E('finPlatformOtherName').value.trim(),mode,
+ return{...(fixed?{pricingPolicy:'CASEIRINHO_30_25'}:{}),platform:E('finPlatformName').value,otherPlatform:E('finPlatformOtherName').value.trim(),mode,
   frequency:E('finPlatformFrequency').value,from:E('finPlatformFrom').value,to:E('finPlatformTo').value,
-  grossCents,totalCostCents:mode==='TOTAL'&&E('finPlatformTotalCost').value!==''?cents(E('finPlatformTotalCost').value):null,
+  grossCents,totalCostCents:fixed?Math.round(grossCents*25/100):mode==='TOTAL'&&E('finPlatformTotalCost').value!==''?cents(E('finPlatformTotalCost').value):null,
   lines,commissionPercent:Number(E('finPlatformCommission').value),extraFeeCents:cents(E('finPlatformExtraFees').value||0),
   discountCents:cents(E('finPlatformDiscount').value||0),status:E('finPlatformStatus').value,
   paidAt:E('finPlatformStatus').value==='PAGO'?E('finPlatformPaidAt').value:null,
@@ -71,13 +80,15 @@ function estimate(body){
  if(!Number.isFinite(body.commissionPercent)||body.commissionPercent<0||body.commissionPercent>100)return{error:'Comissão percentual inválida.'};
  const fees=Math.round(gross*body.commissionPercent/100)+body.extraFeeCents+body.discountCents;
  if(!Number.isFinite(fees)||fees<0||fees>gross)return{error:'Taxas e descontos não podem superar o faturamento.'};
- let cost=body.mode==='TOTAL'?body.totalCostCents:0,missing=[];
+ const fixed=body.pricingPolicy==='CASEIRINHO_30_25';
+ let cost=fixed?Math.round(gross*25/100):body.mode==='TOTAL'?body.totalCostCents:0,missing=[];
  if(body.mode==='ITEMS'){
   if(!body.lines.length)return{error:'Adicione os produtos da venda.'};
   for(const x of body.lines){
    const prod=st.products.find(p=>p.id===x.productId);
    if(!prod||!Number.isFinite(x.quantity)||x.quantity<=0||!Number.isInteger(x.unitPriceCents)||x.unitPriceCents<=0)
     return{error:'Selecione produtos, quantidades e preços positivos em todas as linhas.'};
+   if(fixed)continue;
    const unit=x.manualUnitCostCents!==undefined?x.manualUnitCostCents:prod.unitCostCents;
    if(unit===null||unit===undefined)missing.push(prod.name);
    else cost+=Math.round(unit*x.quantity);
@@ -89,23 +100,23 @@ function estimate(body){
 }
 function preview(){
  const root=E('finPlatformPreview');if(!root)return;
- const result=estimate(readForm());
+ syncPolicy();const result=estimate(readForm());
  if(result.error){root.innerHTML='<span class="muted">'+esc(result.error)+'</span>';return}
- const fields=[['Bruto',brl(result.gross)],['Taxas',brl(result.fees)],['Repasse previsto',brl(result.payout)],
-  ['Custo',result.cost===null?'Não identificado':brl(result.cost)],
-  ['Margem estimada',result.margin===null?'Incompleta':brl(result.margin)],
+ const fields=[['Bruto',brl(result.gross)],[fixedPolicy()?'Desconto plataforma (30%)':'Taxas',brl(result.fees)],['Repasse previsto',brl(result.payout)],
+  [fixedPolicy()?'CMV estimado (25%)':'Custo',result.cost===null?'Não identificado':brl(result.cost)],
+  ['Resultado / margem de contribuição',result.margin===null?'Incompleta':brl(result.margin)],
   ['Margem sobre bruto',result.pct===null?'—':result.pct+'%']];
  root.innerHTML='<div class="platform-preview-grid">'+fields.map(([a,b])=>'<div><small>'+esc(a)+'</small><strong>'+esc(b)+'</strong></div>').join('')+'</div>'+
  (result.cost===null?'<p class="notice warn">⚠️ Margem não calculável sem custo completo'+(result.missing?.length?': '+esc(result.missing.join(', ')):'')+'.</p>':
- '<small>Margem gerencial estimada, antes de impostos/despesas não informados.</small>');
+ '<small>'+(fixedPolicy()?'Regra automática: 30% de desconto + 25% de CMV, ambos sobre o bruto. ':'')+'Margem de contribuição antes das demais despesas e impostos.</small>');
 }
 function reset(){
- E('finPlatformForm').reset();st.edit=null;st.key=null;
+ E('finPlatformForm').reset();st.edit=null;st.key=null;st.wasFixed=false;
  E('finPlatformLines').innerHTML='';E('finPlatformSave').textContent='💾 Salvar receita da plataforma';
  dates();showFields();
 }
 function edit(row){
- const x=row.externalSale;st.edit={id:row.id,recordVersion:row.recordVersion};st.key=null;
+ const x=row.externalSale;st.edit={id:row.id,recordVersion:row.recordVersion,pricingPolicy:x.pricingPolicy};st.key=null;
  E('finPlatformName').value=x.platform;E('finPlatformOtherName').value=x.platform==='OUTRA'?x.platformName:'';
  E('finPlatformMode').value=x.mode;E('finPlatformFrequency').value=x.frequency;
  E('finPlatformFrom').value=x.from;E('finPlatformTo').value=x.to;
@@ -119,7 +130,7 @@ function edit(row){
  if(x.mode==='ITEMS')for(const item of A(x.lines))addLine(item);
  showFields();E('finPlatformSave').textContent='💾 Atualizar lançamento';
  E('finPlatformForm').scrollIntoView({block:'start',behavior:'smooth'});
- notice('Editando venda '+x.platformName+'. A margem será recalculada com os custos atuais disponíveis no ERP.');
+ notice('Editando venda '+x.platformName+'. '+(fixedPolicy()?'Regra de 30% + 25% aplicada.':'Lançamento anterior: regra de custos original mantida.'));
 }
 function render(){
  const t=st.totals;
@@ -128,13 +139,13 @@ function render(){
  ['🧾','Taxas cobradas',brl(t.feesCents),'Despesas variáveis na DRE'],
  ['💳','Repasse previsto',brl(t.payoutCents),'Bruto menos taxas'],
  ['✅','Repasse marcado recebido',brl(t.receivedCents),'Somente conferidos'],
- ['🥟','Custo identificado',brl(t.knownCostCents),'Custo dos produtos'],
+ ['🥟','CMV / custo registrado',brl(t.knownCostCents),'Custo dos produtos'],
  ['📊','Margem estimada',t.estimatedMarginCents===null?'Incompleta':brl(t.estimatedMarginCents),
  t.missingMargin?t.missingMargin+' lançamento(s) sem custo':t.estimatedMarginPercent+'% sobre vendas']
  ].map(([icon,title,val,note])=>'<div class="stat"><span class="icon">'+icon+'</span><strong>'+esc(title)+'</strong><div class="n">'+esc(val)+'</div><small>'+esc(note)+'</small></div>').join('');
  E('finPlatformGroups').innerHTML=st.groups.length?'<div class="platform-group-grid">'+st.groups.map(g=>
  '<article class="platform-group-card"><h4>'+esc(g.platform)+' · '+esc(g.period)+'</h4><p>Bruto: <b>'+brl(g.grossCents)+'</b> · '+g.records+' registro(s)</p>'+
- '<p>Taxas: '+brl(g.feesCents)+' · Repasse: '+brl(g.payoutCents)+'</p><p><b>Margem: '+(g.estimatedMarginCents===null?
+ '<p>Desconto / taxas: '+brl(g.feesCents)+' · Repasse: '+brl(g.payoutCents)+'</p><p>CMV / custo: '+brl(g.knownCostCents)+'</p><p><b>Resultado: '+(g.estimatedMarginCents===null?
  '⚠️ Incompleta':brl(g.estimatedMarginCents)+' ('+g.estimatedMarginPercent+'%)')+'</b></p></article>').join('')+'</div>':
  '<div class="notice">Nenhuma venda cadastrada para este período.</div>';
  E('finPlatformEntries').innerHTML=st.entries.length?'<div class="platform-entry-grid">'+st.entries.map(r=>{
@@ -142,7 +153,7 @@ function render(){
  '</strong><span class="badge '+(r.status==='PAGO'?'good':'warn')+'">'+(r.status==='PAGO'?'Recebido':'A receber')+'</span></div>'+
  '<small>'+esc(x.from)+(x.to!==x.from?' a '+esc(x.to):'')+' · '+(x.mode==='ITEMS'?'Produtos':'Avulsa')+'</small>'+
  '<p>Faturamento <b>'+brl(x.grossCents)+'</b> · Taxas <b>'+brl(x.feesCents)+'</b><br>Repasse <b>'+
- brl(x.payoutCents)+'</b> · Margem <b>'+(x.estimatedMarginCents==null?'⚠️ Incompleta':brl(x.estimatedMarginCents))+'</b></p>'+
+ brl(x.payoutCents)+'</b><br>CMV '+(x.pricingPolicy==='CASEIRINHO_30_25'?'(25%) ':'')+'<b>'+(x.costCents==null?'—':brl(x.costCents))+'</b> · Resultado <b>'+(x.estimatedMarginCents==null?'⚠️ Incompleta':brl(x.estimatedMarginCents))+'</b></p>'+
  (x.reference?'<small>Referência: '+esc(x.reference)+'</small>':'')+
  (x.mode==='ITEMS'?'<details><summary>Ver produtos</summary><ul>'+x.lines.map(p=>'<li>'+esc(p.productName)+' · '+p.quantity+
  ' × '+brl(p.unitPriceCents)+' = '+brl(p.lineTotalCents)+'</li>').join('')+'</ul></details>':'')+
@@ -179,14 +190,14 @@ async function save(ev){
  if(body.mode==='ITEMS'&&new Set(body.lines.map(x=>x.productId)).size!==body.lines.length)return notice('Não repita o produto: aumente a quantidade.',true);
  if(body.status==='PAGO'&&!body.paidAt)return notice('Informe a data do repasse recebido.',true);
  if(!confirm('Registrar faturamento de '+brl(p.gross)+' para '+(labels[body.platform]||body.otherPlatform)+
- ', taxa '+brl(p.fees)+' e repasse esperado '+brl(p.payout)+'? Essa receita não pode duplicar um pedido da loja.'))return;
+ ', desconto/taxas '+brl(p.fees)+', CMV '+(p.cost===null?'—':brl(p.cost))+', repasse '+brl(p.payout)+' e resultado '+(p.margin===null?'—':brl(p.margin))+'? Essa receita não pode duplicar um pedido da loja.'))return;
  st.saving=true;E('finPlatformSave').disabled=true;
  if(!st.key)st.key=crypto.randomUUID();
  try{
   const result=await api('/platform-sales'+(st.edit?'/'+encodeURIComponent(st.edit.id):''),{method:st.edit?'PATCH':'POST',
    body:{...body,idempotencyKey:st.key,...(st.edit?{recordVersion:st.edit.recordVersion}:{})}});
   const check=await api('/platform-sales?'+new URLSearchParams({from:body.from.slice(0,7)+'-01',to:body.to,frequency:'DAY',platform:'ALL'}));
-  if(!A(check.entries).some(x=>x.id===result.entry?.id&&x.externalSale.grossCents===p.gross))
+  if(!A(check.entries).some(x=>x.id===result.entry?.id&&x.externalSale.grossCents===p.gross&&x.externalSale.feesCents===p.fees&&x.externalSale.costCents===p.cost&&(!body.pricingPolicy||x.externalSale.pricingPolicy===body.pricingPolicy)))
    throw Error('Lançamento enviado, mas ainda não confirmado na leitura. Confira o histórico antes de repetir.');
   reset();st.from=body.from.slice(0,7)+'-01';st.to=body.to;E('finPlatformFilterFrom').value=st.from;E('finPlatformFilterTo').value=st.to;
   await load();await window.CaseirinhoFinance?.load?.();
@@ -239,6 +250,6 @@ function init(){
   const deleteButton=e.target.closest('[data-pl-delete]');if(deleteButton)remove(deleteButton.dataset.plDelete);
  });
 }
-window.CaseirinhoPlatformSales={load,version:'20261110.1'};
+window.CaseirinhoPlatformSales={load,version:'20261216.1'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

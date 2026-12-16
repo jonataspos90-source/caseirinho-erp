@@ -543,7 +543,7 @@ body{background:#edf3f9;color:var(--ink)}
  <article class="card"><div class="section-head"><div><h2>🍔 Vendas de plataformas · iFood / 99Food</h2>
  <p>Registre o valor total ou detalhe produtos e preços da plataforma. Veja faturamento, taxas, repasse e margem estimada.</p></div>
  <button type="button" class="btn primary" id="finPlatformRefresh">↻ Atualizar</button></div>
- <div class="notice" id="finPlatformNotice">Lançamentos externos entram uma única vez na DRE; não repita vendas do aplicativo.</div>
+ <div class="notice" id="finPlatformNotice">Novos lançamentos iFood e 99Food: desconto de 30% e CMV estimado de 25% sobre o bruto; resultado de 45% antes das demais despesas. Não repita vendas do aplicativo.</div>
  <div id="finPlatformTotals" class="grid stats"></div></article>
  <article class="card"><h3>➕ Registrar receita da plataforma</h3>
  <form id="finPlatformForm" class="fin-form platform-form">
@@ -554,11 +554,11 @@ body{background:#edf3f9;color:var(--ink)}
   <label>De<input type="date" id="finPlatformFrom" required></label><label>Até<input type="date" id="finPlatformTo" required></label>
   <div class="fin-wide platform-fieldset" id="finPlatformTotalFields"><h4>💵 Faturamento consolidado</h4><div class="platform-fields">
    <label>Valor total vendido (R$)<input type="number" id="finPlatformGross" min="0.01" step="0.01" placeholder="Ex.: 1500,00"></label>
-   <label>Custo total estimado (R$) — opcional<input type="number" id="finPlatformTotalCost" min="0" step="0.01" placeholder="Se desconhecido, deixe vazio"></label></div></div>
+   <label>CMV / custo total estimado (R$)<input type="number" id="finPlatformTotalCost" min="0" step="0.01" placeholder="Se desconhecido, deixe vazio"></label></div></div>
   <div class="fin-wide platform-fieldset" id="finPlatformItemsFields" hidden><h4>🍝 Produtos e preço da plataforma</h4>
    <p>Selecione o produto do ERP, quantidade e preço cobrado no iFood ou 99Food. Custo sugerido pela ficha técnica.</p>
    <div id="finPlatformLines"></div><button type="button" class="btn" id="finPlatformAddLine">＋ Adicionar produto</button></div>
-  <label>Comissão da plataforma (%)<input type="number" min="0" max="100" step="0.01" id="finPlatformCommission" value="0"></label>
+  <label>Desconto / comissão da plataforma (%)<input type="number" min="0" max="100" step="0.01" id="finPlatformCommission" value="0"></label>
   <label>Taxas adicionais cobradas (R$)<input type="number" min="0" step="0.01" id="finPlatformExtraFees" value="0"></label>
   <label>Descontos pagos pela loja (R$)<input type="number" min="0" step="0.01" id="finPlatformDiscount" value="0"></label>
   <label>Repasse<select id="finPlatformStatus"><option value="PENDENTE">A receber</option><option value="PAGO">Recebido / conferido</option></select></label>
@@ -1162,7 +1162,7 @@ body{background:#edf3f9;color:var(--ink)}
 <script src="./employee-statements.js?v=20261201-brand108" defer></script>
 
 <script src="./financeiro-leitor-nfce.js?v=20261205-photo143" defer></script>
-<script src="./platform-sales.js?v=20261110-platform-1" defer></script>
+<script src="./platform-sales.js?v=20261216-platform-3025" defer></script>
 <script src="./asset-registry.js?v=20261122-monthly-payment2" defer></script>
 <script src="./rent-recurring.js?v=20261122-1" defer></script>
 <script src="./finance-reports.js?v=20261122-month-current83" defer></script>

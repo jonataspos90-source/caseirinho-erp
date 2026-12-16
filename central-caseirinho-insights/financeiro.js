@@ -396,6 +396,13 @@ function render(){
   kpi('📈','Receita total',money(d.revenueCents),'Competência '+state.month)
  ].join('');
  el('finRevenueList').innerHTML=entryTable(entries.filter(x=>x.kind==='RECEITA_AVULSA'));
+ const platformRows=['IFOOD','99FOOD'].flatMap(code=>{
+  const rows=entries.filter(e=>e.kind==='RECEITA_AVULSA'&&e.externalSale?.platform===code).map(e=>e.externalSale);
+  if(!rows.length)return [];
+  const label=code==='IFOOD'?'iFood':'99Food',total=key=>rows.reduce((s,x)=>s+number(x[key]),0);
+  const complete=rows.every(x=>x.costCents!=null&&x.estimatedMarginCents!=null);
+  return [['(i) '+label+' — faturamento bruto',total('grossCents')],['(i) '+label+' — desconto/taxas (já deduzidos)',-total('feesCents')],['(i) '+label+' — repasse previsto',total('payoutCents')],['(i) '+label+' — CMV estimado (visão de contribuição)',complete?-total('costCents'):null],['(i) '+label+' — resultado após taxas e CMV',complete?total('estimatedMarginCents'):null]];
+ });
  const dreRows=[
   ['(+) Vendas concluídas pelo aplicativo',d.confirmedCents],
   ['(+) Receitas / vendas lançadas fora do app',d.manualRevenueCents],
@@ -409,6 +416,7 @@ function render(){
   ['(-) Despesas variáveis (inclusive taxas das plataformas)',-number(d.variableCents)],
   ['(i) Bonificação / consumo próprio a custo (sem nova dedução de compras)',number(d.bonificationCents)],
   ['(i) Taxas de plataformas já incluídas nas despesas variáveis',number(d.externalPlatformFeesCents)],
+  ...platformRows,
   ['(-) Impostos e taxas lançados',-number(d.taxesCents)],
   ['(=) RESULTADO OPERACIONAL ANTES DAS PARCELAS DE ATIVOS',d.operatingNetCents,true],
   ['(-) Parcelas de ativos da competência — despesa gerencial',-number(d.assetInstallmentExpenseCents)],
@@ -421,7 +429,7 @@ function render(){
   ['(i) Parcelas previstas no mês (fluxo de caixa)',d.assetRegistry?.installmentDueCents],
  ];
  el('finDre').innerHTML='<div class="fin-dre">'+dreRows.map(([name,value,highlight])=>
-  '<div class="fin-dre-row'+(highlight?' fin-dre-total':'')+'"><span>'+esc(name)+'</span><strong>'+money(value)+'</strong></div>').join('')+'</div>'+
+  '<div class="fin-dre-row'+(highlight?' fin-dre-total':'')+'"><span>'+esc(name)+'</span><strong>'+(value===null?'—':money(value))+'</strong></div>').join('')+'</div>'+
   '<p class="notice">Resultado gerencial por competência do vencimento: cada parcela de ativo reduz o resultado, mesmo pendente. A depreciação é apenas informativa e não é abatida novamente. O resultado gerencial NÃO equivale ao lucro contábil. A confirmação automática de pagamento é administrativa e não consulta banco. Vendas em andamento não compõem receita realizada.</p>';
  const total=days.reduce((a,x)=>({count:a.count+number(x.completedCount),completed:a.completed+number(x.completedCents),
   manual:a.manual+number(x.manualCents),pending:a.pending+number(x.pendingCents)}),{count:0,completed:0,manual:0,pending:0});
