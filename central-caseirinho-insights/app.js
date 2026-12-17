@@ -1291,9 +1291,9 @@ async function openBonusOrder(code){
  try{
  const x=await api('orders/'+encodeURIComponent(code)+'/bonification'),b=x.bonus;
  const lines=x.lines||[],items=b.status==='CONCLUIDA'?b.items||lines:lines;
- const rows=items.map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+n(i.quantity)+' '+esc(i.unit)+'</td><td>'+n(i.available)+'</td><td>'+(i.unitCost?brl(i.unitCost):'Sem custo real')+'</td><td>'+(i.amountCents==null?'—':brl(i.amountCents/100))+'</td></tr>');
+ const rows=items.map(i=>'<tr><td>'+esc(i.name)+'</td><td>'+n(i.quantity)+' '+esc(i.unit)+'</td><td>'+n(i.available)+'</td><td>'+(i.estimatedCost>0?brl(i.estimatedCost):'—')+'</td><td>'+(i.estimatedCost>0?brl(Math.round(i.estimatedCost*i.quantity*100)/100):'—')+'</td><td>'+(i.unitCost?brl(i.unitCost):'Sem custo real')+'</td><td>'+(i.amountCents==null?'—':brl(i.amountCents/100))+'</td></tr>');
  const done=b.status==='CONCLUIDA',approved=b.status==='AUTORIZADA';
- modal('🎁 Consumo próprio · #'+code,'<div class="notice"><b>'+esc(b.status)+'</b> · Sem cobrança, receita, cashback ou contas a receber.<br>Data prevista: '+esc(x.date||'—')+(b.campaignTitle?' · '+esc(b.campaignTitle):'')+'</div>'+table(['Produto','Quantidade','Saldo conferido','Custo unitário','Custo total'],rows)+'<p><b>Custo '+(done?'registrado':'estimado pelo custo disponível')+':</b> '+(done?brl(b.costCents/100):x.amountCents==null?'Aguardando apontamento':brl(x.amountCents/100))+'</p>'+(done?'<div class="notice success">Baixa interna e despesa sem desembolso registradas uma única vez.</div>':approved?'<p>Realize o apontamento de produção no ERP (se necessário), sincronize e atualize. Confirme apenas após a retirada/consumo físico.</p><button class="btn" data-action="bonusOrder" data-order="'+esc(code)+'">🔄 Atualizar estoque/custo</button> '+(x.ready?'<button class="btn primary" data-action="bonusComplete" data-order="'+esc(code)+'" data-cost="'+x.amountCents+'">✅ Confirmar consumo e registrar custo</button>':'<div class="notice warn">Saldo ou custo real insuficiente. Conclua a produção antes de baixar.</div>'):'<p>Confira a solicitação. Autorizar não movimenta estoque nem contabiliza custo antes da produção/consumo.</p><button class="btn primary" data-action="bonusAuthorize" data-order="'+esc(code)+'">✅ Autorizar produção</button>'));
+ modal('🎁 Consumo próprio · #'+code,'<div class="notice"><b>'+esc(b.status)+'</b> · Sem cobrança, receita, cashback ou contas a receber.<br>Data prevista: '+esc(x.date||'—')+(b.campaignTitle?' · '+esc(b.campaignTitle):'')+'</div>'+table(['Produto','Quantidade','Saldo conferido','Custo unit. ficha','Total ficha','Custo unit. real','Total real'],rows)+'<p><b>Custo '+(done?'registrado':'estimado da ficha técnica')+':</b> '+(done?brl(b.costCents/100):x.estimatedCostCents==null?'Aguardando apuração':brl(x.estimatedCostCents/100))+'</p>'+(done?'<div class="notice success">Baixa interna e despesa sem desembolso registradas uma única vez.</div>':approved?'<p>Realize o apontamento de produção no ERP (se necessário), sincronize e atualize. Confirme apenas após a retirada/consumo físico.</p><button class="btn" data-action="bonusOrder" data-order="'+esc(code)+'">🔄 Atualizar estoque/custo</button> '+(x.ready?'<button class="btn primary" data-action="bonusComplete" data-order="'+esc(code)+'" data-cost="'+x.amountCents+'">✅ Confirmar consumo e registrar custo</button>':'<div class="notice warn">Saldo ou custo real insuficiente. Conclua a produção antes de baixar.</div>'):'<p>Confira a solicitação. Autorizar não movimenta estoque nem contabiliza custo antes da produção/consumo.</p><button class="btn primary" data-action="bonusAuthorize" data-order="'+esc(code)+'">✅ Autorizar produção</button>'));
  }catch(e){toast('Bonificação: '+e.message,true);}
 }
 const bonusBusy=new Set();
@@ -3029,6 +3029,9 @@ function renderSeasonProducts(){
      '<label>Sabor / tamanho na grade<input data-season-variant maxlength="80" placeholder="Ex.: Frango com requeijão" value="'+esc(rule?.variantLabel||'')+'"></label></div>';
  }).join('')||cellEmpty('Nenhum produto encontrado.');
 }
+function seasonBonusList(){return Array.isArray(st.seasonOrders?.bonifications)?st.seasonOrders.bonifications:[];}
+function seasonBonusActive(){return seasonBonusList().filter(o=>!seasonRejected(o)&&['AUTORIZADA','CONCLUIDA'].includes(o.bonusStatus));}
+function seasonBonusCost(list){return list.every(o=>o.costCents!=null)?list.reduce((total,o)=>total+Number(o.costCents),0)/100:null;}
 function renderSeasonAdmin(){
  if(!st.seasonData)return;
  const campaigns=st.seasonData.campaigns||[],orders=st.seasonOrders?.orders||[];
@@ -3036,7 +3039,8 @@ function renderSeasonAdmin(){
   statsCard('🎄','Campanhas',campaigns.length,'Datas sazonais cadastradas'),
   statsCard('📅','Em aberto',campaigns.filter(c=>c.status==='ABERTA').length,'Aceitando encomendas'),
   statsCard('💚','Sinal pendente',orders.filter(o=>o.seasonal?.campaignId&&seasonOpen(o)&&o.seasonal?.depositStatus!=='PAID').length,'Pedidos sazonais, não carrinhos'),
-  statsCard('💰','Saldo pendente',brl(orders.filter(o=>o.seasonal?.campaignId&&seasonOpen(o)).reduce((sum,o)=>sum+Math.max(0,n(o.total)-n(o.seasonal?.depositPaid)-n(o.seasonal?.balancePaid)),0)),'Saldo em aberto dos pedidos ativos')
+  statsCard('💰','Saldo pendente',brl(orders.filter(o=>o.seasonal?.campaignId&&seasonOpen(o)).reduce((sum,o)=>sum+Math.max(0,n(o.total)-n(o.seasonal?.depositPaid)-n(o.seasonal?.balancePaid)),0)),'Saldo em aberto dos pedidos ativos'),
+  statsCard('🎁','Custo das bonificações',!Array.isArray(st.seasonOrders?.bonifications)?'—':seasonBonusCost(seasonBonusActive())==null?'A apurar':brl(seasonBonusCost(seasonBonusActive())),seasonBonusActive().length+' pedido(s) · abatimento do resultado gerencial')
  ].join('');
  const current=E('seasonCampaignSelect').value;
  E('seasonCampaignSelect').innerHTML='<option value="">➕ Nova campanha</option>'+
@@ -3134,6 +3138,9 @@ function renderSeasonOrders(){
   (canReject?'<button class="btn small danger" type="button" data-season-close="'+esc(o.id)+'" data-close-action="REJECT">🚫 Rejeitar</button><button class="btn small danger" type="button" data-season-close="'+esc(o.id)+'" data-close-action="ARCHIVE">🗑 Excluir da lista</button>':'')+
   '</div>'+(open&&!canReject?'<small class="muted">Recebimento registrado: concilie o pagamento antes de encerrar.</small>':'')+'</article>';
  }).join('')+'</div>':cellEmpty('Nenhuma encomenda encontrada neste filtro.');
+ const q=s(E('seasonOrderSearch').value).toLowerCase(),filter=E('seasonOrderFilter').value;
+ const bonuses=seasonBonusList().filter(o=>(s(o.code)+' '+s(o.name)+' '+s(o.campaignTitle)).toLowerCase().includes(q)&&(filter==='history'?seasonRejected(o):filter==='completed'?seasonCompleted(o):filter==='all'&&seasonOpen(o)));
+ if(bonuses.length)holder.innerHTML+='<h3>🎁 Encomendas bonificadas</h3><div class="mobile-list">'+bonuses.map(o=>'<article class="mobile-record"><div class="mobile-record-head"><b>#'+esc(o.code)+' · '+esc(o.campaignTitle)+'</b><span class="badge '+(seasonRejected(o)?'bad':'good')+'">'+esc(seasonRejected(o)?'Encerrada':o.bonusStatus==='PENDENTE'?'Aguardando autorização':'Quitado · sem cobrança')+'</span></div><p>'+esc(o.name)+' · '+esc(seasonTextDate(o.deliveryDate))+'</p><ul>'+((o.items||[]).map(i=>'<li>'+esc(i.quantity)+' × '+esc(i.name)+' — '+(i.amountCents==null?'A apurar':brl(i.amountCents/100))+'</li>').join('')||'<li>Custo aguardando apuração.</li>')+'</ul><p><b>Custo '+(o.costBasis==='REAL'?'registrado':'estimado')+':</b> '+(o.costCents==null?'A apurar':brl(o.costCents/100))+' · <b>Saldo: '+brl(0)+'</b></p><button class="btn small primary" data-action="bonusOrder" data-order="'+esc(o.code)+'">🎁 Conferir custo / produção</button></article>').join('')+'</div>';
 }
 function openSeasonClose(id,action){
  const o=(st.seasonOrders?.orders||[]).find(x=>s(x.id)===s(id));
