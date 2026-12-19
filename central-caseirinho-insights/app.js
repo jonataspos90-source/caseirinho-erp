@@ -3237,11 +3237,46 @@ function openSeasonFinancial(id,deliverySuggested=false){
  '<div class="toolbar"><button type="button" class="btn" id="seasonFinancialZero">Não pagou</button><button type="button" class="btn" id="seasonFinancialFull">Quitado</button></div>'+
  '<label class="quick-check"><input type="checkbox" id="seasonFinancialCredit" '+(credit?'checked':'')+'> Autorizar Fiado / Conta Cliente (saldo permanece a receber)</label>'+
  (completed?'<p class="notice">Entrega já concluída. O ajuste não reabre a entrega.</p>':'<label class="quick-check"><input type="checkbox" id="seasonFinancialDelivered"> Confirmo que o cliente recebeu/retirou a encomenda</label>')+
- '<p id="seasonFinancialPreview" class="notice"></p><label>Motivo / referência da conferência<textarea id="seasonFinancialReason" required minlength="8" maxlength="400" rows="3" placeholder="Ex.: Pix conferido no extrato ou fiado autorizado"></textarea></label>'+
+ '<p id="seasonFinancialPreview" class="notice"></p>'+(!completed?'<div id="seasonFinancialCashback" hidden></div>':'')+'<label>Motivo / referência da conferência<textarea id="seasonFinancialReason" required minlength="8" maxlength="400" rows="3" placeholder="Ex.: Pix conferido no extrato ou fiado autorizado"></textarea></label>'+
  '<label class="quick-check"><input type="checkbox" id="seasonFinancialVerified" required> Conferi o valor real e autorizo a alteração. Não representa um novo pagamento automático.</label>'+
  '<p class="muted">Ajuste exclusivo da Central. O cliente não pode alterar recebimentos ou autorizar fiado.</p><p id="seasonFinancialFeedback" role="alert"></p><button id="seasonFinancialSave" class="btn primary" type="submit">Salvar situação financeira</button></form>');
  const amount=E('seasonFinancialAmount'),flag=E('seasonFinancialCredit'),preview=E('seasonFinancialPreview');
- const show=()=>{const cents=Math.round(amount.valueAsNumber*100),due=Math.max(0,total-cents);preview.textContent=Number.isFinite(cents)?'Recebido: '+brl(cents/100)+' · A receber: '+brl(due/100)+' · '+(due===0?'Quitado':flag.checked?'Fiado / Conta Cliente':cents>0?'Parcial':'Pendente'):'Informe um valor válido.';};
+ const delivery=E('seasonFinancialDelivered'),cashbox=E('seasonFinancialCashback'),form=E('seasonFinancialForm'),save=E('seasonFinancialSave'),feedback=E('seasonFinancialFeedback');
+ let review=null,reviewLoading=false;
+ function updateCashbackAmount(){
+  if(!cashbox||!review?.required)return;
+  const approve=E('seasonCashbackApprove'),reason=E('seasonCashbackOverrideReason'),due=total-Math.round(amount.valueAsNumber*100);
+  if(approve){approve.disabled=due!==0;if(approve.disabled&&approve.checked)approve.checked=false;}
+  if(reason){reason.disabled=!delivery?.checked||!approve?.checked;reason.required=!!delivery?.checked&&!!approve?.checked;}
+  const hint=E('seasonCashbackBalanceHint');if(hint)hint.hidden=due===0;
+ }
+ function renderCashback(){
+  if(!cashbox||!review)return;
+  if(!review.required){cashbox.innerHTML='<p class="notice">Não há cashback aplicável a esta encomenda.</p>';return;}
+  const standard=review.canApprove===true||review.approval==='APROVADO',exception=!standard&&review.canOverrideFirstPurchase===true;
+  cashbox.innerHTML='<div class="notice"><b>💚 Cashback desta encomenda</b><p>Decisão atual: '+esc(review.approval||'PENDENTE')+'. O crédito só é liberado com entrega confirmada e quitação integral.</p>'+
+   (standard||exception?'<label class="quick-check"><input type="radio" id="seasonCashbackApprove" name="seasonCashbackDecision" value="APROVADO" '+(review.approval==='APROVADO'?'checked':'')+'> Aprovar '+brl(review.estimate)+(exception?' como exceção de primeira compra':'')+'</label>':'<p>'+esc((review.reasons||[]).join(' ')||'Cashback não elegível para este pedido.')+'</p>')+
+   '<label class="quick-check"><input type="radio" name="seasonCashbackDecision" value="REJEITADO" '+(review.approval==='REJEITADO'?'checked':'')+'> Não liberar cashback neste pedido</label>'+
+   (exception?'<label>Justificativa da exceção (12 a 400 caracteres)<textarea id="seasonCashbackOverrideReason" minlength="12" maxlength="400" rows="2"></textarea></label>':'')+
+   '<p id="seasonCashbackBalanceHint" class="muted" hidden>Com saldo em aberto, não é permitido liberar cashback. Para concluir a entrega nesta situação, selecione Não liberar.</p></div>';
+  cashbox.onchange=updateCashbackAmount;updateCashbackAmount();
+ }
+ async function loadCashback(){
+  if(!cashbox||reviewLoading||review)return;
+  reviewLoading=true;cashbox.innerHTML='<p class="muted">Consultando cashback desta encomenda...</p>';
+  try{
+   const result=await api('seasonal-orders/'+encodeURIComponent(o.id)+'/cashback-review');
+   if(!result?.ok)throw Error('Consulta não confirmada.');
+   if(E('seasonFinancialForm')!==form)return;
+   review=result;renderCashback();feedback.textContent='';
+  }catch(err){
+   if(E('seasonFinancialForm')!==form)return;
+   cashbox.innerHTML='<p class="notice warn">Não foi possível consultar o cashback: '+esc(err.message)+'</p><button type="button" class="btn" id="seasonCashbackRetry">Tentar novamente</button>';
+   E('seasonCashbackRetry').onclick=loadCashback;
+  }finally{reviewLoading=false;}
+ }
+ const show=()=>{const cents=Math.round(amount.valueAsNumber*100),due=Math.max(0,total-cents);preview.textContent=Number.isFinite(cents)?'Recebido: '+brl(cents/100)+' · A receber: '+brl(due/100)+' · '+(due===0?'Quitado':flag.checked?'Fiado / Conta Cliente':cents>0?'Parcial':'Pendente'):'Informe um valor válido.';updateCashbackAmount();};
+ if(delivery){delivery.onchange=()=>{cashbox.hidden=!delivery.checked;save.textContent=delivery.checked?'Salvar e finalizar encomenda':'Salvar situação financeira';updateCashbackAmount();if(delivery.checked)loadCashback();};}
  E('seasonFinancialZero').onclick=()=>{amount.value='0.00';show();};
  E('seasonFinancialFull').onclick=()=>{amount.value=(total/100).toFixed(2);flag.checked=false;show();};
  amount.oninput=show;flag.onchange=show;show();
@@ -3249,15 +3284,30 @@ function openSeasonFinancial(id,deliverySuggested=false){
   ev.preventDefault();const btn=E('seasonFinancialSave'),feedback=E('seasonFinancialFeedback'),reason=s(E('seasonFinancialReason').value).trim(),cents=Math.round(amount.valueAsNumber*100),delivered=completed||!!E('seasonFinancialDelivered')?.checked;
   if(!Number.isSafeInteger(cents)||cents<0||cents>total||reason.length<8||!E('seasonFinancialVerified').checked){feedback.textContent='Confira o valor e informe o motivo.';return;}
   if(delivered&&cents<total&&!flag.checked){feedback.textContent='Para entregar sem quitação, marque Fiado / Conta Cliente.';return;}
-  btn.disabled=true;try{
-   const result=await api('seasonal-orders/'+encodeURIComponent(o.id)+'/financial-adjustment',{method:'POST',body:{receivedCents:cents,expectedReceivedCents:received,expectedFiado:credit,expectedStatus:o.status,fiado:flag.checked,delivered,reason,confirmVerified:true}});
+  let cashback={};
+  if(delivered&&!completed){
+   if(!review){feedback.textContent='Consulte o cashback antes de finalizar. Se necessário, toque em Tentar novamente.';loadCashback();return;}
+   cashback={expectedCashbackApproval:review.approval};
+   if(review.required){
+    const decision=form.querySelector('input[name="seasonCashbackDecision"]:checked')?.value;
+    if(!['APROVADO','REJEITADO'].includes(decision)){feedback.textContent='Escolha aprovar ou não liberar o cashback acima.';cashbox.scrollIntoView?.({block:'nearest'});return;}
+    if(decision==='APROVADO'&&cents!==total){feedback.textContent='Cashback somente após quitação integral.';return;}
+    const override=decision==='APROVADO'&&!!E('seasonCashbackOverrideReason'),overrideReason=override?s(E('seasonCashbackOverrideReason').value).trim():'';
+    if(override&&(overrideReason.length<12||overrideReason.length>400)){feedback.textContent='Informe a justificativa da exceção (12 a 400 caracteres).';return;}
+    cashback={cashbackDecision:decision,expectedCashbackApproval:review.approval,overrideFirstPurchase:override,overrideReason};
+   }
+  }
+  btn.disabled=true;feedback.textContent='Salvando, aguarde...';try{
+   const result=await api('seasonal-orders/'+encodeURIComponent(o.id)+'/financial-adjustment',{method:'POST',body:{receivedCents:cents,expectedReceivedCents:received,expectedFiado:credit,expectedStatus:o.status,fiado:flag.checked,delivered,reason,confirmVerified:true,...cashback}});
    if(!result?.ok)throw Error('Servidor não confirmou o ajuste.');
    o.seasonal=result.seasonal;o.status=result.status;
    const general=st.orders.find(x=>s(x.code)===s(o.code));if(general){general.fiado=result.fiado;general.receivables=result.receivables;general.status=result.status;}
-   hideModal();renderSeasonOrders();renderSeasonAdmin();toast('✅ Situação financeira atualizada.');
-   await seasonLoadOrders();await loadAll();
-   window.CaseirinhoReceivables?.load?.(true);window.CaseirinhoCustomerAccounts?.load?.();
-  }catch(err){feedback.textContent=err.message;btn.disabled=false;}
+   hideModal();renderSeasonOrders();renderSeasonAdmin();toast(delivered&&!completed?'✅ Encomenda finalizada: '+result.status+'.':'✅ Situação financeira atualizada.');
+   try{await seasonLoadOrders();await loadAll();window.CaseirinhoReceivables?.load?.(true);window.CaseirinhoCustomerAccounts?.load?.();}catch(_){toast('A alteração foi confirmada. Atualize a lista para conferir.',false);}
+  }catch(err){
+   feedback.textContent=err.message;btn.disabled=false;
+   if(/decisão de cashback mudou|Escolha aprovar ou não liberar o cashback/i.test(err.message)){review=null;loadCashback();}
+  }
  };
 }
 const seasonalReceiptPending=new Set();
