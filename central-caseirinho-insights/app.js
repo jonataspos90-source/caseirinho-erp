@@ -1167,8 +1167,16 @@ function isMercadoPagoOrder(order){
 }
 function seasonalForOrder(order){return (st.seasonOrders?.orders||[]).find(x=>s(x.code)===s(order?.code));}
 function isSeasonalOrder(order){return !!seasonalForOrder(order)||s(order?.payment)==='PIX_SINAL_50_MANUAL';}
+function bonusCostSummary(order){
+ const b=order.bonificacao||{},preview=order.bonificationCost;
+ const done=b.status==='CONCLUIDA';
+ const amount=done?(b.costCents??preview?.costCents):(preview?.costCents??b.estimatedCostCents);
+ const known=amount!=null&&Number.isFinite(Number(amount))&&Number(amount)>=0;
+ const label=done?'Custo registrado da bonificação':'Custo estimado da bonificação';
+ return '<div class="bonus-cost-summary" style="margin-top:8px;padding-top:8px;border-top:1px solid #d5e1e7"><div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px"><strong>'+label+'</strong><strong style="color:#153e5d;white-space:nowrap">'+(known?brl(Number(amount)/100):'A apurar')+'</strong></div><small>'+(done?'Baixa de consumo registrada.':'Estimativa da ficha técnica; custo real registrado após o consumo.')+'</small></div>';
+}
 function paymentBadge(order){
- if(order.bonificacao)return badge('BONIFICACAO','🎁 Bonificação – '+(order.bonificacao.status==='CONCLUIDA'?'concluída':order.bonificacao.status==='AUTORIZADA'?'produção autorizada':'a autorizar'))+'<br><small>Sem cobrança / consumo próprio</small>';
+ if(order.bonificacao)return badge('BONIFICACAO','🎁 Bonificação – '+(order.bonificacao.status==='CONCLUIDA'?'concluída':order.bonificacao.status==='AUTORIZADA'?'produção autorizada':'a autorizar'))+'<br><small>Sem cobrança / consumo próprio</small>'+bonusCostSummary(order);
  const original=paymentBadgeBase(order),lucky=order?.luckyNumber??seasonalForOrder(order)?.seasonal?.numeroSorte;
  return (order.fiado?badge('FIADO','☑ Fiado')+' ':'')+(Number.isInteger(lucky)&&lucky>=1&&lucky<=100?'<span class="badge good">🍀 Nº '+String(lucky).padStart(2,'0')+'</span> ':'')+original;
 }
@@ -1267,7 +1275,7 @@ async function saveManualPayment(code){
  }finally{manualPaymentPending.delete(code);if(button){button.disabled=false;button.textContent='✅ Confirmar recebimento e alterar pagamento';}}
 }
 function orderButton(order){
- if(order.bonificacao){const code=esc(order.code);return '<button class="btn small primary" data-action="bonusOrder" data-order="'+code+'">🎁 '+(order.bonificacao.status==='CONCLUIDA'?'Ver custo / baixa':order.bonificacao.status==='AUTORIZADA'?'Conferir produção / baixar':'Autorizar bonificação')+'</button> <button class="btn small" data-action="pdfOrder" data-order="'+code+'">🖨 PDF</button>';}
+ if(order.bonificacao){const code=esc(order.code);return '<button class="btn small primary" data-action="bonusOrder" data-order="'+code+'">🎁 '+(order.bonificacao.status==='CONCLUIDA'?'Ver custo / baixa':order.bonificacao.status==='AUTORIZADA'?'Conferir produção / baixar':'Ver custo / autorizar')+'</button> <button class="btn small" data-action="pdfOrder" data-order="'+code+'">🖨 PDF</button>';}
  const rule=fulfillStatus(order.code);
  const status=s(rule?.status||order.status).toUpperCase();
  const code=esc(order.code);
