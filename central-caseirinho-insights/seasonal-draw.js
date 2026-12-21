@@ -15,7 +15,7 @@ function render(){
  $('sdNumbers').innerHTML=Array.from({length:100},(_,i)=>{const n=i+1,count=nums.get(n)||0;return '<span class="'+(count>1?'repeat':count?'used':'')+'" title="'+count+' participação(ões)">'+pad(n)+(count>1?'<small>×'+count+'</small>':'')+'</span>'}).join('');
  $('sdExclusions').textContent='Excluídos: '+r.excluded.cancelled+' cancelados/rejeitados · '+r.excluded.test+' testes · '+r.excluded.unpaid+' sem sinal (quando exigido) · '+(r.excluded.belowMinimum||0)+' abaixo de R$ 80 · '+r.excluded.missing+' sem dados/número válido.';
  $('sdHash').textContent=r.hash;$('sdRows').innerHTML=r.entries.map(e=>'<tr><td>'+pad(e.number)+'</td><td>'+esc(e.code)+'</td><td>'+esc(e.name)+'</td><td>•••• '+esc(e.last4)+'</td></tr>').join('');
- $('sdFreezeForm').hidden=closed;$('sdResultForm').hidden=rec?.status!=='FROZEN';$('sdPresent').hidden=rec?.status!=='RECORDED';$('sdPaid').disabled=closed;
+ $('sdFreezeForm').hidden=closed;$('sdResultForm').hidden=rec?.status!=='FROZEN';$('sdPresent').disabled=!r.entries.length;$('sdPresent').textContent=rec?.status==='RECORDED'?'🎬 Apresentar participantes e revelar ganhador':'🎬 Apresentar participantes';$('sdPresentHint').textContent=rec?.status==='RECORDED'?'Resultado registrado. Pronto para apresentação.':'Apresentação da lista atual, sem revelar ganhador até o registro da apuração oficial.';$('sdPaid').disabled=closed;
  if(closed)$('sdPaid').checked=rec.paidOnly;
  $('sdFreeze').disabled=busy||closed||!r.entries.length||r.duplicates.length>0||r.excluded.missing>0;
  $('sdRecordInfo').textContent=closed?'Lista congelada em '+new Date(rec.frozenAt).toLocaleString('pt-BR')+' · Extração '+rec.contest+' · Certificado '+rec.certificate+(rec.status==='RECORDED'?' · Resultado registrado':''):'Lista preliminar, ainda não congelada.';
@@ -23,11 +23,11 @@ function render(){
  msg(closed?(rec.status==='RECORDED'?'Resultado registrado. Utilize o modo apresentação para gravar.':'Lista congelada. Aguarde a extração prevista.'):r.duplicates.length?'Há números repetidos. A apuração por número único está bloqueada; será necessário o desempate previsto no regulamento autorizado.':r.excluded.missing?'Existem pedidos sem número ou identificação válida. Confira o regulamento antes de prosseguir.':'Conferência disponível. A apuração oficial exige regulamento autorizado.',!closed&&(r.duplicates.length>0||r.excluded.missing>0));
 }
 async function load(){
- const t=token(),id=$('sdCampaign').value,run=++seq;if(!t||!id)return;data=null;session=t;$('sdFreeze').disabled=true;$('sdResultForm').hidden=true;$('sdPresent').hidden=true;msg('Conferindo encomendas e números…');$('sdStats').replaceChildren();$('sdNumbers').replaceChildren();$('sdRows').replaceChildren();$('sdExclusions').textContent='';$('sdHash').textContent='';$('sdRecordInfo').textContent='';
+ const t=token(),id=$('sdCampaign').value,run=++seq;if(!t||!id)return;data=null;session=t;$('sdFreeze').disabled=true;$('sdResultForm').hidden=true;$('sdPresent').disabled=true;$('sdPresentHint').textContent='Conferindo os participantes…';msg('Conferindo encomendas e números…');$('sdStats').replaceChildren();$('sdNumbers').replaceChildren();$('sdRows').replaceChildren();$('sdExclusions').textContent='';$('sdHash').textContent='';$('sdRecordInfo').textContent='';
  try{const r=await api('/'+encodeURIComponent(id)+'?paidOnly='+$('sdPaid').checked);if(run!==seq||t!==token())return;data=r;render()}catch(e){if(run===seq)msg(e.message,true)}
 }
 async function open(){
- const t=token();if(!t)return;const old=session===t?$('sdCampaign').value:'';session=t;data=null;msg('Consultando campanhas…');
+ const t=token();if(!t)return;const old=session===t?$('sdCampaign').value:'';session=t;data=null;$('sdPresent').disabled=true;$('sdPresentHint').textContent='Consultando campanhas…';msg('Consultando campanhas…');
  try{const r=await api('');if(t!==token())return;const list=A(r.campaigns);$('sdCampaign').innerHTML='<option value="">Selecione a campanha</option>'+list.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.title)+'</option>').join('');
  if(list.some(c=>c.id===old))$('sdCampaign').value=old;else if(list.length===1)$('sdCampaign').value=list[0].id;
  if($('sdCampaign').value)await load();else msg('Escolha uma campanha para conferir os números.');
@@ -98,16 +98,17 @@ function santaMarkup(){
 }
 function fullscreen(){const stage=$('sdStage');try{if(document.fullscreenElement===stage){document.exitFullscreen()?.catch(()=>{});}else if(stage.requestFullscreen){stage.requestFullscreen()?.catch(()=>{});}}catch(_){}}
 function present(demo){
- const rec=data?.record;if(!demo&&(session!==token()||rec?.status!=='RECORDED'))return;
- const winner=demo?demoRoster[6]:rec?.result?.winner;
- if(!winner){msg('O resultado registrado não contém um ganhador para apresentação.',true);return;}
- const roster=demo?demoRoster:A(rec.roster.entries),stage=$('sdStage');
+ const rec=data?.record;if(!demo&&(!data||!token()||session!==token()))return;
+ const hasResult=demo||rec?.status==='RECORDED',winner=demo?demoRoster[6]:rec?.result?.winner;
+ if(hasResult&&!winner){msg('O resultado registrado não contém um ganhador para apresentação.',true);return;}
+ const roster=demo?demoRoster:A((rec?.roster||data?.roster)?.entries),stage=$('sdStage');
+ if(!roster.length){msg('Não há participantes para apresentar.',true);return;}
  clearTimeout(timer);stopMusic();const run=++stageRun;showStarted=performance.now();musicStep=0;
  const alive=()=>run===stageRun&&!stage.hidden&&(demo||session===token());
  const later=(fn,ms)=>{timer=setTimeout(()=>{if(alive())fn();else if(run===stageRun)exit();},ms);};
- $('sdStageMode').textContent=demo?'DEMONSTRAÇÃO • SEM VALIDADE':'RESULTADO OFICIAL REGISTRADO • '+rec.contest;
- $('sdStageTitle').textContent=demo?'Grande Sorteio de Natal • Ensaio':rec.title;
- $('sdStageAudit').textContent=demo?'Nomes fictícios. Nenhuma encomenda será sorteada.':'Certificado '+rec.certificate+' · Lista '+rec.roster.hash.slice(0,16)+'…';
+ $('sdStageMode').textContent=demo?'DEMONSTRAÇÃO • SEM VALIDADE':hasResult?'RESULTADO OFICIAL REGISTRADO • '+rec.contest:rec?'LISTA CONGELADA • AGUARDANDO APURAÇÃO':'LISTA PRELIMINAR • SEM RESULTADO';
+ $('sdStageTitle').textContent=demo?'Grande Sorteio de Natal • Ensaio':rec?.title||data?.campaign?.title||'Sorteio de Natal';
+ $('sdStageAudit').textContent=demo?'Nomes fictícios. Nenhuma encomenda será sorteada.':rec?'Certificado '+rec.certificate+' · Lista '+rec.roster.hash.slice(0,16)+'…':'Lista da campanha consultada na Central. Nenhum ganhador foi apurado.';
  $('sdStagePhone').textContent='';$('sdStageNum').innerHTML=santaMarkup();$('sdStageName').textContent='Ho, ho, ho! Feliz Natal!';
  $('sdStagePhase').textContent='CASEIRINHO × JOHN COSMÉTICOS';$('sdStageDetail').textContent='O Papai Noel chegou com uma surpresa especial para vocês!';
  $('sdStageCount').textContent=roster.length+' participações';$('sdStageRoster').replaceChildren();$('sdConfetti').replaceChildren();
@@ -116,13 +117,21 @@ function present(demo){
  setSound(true);
  function roll(page){
   stage.classList.remove('intro');stage.classList.add('rolling');
-  if(page>=pages){countdown(5);return;}
+  if(page>=pages){if(hasResult)countdown(5);else finishRoster();return;}
   $('sdStagePhase').textContent='QUEM ESTÁ NA TORCIDA?';$('sdStageNum').textContent='✦';
   $('sdStageName').textContent='Boa sorte a todos!';
-  $('sdStageDetail').textContent='Conheça as participações da lista '+(demo?'fictícia':'congelada')+' — sem eliminação';
+  $('sdStageDetail').textContent='Conheça as participações da lista '+(demo?'fictícia':rec?'congelada':'atual')+' — sem eliminação';
   $('sdStageCount').textContent='Participações '+(page*pageSize+1)+'–'+Math.min(roster.length,(page+1)*pageSize)+' de '+roster.length;
   $('sdStageRoster').innerHTML=roster.slice(page*pageSize,(page+1)*pageSize).map((e,i)=>'<div class="sd-participant" style="--delay:'+i*70+'ms"><b>'+esc(pad(e.number))+'</b><span>'+esc(publicName(e.name))+'</span></div>').join('');
   stageTone(440,.1);later(()=>roll(page+1),pageMs);
+ }
+ function finishRoster(){
+  stage.classList.remove('rolling','countdown','intro');stopMusic();
+  $('sdStageRoster').replaceChildren();$('sdStagePhase').textContent='OBRIGADO PELA PARTICIPAÇÃO';
+  $('sdStageNum').textContent='♥';$('sdStageName').textContent='Boa sorte a todos!';
+  $('sdStageDetail').textContent='Aguardamos a apuração oficial para revelar o ganhador.';
+  $('sdStageCount').textContent=roster.length+' participações apresentadas';
+  $('sdReplay').onclick=()=>present(false);$('sdReplay').hidden=false;
  }
  function countdown(n){
   stage.classList.remove('rolling','intro');stage.classList.add('countdown');
