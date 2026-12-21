@@ -8,6 +8,9 @@ let data=null,session='',seq=0,busy=false;
 const msg=(x,error=false)=>{$('sdStatus').textContent=x;$('sdStatus').className='notice'+(error?' error':'');};
 const card=(l,n)=>'<div class="sd-stat"><small>'+esc(l)+'</small><strong>'+esc(n)+'</strong></div>';
 const pad=n=>String(n).padStart(2,'0');
+function resetManual(){ $('sdManualNumber').innerHTML='<option value="">Selecione o número</option>'; $('sdManualNumber').value=''; $('sdManualNumber').disabled=true;$('sdManualPresent').disabled=true;$('sdManualHint').textContent='Aguardando a lista de participantes.'; }
+function updateManual(){ const n=Number($('sdManualNumber').value),r=data?.record?.roster||data?.roster,entries=A(r?.entries),unique=entries.filter(e=>e.number===n).length===1; $('sdManualPresent').disabled=!data||!token()||session!==token()||data.record?.status==='RECORDED'||!Number.isInteger(n)||!unique||n<1||n>100||!!r?.excluded?.missing||!!r?.duplicates?.length; }
+function renderManual(r,rec){ const select=$('sdManualNumber'),same=select.value; $('sdManualCard').hidden=rec?.status==='RECORDED';$('sdManualCard').style.display=rec?.status==='RECORDED'?'none':'';const entries=A(r.entries),ok=entries.length>0&&!r.duplicates.length&&!r.excluded.missing&&rec?.status!=='RECORDED';const numbers=[...new Set(entries.map(e=>e.number))].sort((a,b)=>a-b);select.innerHTML='<option value="">Selecione o número</option>'+numbers.map(n=>'<option value="'+n+'">'+pad(n)+'</option>').join('');select.value=ok&&numbers.includes(Number(same))?same:'';select.disabled=!ok;$('sdManualHint').textContent=ok?'O número informado será apresentado, sem registro ou validação da apuração pela Central.':'Confira a lista antes de apresentar o resultado.';updateManual(); }
 function render(){
  const d=data;if(!d)return;const rec=d.record,r=rec?.roster||d.roster,closed=!!rec;
  $('sdStats').innerHTML=card('Encomendas',r.total)+card('Participações',r.entries.length)+card('Números distintos',r.distinct)+card('Repetições',r.duplicates.length);
@@ -15,7 +18,8 @@ function render(){
  $('sdNumbers').innerHTML=Array.from({length:100},(_,i)=>{const n=i+1,count=nums.get(n)||0;return '<span class="'+(count>1?'repeat':count?'used':'')+'" title="'+count+' participação(ões)">'+pad(n)+(count>1?'<small>×'+count+'</small>':'')+'</span>'}).join('');
  $('sdExclusions').textContent='Excluídos: '+r.excluded.cancelled+' cancelados/rejeitados · '+r.excluded.test+' testes · '+r.excluded.unpaid+' sem sinal (quando exigido) · '+(r.excluded.belowMinimum||0)+' abaixo de R$ 80 · '+r.excluded.missing+' sem dados/número válido.';
  $('sdHash').textContent=r.hash;$('sdRows').innerHTML=r.entries.map(e=>'<tr><td>'+pad(e.number)+'</td><td>'+esc(e.code)+'</td><td>'+esc(e.name)+'</td><td>•••• '+esc(e.last4)+'</td></tr>').join('');
- $('sdFreezeForm').hidden=closed;$('sdResultForm').hidden=rec?.status!=='FROZEN';$('sdPresent').disabled=!r.entries.length;$('sdPresent').textContent=rec?.status==='RECORDED'?'🎬 Apresentar participantes e revelar ganhador':'🎬 Apresentar participantes';$('sdPresentHint').textContent=rec?.status==='RECORDED'?'Resultado registrado. Pronto para apresentação.':'Apresentação da lista atual, sem revelar ganhador até o registro da apuração oficial.';$('sdPaid').disabled=closed;
+ $('sdFreezeForm').hidden=closed;$('sdResultForm').hidden=rec?.status!=='FROZEN';$('sdPresent').disabled=!r.entries.length;$('sdPresent').textContent=rec?.status==='RECORDED'?'🎬 Apresentar participantes e revelar ganhador':'🎬 Apresentar participantes';$('sdPresentHint').textContent=rec?.status==='RECORDED'?'Resultado registrado. Pronto para apresentação.':'Apresente somente a lista ou informe abaixo o número contemplado.';$('sdPaid').disabled=closed;
+ renderManual(r,rec);
  if(closed)$('sdPaid').checked=rec.paidOnly;
  $('sdFreeze').disabled=busy||closed||!r.entries.length||r.duplicates.length>0||r.excluded.missing>0;
  $('sdRecordInfo').textContent=closed?'Lista congelada em '+new Date(rec.frozenAt).toLocaleString('pt-BR')+' · Extração '+rec.contest+' · Certificado '+rec.certificate+(rec.status==='RECORDED'?' · Resultado registrado':''):'Lista preliminar, ainda não congelada.';
@@ -23,11 +27,11 @@ function render(){
  msg(closed?(rec.status==='RECORDED'?'Resultado registrado. Utilize o modo apresentação para gravar.':'Lista congelada. Aguarde a extração prevista.'):r.duplicates.length?'Há números repetidos. A apuração por número único está bloqueada; será necessário o desempate previsto no regulamento autorizado.':r.excluded.missing?'Existem pedidos sem número ou identificação válida. Confira o regulamento antes de prosseguir.':'Conferência disponível. A apuração oficial exige regulamento autorizado.',!closed&&(r.duplicates.length>0||r.excluded.missing>0));
 }
 async function load(){
- const t=token(),id=$('sdCampaign').value,run=++seq;if(!t||!id)return;data=null;session=t;$('sdFreeze').disabled=true;$('sdResultForm').hidden=true;$('sdPresent').disabled=true;$('sdPresentHint').textContent='Conferindo os participantes…';msg('Conferindo encomendas e números…');$('sdStats').replaceChildren();$('sdNumbers').replaceChildren();$('sdRows').replaceChildren();$('sdExclusions').textContent='';$('sdHash').textContent='';$('sdRecordInfo').textContent='';
+ const t=token(),id=$('sdCampaign').value,run=++seq;if(!t||!id){data=null;resetManual();$('sdPresent').disabled=true;return;}data=null;session=t;resetManual();$('sdFreeze').disabled=true;$('sdResultForm').hidden=true;$('sdPresent').disabled=true;$('sdPresentHint').textContent='Conferindo os participantes…';msg('Conferindo encomendas e números…');$('sdStats').replaceChildren();$('sdNumbers').replaceChildren();$('sdRows').replaceChildren();$('sdExclusions').textContent='';$('sdHash').textContent='';$('sdRecordInfo').textContent='';
  try{const r=await api('/'+encodeURIComponent(id)+'?paidOnly='+$('sdPaid').checked);if(run!==seq||t!==token())return;data=r;render()}catch(e){if(run===seq)msg(e.message,true)}
 }
 async function open(){
- const t=token();if(!t)return;const old=session===t?$('sdCampaign').value:'';session=t;data=null;$('sdPresent').disabled=true;$('sdPresentHint').textContent='Consultando campanhas…';msg('Consultando campanhas…');
+ const t=token();if(!t)return;const old=session===t?$('sdCampaign').value:'';session=t;data=null;resetManual();$('sdPresent').disabled=true;$('sdPresentHint').textContent='Consultando campanhas…';msg('Consultando campanhas…');
  try{const r=await api('');if(t!==token())return;const list=A(r.campaigns);$('sdCampaign').innerHTML='<option value="">Selecione a campanha</option>'+list.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.title)+'</option>').join('');
  if(list.some(c=>c.id===old))$('sdCampaign').value=old;else if(list.length===1)$('sdCampaign').value=list[0].id;
  if($('sdCampaign').value)await load();else msg('Escolha uma campanha para conferir os números.');
@@ -97,18 +101,21 @@ function santaMarkup(){
  return '<div class="sd-santa-art" aria-hidden="true"><svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="96" fill="#f6d98b" opacity=".13"/><path d="M30 176 Q33 128 75 126 L125 126 Q167 128 170 176Z" fill="#bc1836"/><path d="M83 142 L100 175 117 142" fill="#fff9e9"/><ellipse cx="100" cy="97" rx="54" ry="51" fill="#ffe0bf"/><path d="M45 92 Q37 103 45 119 Q46 150 74 150 Q100 179 125 150 Q156 148 157 120 Q165 101 154 92 Q140 118 100 114 Q60 118 45 92Z" fill="#fff9e9"/><path d="M46 68 Q50 15 100 17 Q144 16 168 52 L154 76Z" fill="#df3048"/><circle cx="168" cy="53" r="15" fill="#fff9e9"/><rect x="41" y="65" width="118" height="22" rx="11" fill="#fff9e9"/><circle cx="80" cy="98" r="5" fill="#302b35"/><circle cx="120" cy="98" r="5" fill="#302b35"/><ellipse cx="100" cy="108" rx="9" ry="7" fill="#ef9e88"/><ellipse cx="66" cy="109" rx="10" ry="5" fill="#f3a4a0"/><ellipse cx="134" cy="109" rx="10" ry="5" fill="#f3a4a0"/><path d="M78 121 Q100 140 122 121 Q110 146 100 146 Q88 146 78 121" fill="#692a31"/><path d="M73 118 Q84 108 100 116 Q116 108 127 118 Q115 130 100 121 Q85 130 73 118" fill="#fffdf5"/><path d="M44 171H156V185H44Z" fill="#242b35"/><rect x="91" y="169" width="18" height="18" rx="3" fill="#f5cb70"/><rect x="96" y="174" width="8" height="8" fill="#242b35"/></svg></div>';
 }
 function fullscreen(){const stage=$('sdStage');try{if(document.fullscreenElement===stage){document.exitFullscreen()?.catch(()=>{});}else if(stage.requestFullscreen){stage.requestFullscreen()?.catch(()=>{});}}catch(_){}}
-function present(demo){
+function present(demo,manualNumber=null){
  const rec=data?.record;if(!demo&&(!data||!token()||session!==token()))return;
- const hasResult=demo||rec?.status==='RECORDED',winner=demo?demoRoster[6]:rec?.result?.winner;
+ const r=rec?.roster||data?.roster,roster=demo?demoRoster:A(r?.entries),stage=$('sdStage');
+ const manual=!demo&&manualNumber!==null&&rec?.status!=='RECORDED';
+ const matches=manual?roster.filter(e=>e.number===manualNumber):[];
+ if(manual&&(!Number.isInteger(manualNumber)||manualNumber<1||manualNumber>100||matches.length!==1||r?.excluded?.missing||r?.duplicates?.length)){msg('Informe um número único e válido da lista conferida.',true);return;}
+ const hasResult=demo||manual||rec?.status==='RECORDED',winner=demo?demoRoster[6]:manual?matches[0]:rec?.result?.winner;
  if(hasResult&&!winner){msg('O resultado registrado não contém um ganhador para apresentação.',true);return;}
- const roster=demo?demoRoster:A((rec?.roster||data?.roster)?.entries),stage=$('sdStage');
  if(!roster.length){msg('Não há participantes para apresentar.',true);return;}
  clearTimeout(timer);stopMusic();const run=++stageRun;showStarted=performance.now();musicStep=0;
  const alive=()=>run===stageRun&&!stage.hidden&&(demo||session===token());
  const later=(fn,ms)=>{timer=setTimeout(()=>{if(alive())fn();else if(run===stageRun)exit();},ms);};
- $('sdStageMode').textContent=demo?'DEMONSTRAÇÃO • SEM VALIDADE':hasResult?'RESULTADO OFICIAL REGISTRADO • '+rec.contest:rec?'LISTA CONGELADA • AGUARDANDO APURAÇÃO':'LISTA PRELIMINAR • SEM RESULTADO';
+ $('sdStageMode').textContent=demo?'DEMONSTRAÇÃO • SEM VALIDADE':manual?'RESULTADO INFORMADO • NÃO VALIDADO PELA CENTRAL':hasResult?'RESULTADO OFICIAL REGISTRADO • '+rec.contest:rec?'LISTA CONGELADA • AGUARDANDO APURAÇÃO':'LISTA PRELIMINAR • SEM RESULTADO';
  $('sdStageTitle').textContent=demo?'Grande Sorteio de Natal • Ensaio':rec?.title||data?.campaign?.title||'Sorteio de Natal';
- $('sdStageAudit').textContent=demo?'Nomes fictícios. Nenhuma encomenda será sorteada.':rec?'Certificado '+rec.certificate+' · Lista '+rec.roster.hash.slice(0,16)+'…':'Lista da campanha consultada na Central. Nenhum ganhador foi apurado.';
+ $('sdStageAudit').textContent=demo?'Nomes fictícios. Nenhuma encomenda será sorteada.':manual?'Apresentação do número informado pelo administrador. Nenhuma apuração ou registro oficial foi realizado nesta tela.':rec?'Certificado '+rec.certificate+' · Lista '+rec.roster.hash.slice(0,16)+'…':'Lista da campanha consultada na Central. Nenhum ganhador foi apurado.';
  $('sdStagePhone').textContent='';$('sdStageNum').innerHTML=santaMarkup();$('sdStageName').textContent='Ho, ho, ho! Feliz Natal!';
  $('sdStagePhase').textContent='CASEIRINHO × JOHN COSMÉTICOS';$('sdStageDetail').textContent='O Papai Noel chegou com uma surpresa especial para vocês!';
  $('sdStageCount').textContent=roster.length+' participações';$('sdStageRoster').replaceChildren();$('sdConfetti').replaceChildren();
@@ -136,7 +143,7 @@ function present(demo){
  function countdown(n){
   stage.classList.remove('rolling','intro');stage.classList.add('countdown');
   $('sdStageRoster').replaceChildren();$('sdStagePhase').textContent='O GRANDE MOMENTO CHEGOU';
-  $('sdStageDetail').textContent='Vamos revelar o resultado '+(demo?'da demonstração':'já registrado')+'!';
+  $('sdStageDetail').textContent='Vamos revelar o resultado '+(demo?'da demonstração':manual?'informado':'já registrado')+'!';
   $('sdStageCount').textContent='🍀 Cruze os dedos!';
   $('sdStageName').textContent=n>0?'Quem será?':'E o número contemplado é…';
   $('sdStageNum').textContent=n>0?String(n):'••';
@@ -148,11 +155,11 @@ function present(demo){
   $('sdStagePhase').textContent='🏆 TEMOS UM GANHADOR!';
   $('sdStageNum').textContent=pad(winner.number);$('sdStageName').textContent=publicName(winner.name);
   $('sdStageDetail').textContent='Parabéns! Você é a estrela desta celebração.';
-  $('sdStageCount').textContent='🎉 Obrigado a todos que participaram!';$('sdStagePhone').textContent=demo?'Resultado fictício — apenas ensaio.':'A equipe Caseirinho entrará em contato com o ganhador.';
+  $('sdStageCount').textContent='🎉 Obrigado a todos que participaram!';$('sdStagePhone').textContent=demo?'Resultado fictício — apenas ensaio.':manual?'Número informado pelo responsável. Resultado não verificado pela Central.':'A equipe Caseirinho entrará em contato com o ganhador.';
   const colors=['#ffe08a','#ff5474','#78e9bc','#fff','#7ecbff','#e2aaff'];
   for(let i=0;i<54;i++){const el=document.createElement('i');el.style.cssText='--x:'+((i*37)%100)+'%;--spin:'+((i%2?1:-1)*(180+i*9))+'deg;--delay:'+((i*73)%900)+'ms;--duration:'+(2600+(i*47)%1600)+'ms;--color:'+colors[i%colors.length];$('sdConfetti').appendChild(el);}
   [523,659,784,1047].forEach((freq,i)=>stageTone(freq,.38,i*.13));
-  $('sdReplay').onclick=()=>present(demo);later(()=>{$('sdReplay').hidden=false;},3200);
+  $('sdReplay').onclick=()=>present(demo,manual?manualNumber:null);later(()=>{$('sdReplay').hidden=false;},3200);
  }
  later(()=>roll(0),6000);
 }
@@ -164,7 +171,7 @@ function exit(){
  $('sdStageRoster').replaceChildren();$('sdConfetti').replaceChildren();$('sdReplay').hidden=true;
  if(audio&&audio.state==='running')audio.suspend().catch(()=>{});sound=false;$('sdSound').textContent='🔇 Ativar som';$('sdSound').setAttribute('aria-pressed','false');
 }
-function bind(){if(!$('seasonDrawPanel'))return;$('sdCampaign').onchange=load;$('sdPaid').onchange=load;$('sdRefresh').onclick=open;$('sdFreezeForm').onsubmit=e=>submit(e,'freeze');$('sdResultForm').onsubmit=e=>submit(e,'result');$('sdDemo').onclick=()=>present(true);$('sdPresent').onclick=()=>present(false);$('sdExit').onclick=exit;$('sdSound').onclick=toggleSound;$('sdFull').onclick=fullscreen;document.addEventListener('keydown',e=>{if(e.key==='Escape')exit()});window.addEventListener('caseirinho:view-changed',exit);$('logoutBtn')?.addEventListener('click',()=>{exit();data=null;session='';seq++;});}
+function bind(){if(!$('seasonDrawPanel'))return;$('sdCampaign').onchange=load;$('sdPaid').onchange=load;$('sdRefresh').onclick=open;$('sdFreezeForm').onsubmit=e=>submit(e,'freeze');$('sdResultForm').onsubmit=e=>submit(e,'result');$('sdDemo').onclick=()=>present(true);$('sdPresent').onclick=()=>present(false);$('sdManualNumber').onchange=updateManual;$('sdManualPresent').onclick=()=>{updateManual();if(!$('sdManualPresent').disabled)present(false,Number($('sdManualNumber').value));};$('sdExit').onclick=exit;$('sdSound').onclick=toggleSound;$('sdFull').onclick=fullscreen;document.addEventListener('keydown',e=>{if(e.key==='Escape')exit()});window.addEventListener('caseirinho:view-changed',exit);$('logoutBtn')?.addEventListener('click',()=>{exit();data=null;session='';seq++;});}
 window.CaseirinhoDraw={open};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
 })();
