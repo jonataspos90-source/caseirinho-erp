@@ -69,7 +69,23 @@ async function pullStation(){
  }catch(err){remote=null;if(e)e.textContent='Sem conexão: '+err.message+' Os pedidos serão consultados novamente quando a conexão voltar.';const form=document.getElementById('stationLogin');if(form)form.hidden=false;}finally{pulling=false;stationStatus()}
 }
 function save(s){localStorage.setItem(KEY,JSON.stringify(s))}
+// A comanda usa os recebimentos efetivamente registrados; não confunde sinal com saldo.
+function isBonus(o){return !!o.bonificacao||/BONIFICACAO/i.test(String(o.formaPagamento||o.payment||''))||!!o.bonusStatus}
+function isPrintTest(o){return o.test===true||o.isTest===true||o.pedidoTeste===true||(!isBonus(o)&&isTest(o))}
+function receiptPaymentInfo(o){
+ const total=thermalAmount(o.total??o.valorTotal??o.valores?.total),r=o.recebimentosERP||o.receivables,f=o.encomendaSazonal||o.seasonal;
+ if(isBonus(o))return {label:'BONIFICADO — SEM COBRANÇA',received:0,due:0,bonus:true,seasonal:!!f};
+ if(total===null||total<0)return null;
+ let received=null;
+ const rc=thermalAmount(r?.receivedCents);
+ if(rc!==null&&rc>=0)received=thermalRound(rc/100);
+ else if(f&&(thermalAmount(f.depositPaid)!==null||thermalAmount(f.balancePaid)!==null))received=thermalRound(Math.max(0,thermalAmount(f.depositPaid)??0)+Math.max(0,thermalAmount(f.balancePaid)??0));
+ if(received===null)return f?{label:'ENCOMENDA — CONFERIR RECEBIMENTOS',received:null,due:null,seasonal:true}:null;
+ const due=Math.max(0,thermalRound(total-received));
+ return {label:due===0?'PAGO':received>0?'PAGAMENTO PARCIAL':'PENDENTE — NÃO PAGO',received,due,seasonal:!!f,deposit:thermalAmount(f?.depositDue)};
+}
 function paymentLabel(o){
+ const info=receiptPaymentInfo(o);if(info)return info.label;
  const report=String(o.pagamentoPix?.status||o.payload?.pagamentoPix?.status||'').toUpperCase();
  if(report==='INFORMADO_PELO_CLIENTE')return 'PENDENTE — CLIENTE INFORMOU PIX; CONFERIR EXTRATO';
  const pay=o.mercadoPago||o.payload?.mercadoPago;
@@ -100,7 +116,7 @@ function thermalNotes(value){
 function receipt(o){
  o={...(o.payload||{}),...o};
  const c=o.cliente||{}, e=o.entrega||{}, its=[...(Array.isArray(o.itens)?o.itens:[]),...(Array.isArray(o.adicionaisEcommerce)?o.adicionaisEcommerce:[])],lines=its.map(thermalLine);
- const test=isTest(o), paid=paymentLabel(o)==='PAGO',pix=/PIX/i.test(String(o.formaPagamento||'')),pendingFreight=String(o.freteStatus||'').toUpperCase()==='COTACAO_PENDENTE';
+ const payInfo=receiptPaymentInfo(o),test=isPrintTest(o), paid=paymentLabel(o)==='PAGO',pix=/PIX/i.test(String(o.formaPagamento||'')),pendingFreight=String(o.freteStatus||'').toUpperCase()==='COTACAO_PENDENTE';
  const forbiddenPayment=/AGUARDANDO_CLIENTE_REVISAO|REVISAO_RECUSADA|SUBSTITUIDO|CANCELADO|REJEITADO/.test(String(o.status||'').toUpperCase());
  const totalOfficial=thermalAmount(o.total??o.valorTotal??o.valores?.total);
  const freight=Math.max(0,thermalAmount(o.valorFrete??o.frete)??0);
@@ -123,15 +139,18 @@ function receipt(o){
   const cashback=discount===null?0:Math.min(Math.max(0,thermalRound(discount-promo-coupon)),Math.max(0,thermalAmount(o.cashbackDiscount??o.cashback?.used)??0));
   const otherDiscount=discount===null?0:Math.max(0,thermalRound(discount-promo-coupon-cashback));
   const moneyRow=(label,value)=>value>0?'<div>'+label+': <b>-'+esc(thermalMoney(value))+'</b></div>':'';
-  const financial=`<div class="line total"><b>VALORES DO PEDIDO</b>${originalProducts!==null?`<div>Produtos (valor original): <b>${esc(thermalMoney(originalProducts))}</b></div>`:''}${moneyRow('Promoções / packs',promo)}${moneyRow('Cupom',coupon)}${moneyRow('Cashback utilizado',cashback)}${moneyRow('Outros descontos',otherDiscount)}<div>Frete: <b>${pendingFreight?'A calcular':esc(thermalMoney(freight))}</b></div><div class="charge"><b>${pendingFreight?'TOTAL ATUAL (FRETE PENDENTE)':forbiddenPayment?'VALOR EM REVISÃO — NÃO COBRAR':pix&&!paid?'PIX A COBRAR':pix?'VALOR DO PIX':'TOTAL DO PEDIDO'}: ${esc(showPrice(totalOfficial))}</b></div>${pix?`<div>Chave Pix (CNPJ): <b>69.195.483/0001-23</b></div>`:''}${paid?'<div><b>Pagamento confirmado — não cobrar novamente.</b></div>':pendingFreight||forbiddenPayment||totalOfficial===null?'<div><b>ATENÇÃO: NÃO COBRAR antes da confirmação do valor e da aprovação do pedido.</b></div>':pix?'<div>Pagamento Pix pendente de conferência.</div>':''}</div>`;
+  const chargeLabel=pendingFreight?'TOTAL ATUAL (FRETE PENDENTE)':forbiddenPayment?'VALOR EM REVISÃO — NÃO COBRAR':payInfo?'TOTAL DO PEDIDO':pix&&!paid?'PIX A COBRAR':pix?'VALOR DO PIX':'TOTAL DO PEDIDO';
+  const paymentRows=payInfo&&!forbiddenPayment&&!pendingFreight?(payInfo.bonus?'<div><b>Bonificação / consumo próprio — não cobrar.</b></div>':payInfo.received===null?'<div><b>Conferir sinal e saldo no ERP antes de cobrar.</b></div>':'<div>Recebido: <b>'+esc(thermalMoney(payInfo.received))+'</b></div>'+(payInfo.deposit!==null&&payInfo.deposit!==undefined?'<div>Sinal previsto: <b>'+esc(thermalMoney(payInfo.deposit))+'</b></div>':'')+'<div class="charge">SALDO A RECEBER: '+esc(thermalMoney(payInfo.due))+'</div>'+(payInfo.due===0?'<div><b>Pagamento confirmado — não cobrar novamente.</b></div>':'')):'';
+  const financial=`<div class="line total"><b>VALORES DO PEDIDO</b>${originalProducts!==null?`<div>Produtos (valor original): <b>${esc(thermalMoney(originalProducts))}</b></div>`:''}${moneyRow('Promoções / packs',promo)}${moneyRow('Cupom',coupon)}${moneyRow('Cashback utilizado',cashback)}${moneyRow('Outros descontos',otherDiscount)}<div>Frete: <b>${pendingFreight?'A calcular':esc(thermalMoney(freight))}</b></div><div class="charge"><b>${chargeLabel}: ${esc(showPrice(totalOfficial))}</b></div>${pix&&!payInfo?.bonus&&!paid?`<div>Chave Pix (CNPJ): <b>69.195.483/0001-23</b></div>`:''}${paymentRows}${pendingFreight||forbiddenPayment||totalOfficial===null?'<div><b>ATENÇÃO: NÃO COBRAR antes da confirmação do valor e da aprovação do pedido.</b></div>':payInfo?'':paid?'<div><b>Pagamento confirmado — não cobrar novamente.</b></div>':pix?'<div>Pagamento Pix pendente de conferência.</div>':''}</div>`;
  return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Separação ${esc(o.codigo||o.code||o.id)}</title><style>@page{size:auto;margin:0}*{box-sizing:border-box}body{width:72mm;max-width:100%;margin:0 auto;padding:2mm 1mm;color:#000;background:#fff;font:600 13px Arial,sans-serif;overflow-wrap:anywhere}h1{font-size:20px;margin:8px 0}h2{font-size:16px;margin:6px 0}.center{text-align:center}.line{border-top:1px dashed #000;margin:9px 0;padding-top:8px}.item{margin:9px 0;font-size:15px}.detail{font-size:12px;margin-top:3px}.note{white-space:pre-wrap;font-size:13px}.total{font-size:13px}.total div{padding:3px 0}.charge{font-size:17px;border:2px solid #000;padding:7px!important;margin-top:7px}small{font-size:11px}</style><body><div class="center"><b>CASEIRINHO MASSAS ARTESANAIS</b><h1>PEDIDO DO CASEIRINHO</h1><h2>COMANDA DE SEPARAÇÃO</h2>${test?'<h2>*** TESTE ***</h2>':''}</div><h1>Pedido ${esc(o.codigo||o.code||o.id)}</h1><small>${esc(new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}))}</small><h2 class="line">PAGAMENTO: ${esc(paymentLabel(o))}</h2>${String(o.pagamentoPix?.status||'').toUpperCase()==='INFORMADO_PELO_CLIENTE'?'<div class="line"><b>CLIENTE AVISOU QUE PAGOU PIX. CONFERIR NO EXTRATO ANTES DE MARCAR COMO PAGO.</b></div>':''}<div class="line"><b>Cliente:</b> ${esc(c.nome||'Não informado')}<br><b>Telefone:</b> ${esc(c.telefone||'-')}<br><b>${esc(o.modalidade||'Modalidade não informada')}</b><br>Data: ${esc(o.dataAtendimento||'-')}<br>Horário: ${esc(o.horarioEntrega||o.horario||'A combinar')}</div><div class="line">${items||'Itens não informados'}</div>${financial}${observations?`<div class="line note"><b>OBSERVAÇÕES:</b><br>${esc(observations)}</div>`:''}${String(o.modalidade).toUpperCase()==='ENTREGA'?`<div class="line"><b>Entrega:</b><br>${esc([e.logradouro||e.rua||e.endereco,e.numero,e.complemento,e.bairro,e.cidade,e.uf,e.cep].filter(Boolean).join(', ')||'Endereço não informado')}${e.referencia||e.pontoReferencia?'<br>Referência: '+esc(e.referencia||e.pontoReferencia):''}</div>`:''}<div class="line">Pagamento: ${esc(typeof o.formaPagamento==='string'?o.formaPagamento:'Consultar pedido')}<br>Status do pedido: ${esc(o.status||'-')}</div><div class="line center">Conferir itens e valores antes de embalar</div></body></html>`;
 }
-function send(o){return new Promise((resolve,reject)=>{
+function send(o){return sendHtml(receipt(o))}
+function sendHtml(html){return new Promise((resolve,reject)=>{
  const f=document.createElement('iframe');f.title='Comanda térmica';f.style.cssText='position:fixed;left:-10000px;top:0;width:80mm;height:200mm;border:0';
  let timer,done=false;const finish=err=>{if(done)return;done=true;clearTimeout(timer);f.remove();err?reject(err):resolve()};
  timer=setTimeout(()=>finish(Error('Navegador não confirmou o término da impressão. Confira a impressora antes de reimprimir.')),90000);
  f.onload=()=>{if(done)return;try{f.contentWindow.addEventListener('afterprint',()=>finish(),{once:true});f.contentWindow.focus();f.contentWindow.print()}catch(e){finish(e)}};
- f.srcdoc=receipt(o);document.body.appendChild(f);
+ f.srcdoc=html;document.body.appendChild(f);
 })}
 function status(m){const e=document.getElementById('ctStatus');if(e)e.textContent=m;const p=document.getElementById('stationDispatchStatus');if(p)p.textContent=m;stationStatus()}
 async function exclusive(fn){
@@ -169,12 +188,103 @@ function dialog(){
  d.querySelector('#ctReprint').onclick=e=>{const o=orders().find(x=>id(x)===select.value);if(o)manual(o,e.target)};
  d.querySelector('#ctClose').onclick=()=>d.close();d.addEventListener('close',()=>d.remove());d.showModal();
 }
+
+const orderCode=o=>String(o.codigo||o.code||o.payload?.codigo||o.payload?.code||'');
+const merged=o=>({...o.payload,...o});
+const isRejected=o=>/CANCEL|REJEIT|RECUSAD|REJECT|ESTORNAD|SUBSTITUID/.test(String(o.status||o.payload?.status||'').toUpperCase())||!!(o.deleted_at||o.deletedAt);
+const isCompleted=o=>/ENTREGUE|RETIRADO|CONCLU[IÍ]D|FINALIZADO|COMPLETED|DELIVERED/.test(String(o.status||o.payload?.status||'').toUpperCase());
+function batchReceipt(rows){
+ const pages=rows.map(receipt),first=pages[0];
+ const style=first.split('<style>')[1].split('</style>')[0];
+ const body=pages.map(page=>'<section class="ct-batch-order">'+page.split('<body>')[1].split('</body>')[0]+'</section>').join('');
+ return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Comandas Caseirinho — '+rows.length+' pedido(s)</title><style>'+style+'.ct-batch-order{page-break-after:always;break-after:page}.ct-batch-order:last-child{page-break-after:auto;break-after:auto}.item,.charge{break-inside:avoid;page-break-inside:avoid}</style></head><body>'+body+'</body></html>';
+}
+function chooseSeasonal(data,mode,q,filter,campaign){
+ const rows=Array.isArray(data.orders)?data.orders:[],bonuses=Array.isArray(data.bonifications)?data.bonifications:[];
+ const match=o=>[o.code,o.name,o.phone,o.seasonal?.campaignTitle,o.campaignTitle].join(' ').toLowerCase().includes(q);
+ const belongs=o=>!campaign||String(o.seasonal?.campaignId||o.campaignId||'')===campaign;
+ const open=o=>!isRejected(o)&&!isCompleted(o);
+ const normal=rows.filter(o=>o.seasonal?.campaignId&&match(o)&&belongs(o)&&!isRejected(o)&&(filter==='completed'?isCompleted(o):open(o)&&(filter==='all'||filter==='deposit'&&o.seasonal.depositStatus!=='PAID'||filter==='paid'&&o.seasonal.depositStatus==='PAID'||filter==='balance'&&o.seasonal.depositStatus==='PAID'&&o.seasonal.balanceStatus!=='PAID')));
+ const bonus=bonuses.filter(o=>match(o)&&belongs(o)&&!isRejected(o)&&(filter==='completed'?isCompleted(o):filter==='all'&&open(o)));
+ return [...normal,...bonus];
+}
+function chooseGeneral(rows,fulfillment,q,filter){
+ return rows.filter(x=>{
+  const v=fulfillment?.get?.(String(x.code)),status=String(v?.status||x.status||'').toUpperCase();
+  const match=[x.code,x.name,x.phone,...(x.items||[]).map(i=>i.name)].join(' ').toLowerCase().includes(q);
+  if(!match||isRejected({...x,status}))return false;
+  const completed=!!v?.completed||isCompleted({...x,status});
+  if(filter==='COMPLETED')return completed;
+  if(completed)return false;
+  return filter==='all'||x.integration_status===filter||filter==='NEW'&&['NOVO','PENDENTE','AGUARDANDO_ANALISE','AGUARDANDO_COTACAO_FRETE'].includes(status)||filter==='READY'&&['ACEITO','ABERTO','PRONTO'].includes(status)||filter==='CASHBACK_PENDING'&&v?.approval==='PENDENTE'||filter==='CASHBACK_GRANTED'&&Number(v?.credit)>0;
+ });
+}
+async function freshPrintOrders(token){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+ try{
+  const res=await fetch('https://john-cloud-api-production.up.railway.app/api/v1/admin/store/orders?status=TODOS&limit=500',{cache:'no-store',headers:{Authorization:'Bearer '+token},signal:controller.signal});
+  if(!res.ok)throw Error('Não foi possível consultar os pedidos ('+res.status+').');
+  const data=await res.json();if(!Array.isArray(data.orders))throw Error('Resposta de pedidos incompleta.');
+  if(stationSession()?.token!==token)throw Error('A sessão da Central mudou. Entre novamente.');
+  return data.orders;
+ }finally{clearTimeout(timer)}
+}
+function prepareBatch(selected,raw,completed){
+ const byCode=new Map(raw.map(o=>[orderCode(o),merged(o)])),rows=[],missing=[],seen=new Set();
+ for(const x of selected){
+  const code=orderCode(x);if(!code||seen.has(code))continue;seen.add(code);
+  const o=byCode.get(code);if(!o){missing.push(code);continue;}
+  if(isRejected(o)||isCompleted(o)!==completed)continue;
+  const value={...o,codigo:code,encomendaSazonal:o.encomendaSazonal||x.seasonal,recebimentosERP:o.recebimentosERP||x.receivables,bonificacao:o.bonificacao||x.bonificacao,bonusStatus:x.bonusStatus||o.bonusStatus};
+  if(isPrintTest(value))continue;
+  if(!Array.isArray(value.itens)||!value.itens.length){missing.push(code);continue;}
+  rows.push(value);
+ }
+ if(missing.length)throw Error('Não foi possível validar os itens de '+missing.length+' pedido(s): '+missing.slice(0,8).join(', ')+'. Atualize a lista ou restrinja os filtros; nenhuma comanda foi enviada.');
+ return rows.sort((a,b)=>String(a.dataAtendimento||'').localeCompare(String(b.dataAtendimento||''))||String(a.modalidade||'').localeCompare(String(b.modalidade||''))||orderCode(a).localeCompare(orderCode(b),undefined,{numeric:true}));
+}
+async function printBatch(mode,button){
+ const session=stationSession(),bridge=window.CaseirinhoHoursBridge;
+ if(!session||!bridge){alert('Entre na Central e atualize a lista antes de imprimir.');return;}
+ if(busy){bridge.toast('Aguarde a impressão em andamento.',true);return;}
+ busy=true;button.disabled=true;const original=button.textContent;button.textContent='Consultando pedidos…';
+ const say=(msg,error=false)=>{status(msg);bridge.toast(msg,error)};
+ try{
+  let selected,filter;
+  if(mode==='orders'){
+   filter=document.getElementById('orderFilter')?.value||'all';
+   const q=(document.getElementById('orderSearch')?.value||'').trim().toLowerCase();
+   const data=await bridge.api('orders');
+   if(!Array.isArray(data.orders))throw Error('Lista de pedidos indisponível.');
+   selected=chooseGeneral(data.orders,bridge.st.fulfillment,q,filter);
+  }else{
+   filter=mode==='season-active'?'all':document.getElementById('seasonOrderFilter')?.value||'all';
+   if(filter==='history'){say('Pedidos rejeitados ou excluídos não são impressos.',true);return;}
+   const q=mode==='season-active'?'':(document.getElementById('seasonOrderSearch')?.value||'').trim().toLowerCase();
+   const campaign=mode==='season-active'&&document.querySelector('[data-workspace="management"].active')?document.getElementById('sgCampaign')?.value||'':'';
+   const data=await bridge.api('seasonal-orders');
+   if(!Array.isArray(data.orders))throw Error('Lista de encomendas indisponível.');
+   selected=chooseSeasonal(data,mode,q,filter,campaign);
+  }
+  const current=await freshPrintOrders(session.token);
+  const rows=prepareBatch(selected,current,filter==='completed'||filter==='COMPLETED');
+  if(!rows.length){say('Nenhum pedido válido neste filtro para impressão.',true);return;}
+  if(!confirm('Imprimir '+rows.length+' comanda(s) de 80 mm? Confira se a POS-80 está selecionada. A impressão não altera status, pagamentos ou estoque.'))return;
+  button.textContent='Imprimindo '+rows.length+'…';
+  const html=batchReceipt(rows);
+  const sent=navigator.locks?await exclusive(()=>sendHtml(html)):await sendHtml(html);
+  if(sent===false){say('Outro monitor está imprimindo. Aguarde e tente novamente.',true);return;}
+  say(rows.length+' comanda(s) encaminhada(s) ao navegador. Confira a saída física na POS-80.');
+ }catch(e){say('Impressão em lote: '+e.message,true);}finally{busy=false;button.disabled=false;button.textContent=original}
+}
+document.addEventListener('click',e=>{const button=e.target.closest?.('[data-thermal-batch]');if(button)printBatch(button.dataset.thermalBatch,button)});
+
 function mount(){
  if(central){stationStatus();const button=document.getElementById('stationSettings');if(button)button.onclick=dialog;if(!logged())document.getElementById('ctDialog')?.remove();return}
  const old=document.getElementById('ctLauncher');if(!logged()){old?.remove();document.getElementById('ctDialog')?.remove();return}if(old)return;
  const b=document.createElement('button');b.id='ctLauncher';b.type='button';b.textContent='🖨 Comandas';b.style.cssText='position:fixed;bottom:70px;left:18px;z-index:2147482501;padding:12px 16px;background:#23523c;color:white;border:0;border-radius:16px;font:700 14px system-ui;box-shadow:0 4px 16px #0003';b.onclick=dialog;document.body.appendChild(b);
 }
-window.CaseirinhoThermal={receipt,paymentLabel,dialog,pullStation,isTest,dayOf,recoverTodayRows,enableSound};
+window.CaseirinhoThermal={receipt,paymentLabel,dialog,pullStation,isTest,dayOf,recoverTodayRows,enableSound,batchReceipt,chooseSeasonal,chooseGeneral,prepareBatch};
 setInterval(()=>{mount();pullStation();tick()},2000);
 if(station){pullStation();stationStatus();document.getElementById('stationLogin')?.addEventListener('submit',stationLogin);const button=document.getElementById('stationSettings');if(button)button.onclick=dialog;document.getElementById('stationSound')?.addEventListener('click',enableSound);}
 })();
