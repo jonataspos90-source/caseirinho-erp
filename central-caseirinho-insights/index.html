@@ -1030,8 +1030,7 @@ body{background:#edf3f9;color:var(--ink)}
  </div>
  <div id="seasonDrawPanel" hidden>
  <header class="sd-hero"><img src="./icons/icon-192.png?v=20261201-brand108" alt="Caseirinho ERP"><span class="sd-kicker">CASEIRINHO • TRANSPARÊNCIA</span><h2>🍀 Sorteio Oficial</h2><p>Apresente os números da sorte em tela cheia e revele o resultado registrado.</p><button type="button" class="btn primary" id="sdPresent" disabled style="width:100%;margin-top:8px">🎬 Apresentar participantes</button><p id="sdPresentHint" class="subtitle" aria-live="polite">Carregando a lista de participantes…</p></header>
- <article class="card sd-card"><h3>🎲 Simulação automática</h3><p>Teste a seleção aleatória entre 16 participantes fictícios com chances iguais. O resultado não é oficial nem altera encomendas.</p><button type="button" class="btn primary" id="sdDemo" style="width:100%">🎬 Simular sorteio automático</button></article>
- <article class="card sd-card" id="sdManualCard"><h3>🏆 Mostrar o ganhador</h3><p>Selecione o número contemplado, já apurado conforme o regulamento. A apresentação não realiza o sorteio.</p><div class="sd-fields"><label class="sd-wide">Número contemplado<select id="sdManualNumber" disabled><option value="">Selecione o número</option></select></label><div class="sd-wide"><button type="button" id="sdManualPresent" class="btn primary" style="width:100%" disabled>🎬 Apresentar participantes e ganhador</button></div></div><p id="sdManualHint" class="subtitle" aria-live="polite">Aguardando a lista de participantes.</p></article>
+ <article class="card sd-card"><h3>🏆 Mostrar o ganhador</h3><p id="sdWinnerHint" role="status">Aguardando a apuração oficial. O resultado será definitivo e bloqueado para alteração.</p><button type="button" id="sdShowWinner" class="btn primary" style="width:100%" disabled>🏆 Mostrar ganhador</button></article>
  <article class="card sd-card"><h3>Conferência da campanha</h3><div class="toolbar"><select id="sdCampaign" aria-label="Campanha"><option value="">Selecione a campanha</option></select><button type="button" id="sdRefresh" class="btn">↻ Atualizar</button></div>
  <label><input type="checkbox" id="sdPaid"> Filtrar somente encomendas com sinal confirmado (opcional; por padrão inclui todos os elegíveis, mesmo com saldo a pagar)</label>
  <p class="notice" id="sdStatus" role="status">Selecione uma campanha.</p><div id="sdStats" class="sd-stats"></div><div id="sdNumbers" class="sd-numbers" aria-label="Números de 1 a 100"></div><p>Verde: atribuído · Rosa: repetido · Cinza: não atribuído.</p><p id="sdExclusions"></p><p id="sdRecordInfo"></p><p>Hash da lista SHA-256: <span id="sdHash" class="sd-hash"></span></p>
@@ -1146,7 +1145,7 @@ body{background:#edf3f9;color:var(--ink)}
  <script src="./seasonal-ingredients-planning.js?v=20261207-mrp2" defer></script>
  <script src="./daily-ops-pulse.js?v=20261215-cmv-stable3" defer></script>
  
- <script src="./seasonal-draw.js?v=20261221-simulacao-justa" defer></script>
+ <script src="./seasonal-draw.js?v=20261221-resultado-bloqueado" defer></script>
  <script src="./seasonal-management.js?v=20261217-bonificacao-custo157" defer></script>
  <script src="./seasonal-workspace.js?v=20261207-gestao3" defer></script>
  <script src="./home-card-images-admin.js?v=20261119-1" defer></script>
