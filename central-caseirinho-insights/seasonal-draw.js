@@ -166,7 +166,82 @@ function exit(){
  $('sdStageRoster').replaceChildren();$('sdConfetti').replaceChildren();$('sdReplay').hidden=true;
  if(audio&&audio.state==='running')audio.suspend().catch(()=>{});sound=false;$('sdSound').textContent='🔇 Ativar som';$('sdSound').setAttribute('aria-pressed','false');
 }
-function bind(){if(!$('seasonDrawPanel'))return;$('sdCampaign').onchange=load;$('sdPaid').onchange=load;$('sdRefresh').onclick=open;$('sdFreezeForm').onsubmit=e=>submit(e,'freeze');$('sdResultForm').onsubmit=e=>submit(e,'result');$('sdPresent').onclick=()=>present(false);$('sdShowWinner').onclick=()=>present(true);$('sdExit').onclick=exit;$('sdSound').onclick=toggleSound;$('sdFull').onclick=fullscreen;document.addEventListener('keydown',e=>{if(e.key==='Escape')exit()});window.addEventListener('caseirinho:view-changed',exit);$('logoutBtn')?.addEventListener('click',()=>{exit();data=null;session='';seq++;resetWinner();$('sdPresent').disabled=true;});}
+
+// Comunicação pós-sorteio: somente a lista de participantes autorizada pela API.
+// O resultado de Natal 2026 foi informado pelo responsável após sorteio físico.
+// Esta ferramenta NÃO registra, repete, altera ou oficializa a apuração.
+const COMM_CAMPAIGN='sazonal-ac827625-53c5-4df7-83ed-469aa6c75c98';
+const COMM_REPORTED_NUMBER=72;
+let cmEntries=[],cmIndex=0,cmWinner=null,cmCampaign='',cmRun=0,cmOpened=false;
+function cmPhone(value){const p=S(value).replace(/\D/g,'').replace(/^0+/,'');return /^\d{10,11}$/.test(p)?'55'+p:/^55\d{10,11}$/.test(p)?p:''}
+function cmKey(e){return 'caseirinho-draw-communication-v1:'+cmCampaign+':'+S(e.id)}
+function cmSent(e){try{return !!localStorage.getItem(cmKey(e))}catch(_){return false}}
+function cmText(e){
+ const first=S(e.name).trim().split(/\s+/)[0]||'cliente';
+ if(e.id===cmWinner?.id)return '🎉 Parabéns, '+first+'!\n\nVocê foi a grande contemplada do Sorteio de Natal do Caseirinho Massas Artesanais em parceria com John Cosméticos! 🏆\n\n🍀 Seu número da sorte: '+pad(e.number)+'\n\nMuito obrigado pela confiança e por fazer parte do nosso Natal. Nossa equipe entrará em contato para combinar a entrega do prêmio.\n\nDesejamos a você e à sua família um Feliz Natal e um Ano Novo cheio de saúde, amor e prosperidade! ❤️🎄';
+ return 'Olá, '+first+'! 🎄❤️\n\nO Caseirinho Massas Artesanais, em parceria com John Cosméticos, agradece de coração pela sua participação no nosso Sorteio de Natal!\n\n🍀 Seu número da sorte: '+pad(e.number)+'\n🏆 Número contemplado: '+pad(cmWinner.number)+'\n🎉 Ganhadora: '+cmWinner.name+'\n\nObrigado por escolher o Caseirinho e fazer parte deste Natal tão especial. Que sua família tenha um Natal abençoado e um Ano Novo repleto de conquistas! ✨';
+}
+function cmClear(){
+ cmRun++;cmEntries=[];cmIndex=0;cmWinner=null;cmCampaign='';cmOpened=false;
+ if($('sdCommBody')){$('sdCommLoad').disabled=false;$('sdCommBody').hidden=true;$('sdCommMessage').value='';$('sdCommPerson').textContent='';$('sdCommProgress').textContent='';$('sdCommWinner').textContent='';$('sdCommStatus').textContent='Atualize os participantes para preparar as mensagens.'}
+}
+function cmRender(){
+ const box=$('sdCommBody');if(!box)return;
+ if(!cmEntries.length||!cmWinner){box.hidden=true;return}
+ box.hidden=false;cmOpened=false;
+ const total=cmEntries.length,done=cmEntries.filter(cmSent).length,e=cmEntries[cmIndex];
+ $('sdCommProgress').textContent=done+' confirmado(s) de '+total+' participante(s) • '+(cmIndex+1)+'/'+total;
+ $('sdCommPerson').textContent='#'+e.code+' · '+e.name+' · Nº '+pad(e.number)+(e.id===cmWinner.id?' · 🎉 CONTEMPLADA':'')+(cmSent(e)?' · ✅ Envio confirmado':'');
+ $('sdCommMessage').value=cmText(e);
+ $('sdCommOpen').disabled=!e.phone||cmSent(e);
+ $('sdCommMark').disabled=true;
+ $('sdCommPrev').disabled=cmIndex<=0;$('sdCommNext').disabled=cmIndex>=total-1;
+ $('sdCommStatus').textContent=!e.phone?'Telefone não confirmado: copie a mensagem e confira o contato antes de enviar.':cmSent(e)?'Envio já confirmado neste dispositivo.':'Abra o WhatsApp, confira a mensagem e envie manualmente. Ao voltar, confirme o envio para seguir.';
+}
+async function cmLoad(){
+ const campaign=$('sdCampaign').value,t=token();
+ cmClear();
+ if(!campaign||!t){$('sdCommStatus').textContent='Selecione a campanha e entre na Central.';return}
+ if(campaign!==COMM_CAMPAIGN){$('sdCommStatus').textContent='O resultado informado está vinculado apenas à campanha de Natal 2026.';return}
+ const run=++cmRun;$('sdCommStatus').textContent='Consultando participantes qualificados…';$('sdCommLoad').disabled=true;
+ try{
+  const [d,orders]=await Promise.all([api('/'+encodeURIComponent(campaign)+'?paidOnly=false'),window.CaseirinhoSeasonMerchBridge.api('seasonal-orders')]);
+  if(run!==cmRun||t!==token()||$('sdCampaign').value!==campaign)return;
+  const record=d.record,list=A(record?.roster?.entries||d.roster?.entries);
+  if(record?.status==='RECORDED'&&Number(record.result?.number)!==COMM_REPORTED_NUMBER)throw Error('O resultado registrado diverge do informado. Confira antes de comunicar.');
+  const matches=list.filter(e=>Number(e.number)===COMM_REPORTED_NUMBER);
+  if(matches.length!==1||S(matches[0].code)!=='100067')throw Error('O número 72 não corresponde unicamente ao pedido contemplado #100067. Confira antes de comunicar.');
+  cmWinner=matches[0];cmCampaign=campaign;
+  const byId=new Map(A(orders.orders).filter(o=>S(o.seasonal?.campaignId)===campaign).map(o=>[S(o.id),o]));
+  const seen=new Set();
+  cmEntries=list.filter(e=>{const id=S(e.id);if(seen.has(id))return false;seen.add(id);return true}).map(e=>{
+    const p=cmPhone(byId.get(S(e.id))?.phone);
+    return {...e,id:S(e.id),phone:p&&p.endsWith(S(e.last4))?p:''};
+  });
+  cmWinner=cmEntries.find(e=>S(e.id)===S(cmWinner.id));
+  cmEntries.sort((a,b)=>Number(b.id===cmWinner.id)-Number(a.id===cmWinner.id)||Number(a.number)-Number(b.number));
+  cmIndex=Math.max(0,cmEntries.findIndex(e=>!cmSent(e)));
+  $('sdCommWinner').textContent='Resultado '+(record?.status==='RECORDED'?'registrado':'informado pelo responsável (sorteio físico)')+': nº '+pad(cmWinner.number)+' — '+cmWinner.name+' · pedido #'+cmWinner.code;
+  cmRender();
+ }catch(e){if(run===cmRun)$('sdCommStatus').textContent='Não foi possível preparar: '+S(e.message||e)}
+ finally{if(run===cmRun)$('sdCommLoad').disabled=false}
+}
+function cmBind(){
+ const root=$('seasonDrawPanel');if(!root||$('sdCommPanel'))return;
+ const el=document.createElement('article');el.id='sdCommPanel';el.className='card sd-card';
+ el.innerHTML='<h3>💬 Comunicar resultado e agradecer</h3><p>Envio individual aos participantes qualificados. O resultado informado não altera a apuração oficial.</p><div class="toolbar"><button type="button" class="btn primary" id="sdCommLoad">Carregar participantes</button></div><p class="notice" id="sdCommStatus" role="status">Atualize os participantes para preparar as mensagens.</p><div id="sdCommBody" hidden><div class="notice" id="sdCommWinner"></div><p><strong id="sdCommProgress"></strong></p><h4 id="sdCommPerson"></h4><label for="sdCommMessage">Mensagem personalizada (revise antes do envio)</label><textarea id="sdCommMessage" rows="9" style="width:100%;min-height:190px"></textarea><div class="toolbar" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn" id="sdCommPrev">Anterior</button><button type="button" class="btn primary" id="sdCommOpen">Abrir WhatsApp</button><button type="button" class="btn" id="sdCommCopy">Copiar mensagem</button><button type="button" class="btn primary" id="sdCommMark">Confirmar envio e avançar</button><button type="button" class="btn" id="sdCommNext">Próximo</button></div><small>O envio é manual no WhatsApp. A confirmação de acompanhamento fica apenas neste navegador.</small></div>';
+ const firstCard=root.querySelector('article.card');if(firstCard)firstCard.insertAdjacentElement('afterend',el);else root.prepend(el);
+ $('sdCommLoad').onclick=cmLoad;
+ $('sdCommPrev').onclick=()=>{if(cmIndex>0){cmIndex--;cmRender()}};
+ $('sdCommNext').onclick=()=>{if(cmIndex<cmEntries.length-1){cmIndex++;cmRender()}};
+ $('sdCommOpen').onclick=()=>{const e=cmEntries[cmIndex];if(!e||!e.phone||cmSent(e)||!token()||$('sdCampaign').value!==cmCampaign)return;const message=$('sdCommMessage').value.trim();if(!message)return;const link=document.createElement('a');link.href='https://wa.me/'+e.phone+'?text='+encodeURIComponent(message);link.target='_blank';link.rel='noopener noreferrer';link.click();cmOpened=true;$('sdCommMark').disabled=false;$('sdCommStatus').textContent='WhatsApp aberto. Confirme somente depois de enviar a mensagem.'};
+ $('sdCommCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('sdCommMessage').value);cmOpened=true;$('sdCommMark').disabled=false;$('sdCommStatus').textContent='Mensagem copiada. Confirme somente depois de enviar.'}catch(_){$('sdCommMessage').select();$('sdCommStatus').textContent='Selecione e copie manualmente a mensagem.'}};
+ $('sdCommMark').onclick=()=>{const e=cmEntries[cmIndex];if(!e||!cmOpened||cmSent(e))return;if(!confirm('Confirma que enviou a mensagem para '+e.name+'?'))return;try{localStorage.setItem(cmKey(e),new Date().toISOString())}catch(_){$('sdCommStatus').textContent='Não foi possível salvar a confirmação neste navegador.';return}const next=cmEntries.findIndex((x,i)=>i>cmIndex&&!cmSent(x));const pending=cmEntries.findIndex(x=>!cmSent(x));if(next>=0)cmIndex=next;else if(pending>=0)cmIndex=pending;cmRender();if(pending<0)$('sdCommStatus').textContent='✅ Todas as mensagens foram confirmadas neste dispositivo.'};
+ $('sdCampaign').addEventListener('change',cmClear);
+ $('logoutBtn')?.addEventListener('click',cmClear);
+}
+
+function bind(){if(!$('seasonDrawPanel'))return;cmBind();$('sdCampaign').onchange=load;$('sdPaid').onchange=load;$('sdRefresh').onclick=open;$('sdFreezeForm').onsubmit=e=>submit(e,'freeze');$('sdResultForm').onsubmit=e=>submit(e,'result');$('sdPresent').onclick=()=>present(false);$('sdShowWinner').onclick=()=>present(true);$('sdExit').onclick=exit;$('sdSound').onclick=toggleSound;$('sdFull').onclick=fullscreen;document.addEventListener('keydown',e=>{if(e.key==='Escape')exit()});window.addEventListener('caseirinho:view-changed',exit);$('logoutBtn')?.addEventListener('click',()=>{exit();data=null;session='';seq++;resetWinner();$('sdPresent').disabled=true;});}
 window.CaseirinhoDraw={open};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
 })();
