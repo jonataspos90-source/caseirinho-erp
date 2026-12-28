@@ -183,7 +183,8 @@ function bars(title,rows,get,format){
 function contributionPremium(data,month,state){
  const x=data?.contribution||{},available=!!data?.contribution;
  const val=k=>num(x[k]),fmt=k=>cents(val(k)),result=val('netCents'),margin=val('margin'),target=val('targetCents'),remaining=val('remainingCents');
- const forecast=!available?state:x.complete?'CMV apurado pelos custos atuais':'Estimativa • há custos pendentes';
+ const revised=x.version>=2;
+  const forecast=!available?state:!revised?'Projeção anterior • atualização pendente':x.complete?'CMV apurado pelos custos atuais':'Estimativa • há custos pendentes';
  const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).toISOString().slice(0,10);
  let sellingDays=0;for(let d=biShift(today(),1);d<=end&&d.startsWith(month);d=biShift(d,1)){const w=new Date(d+'T12:00:00Z').getUTCDay();if(w>=2&&w<=6)sellingDays++;}
  const progress=target>0?Math.max(0,Math.min(100,x.revenueCents/target*100)):target===0?100:0;
@@ -198,20 +199,20 @@ function contributionPremium(data,month,state){
  tile('green','↗','Receita realizada',fmt('revenueCents'),qty(results.finance?.summary?.orders)+' pedidos concluídos • inclui avulsas',detail('Detalhar','financeiro','dre'))+
  tile('amber','◈','CMV '+(x.complete?'apurado':'estimado'),fmt('estimatedCostCents'),'Custo conhecido: '+fmt('knownCostCents'),detail('Fichas e custos','fichas',''))+
  tile('blue','↗','Lucro bruto',fmt('grossCents'),'Receita menos CMV')+
- tile('purple','%','Margem de contribuição',pct(margin),'Após CMV, despesas variáveis e tributos')+
- tile('purple','▤','Despesas fixas e obrigações',fmt('fixedCents'),'Pessoal, perdas e parcelas',detail('Detalhar despesas','financeiro','dre'))+
- tile('amber','−','Despesas variáveis e tributos',fmt('variableCents'),'Deduzidos da contribuição')+
- tile('blue','＋','Contribuição das vendas',fmt('contributionCents'),'Valor que cobre as despesas fixas')+
+ tile('purple','%','Margem de contribuição',pct(margin),revised?'Após CMV e despesas vinculadas à venda':'Após CMV, despesas variáveis e tributos')+
+ tile('purple','▤',revised?'Despesas e obrigações do mês':'Despesas fixas e obrigações',fmt('fixedCents'),revised?'Inclui '+fmt('periodNonProportionalCents')+' de gastos não proporcionais; perdas e parcelas':'Pessoal, perdas e parcelas',detail('Detalhar despesas','financeiro','dre'))+
+ tile('amber','−',revised?'Despesas proporcionais à venda':'Despesas variáveis e tributos',fmt('variableCents'),revised?'Taxas, comissões, frete e tributos de venda registrados':'Deduzidos da contribuição')+
+ tile('blue','＋','Contribuição das vendas',fmt('contributionCents'),'Valor disponível para cobrir as obrigações do mês')+
  tile('teal','✓','Cobertura do CMV',x.revenueCents>0?pct(x.coveredRevenueCents/x.revenueCents):'—','Receita com custo: '+fmt('coveredRevenueCents'))+
  '</div><div class="cp-result cp-'+(result===null?'blue':result<0?'red':'green')+'"><small>RESULTADO GERENCIAL '+(x.complete?'':'ESTIMADO')+'</small><b>'+esc(cents(result))+'</b><small>'+esc(result===null?'Aguardando custos e conciliação':result<0?'Abaixo do ponto de equilíbrio':'Ponto de equilíbrio atingido')+'</small></div>'+
- '<div class="cp-heading"><h4>Metas e ponto de equilíbrio</h4><p>Projeção pela margem de contribuição atual; novas vendas usam o CMV dos itens vendidos.</p></div><div class="cp-grid">'+
- tile('blue','◎','Faturamento mínimo mensal',cents(target),'Para zerar o resultado')+
- tile('amber','↗','Falta faturar',cents(remaining),'Não confundir com prejuízo atual')+
+ '<div class="cp-heading"><h4>Metas e ponto de equilíbrio</h4><p>'+esc(revised?'Projeção com o mix atual de vendas. Gastos do mês são cobertos uma vez, sem repetir despesas pontuais a cada venda.':'Projeção pela margem de contribuição atual; novas vendas usam o CMV dos itens vendidos.')+'</p></div><div class="cp-grid">'+
+ tile('blue','◎','Faturamento mínimo do mês',cents(target),'Despesas e obrigações ÷ margem de contribuição')+
+ tile('amber','↗','Falta faturar',cents(remaining),'Prejuízo a recuperar ÷ margem de contribuição')+
  tile('teal','▦','Meta por dia de venda',remaining!==null&&sellingDays>0?cents(Math.ceil(remaining/sellingDays)):'—',sellingDays+' dias restantes (terça a sábado)')+
  tile('teal','★','Meta para lucrar R$ 1.000',result!==null&&margin>0?cents(x.revenueCents+model(1000)):'—','Faturamento total projetado')+
  '</div><div class="cp-progress"><div><strong>Progresso da meta</strong><b>'+esc(target===null?'—':biPct(progress))+'</b></div><div class="cp-track" role="progressbar" aria-label="Meta atingida" aria-valuenow="'+Math.round(progress)+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+progress+'%"></i></div><small>'+esc(fmt('revenueCents')+' realizados de '+cents(target))+'</small></div>'+
  '<div class="cp-sim"><label for="cpProfit">Simulador • lucro desejado (R$)</label><input id="cpProfit" type="number" min="0" max="1000000" step="100" value="'+esc(goal)+'"><div><small>Faturamento adicional necessário</small><strong id="cpSimResult">'+esc(result!==null?cents(model(goal)):'—')+'</strong></div></div>'+
- '<div class="cp-heading"><h4>Qualidade dos custos</h4><p>Valores pendentes não são tratados como lucro.</p></div><div class="cp-grid cp-quality">'+tile('blue','✓','CMV conhecido',fmt('knownCostCents'),'Custo calculado ou informado')+tile('amber','!','Receita sem custo informado',fmt('uncoveredRevenueCents'),qty(x.externalMissing)+' lançamento(s) avulso(s) sem custo')+tile('amber','≈','CMV complementar estimado',fmt('estimatedUncoveredCostCents'),qty(x.missingLines)+' item(ns) sem custo')+tile('purple','▤','Compras excluídas do resultado',fmt('purchasesExcludedCents'),'Evita dupla dedução')+'</div><p class="cp-note">'+esc(note)+' Compras de estoque excluídas desta visão: '+esc(fmt('purchasesExcludedCents'))+'. Valores não substituem DRE contábil nem fluxo de caixa.</p></section>';
+ '<div class="cp-heading"><h4>Qualidade dos custos</h4><p>Valores pendentes não são tratados como lucro.</p></div><div class="cp-grid cp-quality">'+tile('blue','✓','CMV conhecido',fmt('knownCostCents'),'Custo calculado ou informado')+tile('amber','!','Receita sem custo informado',fmt('uncoveredRevenueCents'),qty(x.externalMissing)+' lançamento(s) avulso(s) sem custo')+tile('amber','≈','CMV complementar estimado',fmt('estimatedUncoveredCostCents'),qty(x.missingLines)+' item(ns) sem custo')+tile('purple','▤','Compras excluídas do resultado',fmt('purchasesExcludedCents'),'Evita dupla dedução')+'</div><p class="cp-note">'+esc(note)+' Compras de estoque excluídas desta visão: '+esc(fmt('purchasesExcludedCents'))+'. '+esc(revised?'A meta considera apenas lançamentos registrados: contas recorrentes ou gastos futuros ainda não lançados podem aumentá-la. Gás, utensílios, internet, telefone e outros gastos sem vínculo direto com a venda ficam na competência e não são replicados como percentual.':'')+' Valores não substituem DRE contábil nem fluxo de caixa.</p></section>';
 }
 function wireContribution(data,month){
  const input=$('cpProfit'),out=$('cpSimResult'),x=data?.contribution;
