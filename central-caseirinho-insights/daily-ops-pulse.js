@@ -376,7 +376,7 @@ function biTasks(month){
  const [from,to]=biRange(month),[pf,pe]=biPrev(from,to),pm=biMonth(month);
  return {
  finance:['finance/overview?month='+encodeURIComponent(month),x=>x?.month===month&&!!x.summary],
-  contribution:['finance/contribution?month='+encodeURIComponent(month),x=>x?.month===month&&x?.contribution?.version===1],
+  contribution:['finance/contribution?month='+encodeURIComponent(month),x=>x?.month===month&&[1,2].includes(x?.contribution?.version)],
  orders:['seasonal-orders',x=>x?.ok&&Array.isArray(x.orders)],
  health:['seasonal-operation-health',x=>x?.ok&&!!x.products],
  fichas:['fichas',x=>x?.ok&&Array.isArray(x.products)],
