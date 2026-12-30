@@ -13,7 +13,7 @@ function rows(){
   const d=String(o.deliveryDate||'').slice(0,10),s=o.seasonal||{},state=String(o.status||'').toUpperCase();
   if(['CANCELADO','CANCELLED','REJEITADO','RECUSADO','REJECTED','ESTORNADO','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO','COMPLETED','DELIVERED'].includes(state))return false;
   if((/^\d{4}-\d{2}-\d{2}$/.test(d)&&(from&&d<from||to&&d>to))||camp&&String(s.campaignId)!==camp)return false;
-  if(mode==='confirmed'&&s.depositStatus!=='PAID'||mode==='pending'&&s.depositStatus==='PAID')return false;
+  if(mode==='confirmed'&&!(s.depositRequired===false||['PAID','NOT_REQUIRED'].includes(s.depositStatus))||mode==='pending'&&(s.depositRequired===false||['PAID','NOT_REQUIRED'].includes(s.depositStatus)))return false;
   return !term||(String(o.code)+' '+String(o.name)+' '+String(o.phone)+' '+String(s.campaignTitle)).toLowerCase().includes(term);
  });
 }
@@ -44,11 +44,11 @@ function draw(){
  $('prodItemCount').textContent=summary.groups.length;
  $('prodWarning').textContent=summary.errors.length?summary.errors.join(' | '):'';
  $('prodTable').innerHTML=list.length?list.map(o=>{
-  const s=o.seasonal||{},checked=selectedCodes.has(String(o.id)),paid=s.depositStatus==='PAID';
-  return '<tr><td><input class="prod-pick" type="checkbox" data-id="'+esc(o.id)+'" '+(checked?'checked':'')+' aria-label="Selecionar pedido '+esc(o.code)+'"></td><td><b>#'+esc(o.code)+'</b><br><small>'+esc(o.name)+'</small></td><td>'+esc(date(o.deliveryDate))+'</td><td>'+esc(s.campaignTitle||'—')+'</td><td>'+itemsOf(o).map(p=>esc(fmt(itemQty(p))+' × '+itemName(p))).join('<br>')+'</td><td><span style="color:'+(paid?'#176538':'#975600')+'">'+(paid?'Sinal confirmado':'Aguardando sinal')+'</span></td></tr>'
+  const s=o.seasonal||{},checked=selectedCodes.has(String(o.id)),paid=(s.depositRequired===false||['PAID','NOT_REQUIRED'].includes(s.depositStatus));
+  return '<tr><td><input class="prod-pick" type="checkbox" data-id="'+esc(o.id)+'" '+(checked?'checked':'')+' aria-label="Selecionar pedido '+esc(o.code)+'"></td><td><b>#'+esc(o.code)+'</b><br><small>'+esc(o.name)+'</small></td><td>'+esc(date(o.deliveryDate))+'</td><td>'+esc(s.campaignTitle||'—')+'</td><td>'+itemsOf(o).map(p=>esc(fmt(itemQty(p))+' × '+itemName(p))).join('<br>')+'</td><td><span style="color:'+(paid?'#176538':'#975600')+'">'+(s.depositRequired===false||s.depositStatus==='NOT_REQUIRED'?'Liberado sem sinal':paid?'Sinal confirmado':'Aguardando sinal')+'</span></td></tr>'
  }).join(''):'<tr><td colspan="6">Nenhum pedido encontrado no período e filtros escolhidos.</td></tr>';
  $('prodGrouped').innerHTML=summary.groups.length?summary.groups.map(g=>'<tr><td>'+esc(g.name)+'</td><td><b>'+esc(fmt(g.quantity))+'</b></td><td>'+[...g.orders].map(([c,q])=>'#'+esc(c)+' ('+esc(fmt(q))+')').join(', ')+'</td></tr>').join(''):'<tr><td colspan="3">Selecione pedidos para montar a produção.</td></tr>';
- const pending=picked.filter(o=>o.seasonal?.depositStatus!=='PAID').length;
+ const pending=picked.filter(o=>!(o.seasonal?.depositRequired===false||['PAID','NOT_REQUIRED'].includes(o.seasonal?.depositStatus))).length;
  $('prodPending').textContent=pending?'Atenção: '+pending+' pedido(s) sem sinal confirmado foram selecionados. Não iniciar produção até conferência.':'Produção baseada nos pedidos selecionados.';
  $('prodPrint').disabled=!picked.length||!summary.groups.length||!!summary.errors.length;
  $('prodPrintCards').disabled=!picked.length||!!summary.errors.length;
@@ -112,14 +112,14 @@ function printReport(cards){
  if(Date.now()-lastRefreshAt>10*60*1000)return alert('Os pedidos não são atualizados há mais de 10 minutos. Clique em Atualizar antes de imprimir para não produzir pedidos alterados.');
  const {groups,errors}=summarize(list);
  if(errors.length)return alert('Existem itens inválidos. Confira os pedidos antes de imprimir.');
- const pending=list.filter(o=>o.seasonal?.depositStatus!=='PAID');
+ const pending=list.filter(o=>!(o.seasonal?.depositRequired===false||['PAID','NOT_REQUIRED'].includes(o.seasonal?.depositStatus)));
  if(pending.length&&!confirm(pending.length+' pedido(s) sem sinal confirmado. Deseja imprimir para conferência? Não libere produção sem confirmação.'))return;
  const heading='<h1>Caseirinho Massas Artesanais</h1><p><b>'+esc(cards?'Fichas de separação e identificação':'Mapa consolidado de produção')+'</b> · Emitido: '+esc(new Date().toLocaleString('pt-BR'))+'</p><p>Pedidos: '+list.length+' · Produtos distintos: '+groups.length+' · Quantidade total: '+fmt(groups.reduce((sum,g)=>sum+g.quantity,0))+'</p>';
  const banner=pending.length?'<p class="notice"><b>ATENÇÃO:</b> '+pending.length+' pedido(s) sem confirmação do sinal. Impressão para conferência; não significa liberação de produção.</p>':'';
  const table= '<table><thead><tr><th>Produto / Sabor</th><th>Quantidade total</th><th>Pedidos de origem</th><th>Produzido</th><th>Conferido</th></tr></thead><tbody>'+groups.map(g=>'<tr><td>'+esc(g.name)+'</td><td><b>'+fmt(g.quantity)+'</b></td><td>'+[...g.orders].map(([code,q])=>'#'+esc(code)+' ('+fmt(q)+')').join(', ')+'</td><td>☐</td><td>☐</td></tr>').join('')+'</tbody></table>';
  const details=list.slice().sort((a,b)=>String(a.deliveryDate).localeCompare(String(b.deliveryDate))).map(o=>{
   const p=o.seasonal||{};
-  return '<section class="sheet"><h2>Pedido #'+esc(o.code)+' — '+esc(o.name)+'</h2><p><b>Data:</b> '+esc(date(o.deliveryDate))+' · <b>'+esc(o.mode==='ENTREGA'?'Entrega':'Retirada')+'</b> · <b>Campanha:</b> '+esc(p.campaignTitle)+'</p><p><b>Telefone:</b> '+esc(o.phone)+' · <b>Sinal:</b> '+(p.depositStatus==='PAID'?'Confirmado':'PENDENTE')+' · <b>Saldo:</b> '+(p.balanceStatus==='PAID'?'Quitado':'Pendente')+'</p><table><thead><tr><th>Produto</th><th>Quantidade</th><th>Produzido</th><th>Embalado</th></tr></thead><tbody>'+itemsOf(o).map(i=>'<tr><td>'+esc(itemName(i))+'</td><td>'+fmt(itemQty(i))+'</td><td>☐</td><td>☐</td></tr>').join('')+'</tbody></table><p>Observações de produção: __________________________________________________________</p><p>Separado por: _____________________ Conferido por: _____________________</p><p>Entrega/retirada: ______________________ Assinatura: _______________________</p></section>';
+  return '<section class="sheet"><h2>Pedido #'+esc(o.code)+' — '+esc(o.name)+'</h2><p><b>Data:</b> '+esc(date(o.deliveryDate))+' · <b>'+esc(o.mode==='ENTREGA'?'Entrega':'Retirada')+'</b> · <b>Campanha:</b> '+esc(p.campaignTitle)+'</p><p><b>Telefone:</b> '+esc(o.phone)+' · <b>Sinal:</b> '+(p.depositRequired===false||p.depositStatus==='NOT_REQUIRED'?'Não exigido':p.depositStatus==='PAID'?'Confirmado':'PENDENTE')+' · <b>Saldo:</b> '+(p.balanceStatus==='PAID'?'Quitado':'Pendente')+'</p><table><thead><tr><th>Produto</th><th>Quantidade</th><th>Produzido</th><th>Embalado</th></tr></thead><tbody>'+itemsOf(o).map(i=>'<tr><td>'+esc(itemName(i))+'</td><td>'+fmt(itemQty(i))+'</td><td>☐</td><td>☐</td></tr>').join('')+'</tbody></table><p>Observações de produção: __________________________________________________________</p><p>Separado por: _____________________ Conferido por: _____________________</p><p>Entrega/retirada: ______________________ Assinatura: _______________________</p></section>';
  }).join('');
  const body=heading+banner+(cards?details:'<h2>Total por produto (ordem para cozinha)</h2>'+table+'<p>Responsável pela produção: __________________________ Data/hora: _______________________</p><h2>Rastreabilidade por pedido</h2>'+details);
  const w=window.open('','_blank');

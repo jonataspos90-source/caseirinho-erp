@@ -62,7 +62,7 @@ async function calculate(){
    for(const item of items){
     const id=String(item.produtoId||item.productId||item.id||''),name=String(item.nome||item.name||id),q=amount(item.quantidade??item.quantity??item.qty??1);
     if(!id||!Number.isFinite(q)||!(q>0)){warnings.push('Pedido #'+order.code+': item inválido '+name);continue;}
-    explode(id,q,name,order.seasonal?.depositStatus==='PAID',[],order.code);
+    explode(id,q,name,(order.seasonal?.depositRequired===false||['PAID','NOT_REQUIRED'].includes(order.seasonal?.depositStatus)),[],order.code);
    }
   }
   for(const row of rows.values())if(row.cost===null)warnings.push(row.name+': custo unitário indisponível.');

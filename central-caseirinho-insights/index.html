@@ -429,7 +429,7 @@ body{background:#edf3f9;color:var(--ink)}
    <button type="button" class="btn" data-view="receivables">💳 Contas a receber / devedores</button>
    <button type="button" class="btn" data-view="cashbacks">💚 Cashback dos clientes</button>
    <button type="button" class="btn" data-view="coupons">🎟️ Cupons e utilização</button>
-   <button type="button" class="btn" data-view="sazonais">🎄 Encomendas sazonais</button>
+   <button type="button" class="btn" data-view="sazonais">🍲 Encomendas sazonais</button>
   </div>
   <p class="subtitle">Esses atalhos abrem os respectivos módulos. Os filtros disponíveis fora do Financeiro dependem de cada relatório operacional.</p>
  </article>
@@ -861,8 +861,8 @@ body{background:#edf3f9;color:var(--ink)}
  </article>
 </section>
 <section id="sazonais" class="section">
- <div class="section-head"><div><h2>🎄 Encomendas Sazonais</h2><p>Crie campanhas para Natal, Final de Ano, Páscoa, Dia das Mães e outras datas. Controle produtos, quantidades, sinal e saldo.</p></div><div class="toolbar"><button type="button" class="btn" id="seasonRefresh">↻ Atualizar</button><button type="button" class="btn primary" data-thermal-batch="season-active">🖨 Imprimir encomendas ativas (80 mm)</button></div></div>
- <div class="notice">💚 Sinal de 50% na encomenda, 50% restantes na entrega ou retirada. A produção começa somente após confirmação efetiva do sinal. Pagamentos nunca são marcados como recebidos automaticamente por informar uma forma de pagamento.</div>
+ <div class="section-head"><div><h2>🍲 Encomendas Sazonais</h2><p>Crie campanhas de pratos típicos e datas especiais. Controle produtos, quantidades, vigência e pagamento.</p></div><div class="toolbar"><button type="button" class="btn" id="seasonRefresh">↻ Atualizar</button><button type="button" class="btn primary" data-thermal-batch="season-active">🖨 Imprimir encomendas ativas (80 mm)</button></div></div>
+ <div class="notice">Configure a apresentação e a forma de pagamento de cada campanha. Sem sinal, o cliente encomenda e paga na entrega ou retirada. Pagamentos exigem conferência efetiva.</div>
  <div class="grid stats" id="seasonStats"></div>
  <div class="merch-tabs"><button type="button" class="btn primary" data-season-admin-tab="campaigns">📅 Campanhas</button><button type="button" class="btn" data-season-admin-tab="orders">📦 Pedidos e Sinais</button></div>
  <div id="seasonNotice" class="notice" hidden></div>
@@ -889,7 +889,7 @@ body{background:#edf3f9;color:var(--ink)}
     <label>Pedido mínimo (R$)<input id="seasonMinValue" type="number" step=".01" min="0" value="0"></label>
     <label>Valor máximo da encomenda (R$; 0 = sem limite)<input id="seasonMaxValue" type="number" step=".01" min="0" value="0"></label>
     <label>Quantidade mínima total (UN)<input id="seasonMinTotalQty" type="number" min="1" step="1" value="1"></label>
-    <label>Permissões de atendimento<div class="season-checks"><label><input id="seasonPickup" type="checkbox" checked> Retirada</label><label><input id="seasonDelivery" type="checkbox" checked> Entrega</label><label><input id="seasonActive" type="checkbox" checked> Publicar campanha na loja</label><label><input id="seasonAccepting" type="checkbox" checked> Aceitar novas encomendas</label></div></label>
+    <label>Permissões de atendimento<div class="season-checks"><label><input id="seasonPickup" type="checkbox" checked> Retirada</label><label><input id="seasonDelivery" type="checkbox" checked> Entrega</label><label><input id="seasonActive" type="checkbox" checked> Publicar campanha na loja</label><label><input id="seasonAccepting" type="checkbox" checked> Aceitar novas encomendas</label></div></label><label>Parâmetros da campanha<div class="season-checks"><label><input id="seasonChristmasTheme" type="checkbox"> Tema de Natal</label><label><input id="seasonCeiaAssistant" type="checkbox"> Assistente Montar minha ceia</label><label><input id="seasonDepositRequired" type="checkbox"> Exigir sinal de 50%</label><label><input id="seasonLuckyDraw" type="checkbox"> Número da sorte</label></div></label>
    </div>
    <h3>🏬 1. Produtos já cadastrados no ERP</h3><p>Selecione os produtos existentes que devem participar desta campanha. A publicação destes produtos é feita ao salvar a campanha, sem alterar o catálogo exclusivo.</p>
    <div class="toolbar"><input id="seasonProductSearch" type="search" placeholder="Buscar produtos por nome ou código..."><span id="seasonSelected" class="badge">0 selecionados</span></div>
@@ -941,7 +941,7 @@ body{background:#edf3f9;color:var(--ink)}
         <div id="seasonGradeSourceFilters" role="group" aria-label="Origem dos produtos disponíveis" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px">
          <button type="button" class="btn primary small" data-season-grade-source="all">Todos</button>
          <button type="button" class="btn small" data-season-grade-source="regular">📦 Cadastro normal</button>
-         <button type="button" class="btn small" data-season-grade-source="exclusive">🎄 Exclusivos de encomendas</button>
+         <button type="button" class="btn small" data-season-grade-source="exclusive">🍲 Exclusivos de encomendas</button>
         </div>
         <p class="subtitle" style="margin:0 0 8px">Produtos cadastrados em <b>Encomendas Sazonais</b> aparecem aqui junto aos do cadastro normal, desde que pertençam à campanha selecionada.</p>
         <div id="seasonGradeAvailable" style="max-height:360px;overflow:auto" aria-live="polite"></div>
@@ -976,7 +976,7 @@ body{background:#edf3f9;color:var(--ink)}
     </div>
    </article>
    <article class="card" id="seasonBulkPanel" style="margin-top:18px;border:1px solid #b9d8c5;background:#f7fcf8">
-    <h3>🎄 2. Produtos exclusivos de encomendas</h3>
+    <h3>🍲 2. Produtos exclusivos de encomendas</h3>
     <p>Cadastro e publicação são etapas separadas. Os produtos já cadastrados não bloqueiam os novos nem são duplicados.</p>
     <h4>📥 Ainda não cadastrados</h4>
     <div class="toolbar"><button type="button" class="btn primary" id="seasonBulkImport">📥 Cadastrar restantes</button><span id="seasonBulkCount" class="subtitle"></span></div>
@@ -1041,7 +1041,7 @@ body{background:#edf3f9;color:var(--ink)}
  <p>Número apurado: <strong id="sdResultNumber">—</strong></p><p class="subtitle">A apresentação exibe primeiro nome e iniciais, sem telefone. Verifique as condições de divulgação previstas no regulamento antes de publicar.</p></details></article>
  </div><div id="sdStage" hidden role="dialog" aria-modal="true" aria-label="Apresentação do resultado"><div class="sd-stage-controls"><button type="button" id="sdSound" aria-pressed="false">🔇 Ativar som</button><button type="button" id="sdFull">⛶ Tela cheia</button><button type="button" id="sdExit" class="sd-stage-exit">✕ Sair</button></div><div id="sdConfetti" class="sd-confetti" aria-hidden="true"></div><div class="sd-stage-inner"><img class="sd-stage-logo" src="./icons/icon-192.png?v=20261201-brand108" alt="Caseirinho"><div id="sdStageMode" class="sd-stage-mode"></div><h2 id="sdStageTitle" class="sd-stage-title"></h2><div id="sdStagePhase" class="sd-stage-phase"></div><div id="sdStageNum" class="sd-stage-num"></div><div id="sdStageName" class="sd-stage-name" aria-live="polite"></div><p id="sdStageDetail" class="sd-stage-detail"></p><div id="sdStageCount" class="sd-stage-count"></div><div id="sdStageRoster" class="sd-roster"></div><div id="sdStagePhone" class="sd-stage-phone"></div><p id="sdStageAudit" class="sd-stage-audit"></p><button id="sdReplay" class="sd-stage-replay" type="button" hidden>↻ Repetir apresentação</button></div></div>
  <div id="seasonOrdersPanel" hidden>
-  <div class="toolbar"><input type="search" id="seasonOrderSearch" placeholder="Buscar cliente, campanha ou pedido..."><select id="seasonOrderFilter"><option value="all">Encomendas ativas</option><option value="deposit">⏳ Sinal pendente</option><option value="paid">✅ Sinal confirmado</option><option value="balance">💰 Saldo pendente</option><option value="completed">🎉 Concluídas</option><option value="history">🚫 Rejeitadas / excluídas</option></select><button id="seasonLoadOrders" type="button" class="btn">↻ Atualizar encomendas</button><button type="button" class="btn primary" data-thermal-batch="season-filter">🖨 Imprimir pedidos do filtro (80 mm)</button></div>
+  <div class="toolbar"><input type="search" id="seasonOrderSearch" placeholder="Buscar cliente, campanha ou pedido..."><select id="seasonOrderFilter"><option value="all">Encomendas ativas</option><option value="deposit">⏳ Sinal pendente</option><option value="paid">✅ Liberadas para produção</option><option value="balance">💰 Saldo pendente</option><option value="completed">🎉 Concluídas</option><option value="history">🚫 Rejeitadas / excluídas</option></select><button id="seasonLoadOrders" type="button" class="btn">↻ Atualizar encomendas</button><button type="button" class="btn primary" data-thermal-batch="season-filter">🖨 Imprimir pedidos do filtro (80 mm)</button></div>
   <div id="seasonOrderList"></div>
   <article class="card" style="margin-top:16px">
    <h3>🛒 Clientes com encomenda não finalizada <span id="seasonLeadCount" class="badge">0</span></h3>
@@ -1120,7 +1120,7 @@ body{background:#edf3f9;color:var(--ink)}
  <button type="button" data-view="operations">🩺<small>Auditoria</small></button>
  <button type="button" data-view="products">🏷️<small>Preços</small></button>
  <button type="button" data-view="blackfriday">🖤<small>Black Friday</small></button>
- <button type="button" data-view="sazonais">🎄<small>Encomendas</small></button>
+ <button type="button" data-view="sazonais">🍲<small>Encomendas</small></button>
  <button type="button" data-view="fichas">📋<small>Fichas</small></button>
  <button type="button" data-view="cashbacks">💚<small>Saldos</small></button>
  <button type="button" data-view="coupons">🎟️<small>Cupons</small></button>
@@ -1132,7 +1132,7 @@ body{background:#edf3f9;color:var(--ink)}
  </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="modal" class="modal-bg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h2 id="modalTitle">Mensagem para WhatsApp</h2><div id="modalContent"></div><div class="toolbar" style="justify-content:flex-end;margin-top:20px"><button class="btn" id="modalClose">Fechar</button></div></div></div>
-<script src="./app.js?v=20261219-finalizacao-cashback159" defer></script><script src="./erp-production-register.js?v=20261210-labels2" defer></script>
+<script src="./app.js?v=20270109-encomendas-parametros" defer></script><script src="./erp-production-register.js?v=20261210-labels2" defer></script>
 <script src="./thermal-orders.js?v=20261221-batch80" defer></script>
 <script src="./fiscal-sandbox.js?v=20261204-fiscal2" defer></script>
 <script src="./central-premium.js?v=20261201-fix106" defer></script>
@@ -1140,13 +1140,13 @@ body{background:#edf3f9;color:var(--ink)}
 <script src="./seasonal-merch-admin.js?v=20261117-save-verify1" defer></script>
 <script src="./seasonal-best-deal-admin.js?v=20261116-virtual3" defer></script>
 <script src="./seasonal-bulk-products.js?v=20261129-complete-editor-v91" defer></script>
- <script src="./seasonal-production-report.js?v=20261207-previsao1" defer></script>
- <script src="./seasonal-pcp-workflow.js?v=20261119-1" defer></script>
- <script src="./seasonal-ingredients-planning.js?v=20261207-mrp2" defer></script>
+ <script src="./seasonal-production-report.js?v=20270109-encomendas-parametros" defer></script>
+ <script src="./seasonal-pcp-workflow.js?v=20270109-encomendas-parametros" defer></script>
+ <script src="./seasonal-ingredients-planning.js?v=20270109-encomendas-parametros" defer></script>
  <script src="./daily-ops-pulse.js?v=20261229-contribution-v2" defer></script>
  
  <script src="./seasonal-draw.js?v=20261224-comunicacao" defer></script>
- <script src="./seasonal-management.js?v=20261217-bonificacao-custo157" defer></script>
+ <script src="./seasonal-management.js?v=20270109-encomendas-parametros" defer></script>
  <script src="./seasonal-workspace.js?v=20261207-gestao3" defer></script>
  <script src="./home-card-images-admin.js?v=20261119-1" defer></script>
  <script src="./workspace-modules.js?v=20261201-credit107" defer></script>

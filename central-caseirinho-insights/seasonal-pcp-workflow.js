@@ -10,7 +10,7 @@ const bridge=()=>window.CaseirinhoSeasonMerchBridge;
 function mount(){
  const report=$('productionReport');if(!report||$('seasonPcpWorkflow'))return;
  const box=document.createElement('div');box.id='seasonPcpWorkflow';box.style.cssText='margin:16px 0 22px;padding:16px;border:1px solid #d5e6d9;border-radius:15px;background:#f8fcf9';
- box.innerHTML='<div class="section-head"><div><h3>👩‍🍳 Acompanhamento da produção</h3><p>Os pedidos avançam somente com sinal confirmado. A etapa é registrada no pedido e no histórico de auditoria.</p></div><button class="btn" type="button" id="seasonPcpRefresh">↻ Atualizar operação</button></div><div id="seasonPcpHealth" class="grid stats"></div><div id="seasonPcpAlert" class="notice" role="status">Carregue a operação para conferir os pedidos.</div><div id="seasonPcpCards"></div>';
+ box.innerHTML='<div class="section-head"><div><h3>👩‍🍳 Acompanhamento da produção</h3><p>Os pedidos avançam quando o sinal exigido for confirmado ou quando a campanha não exigir sinal. A etapa é registrada no pedido e no histórico de auditoria.</p></div><button class="btn" type="button" id="seasonPcpRefresh">↻ Atualizar operação</button></div><div id="seasonPcpHealth" class="grid stats"></div><div id="seasonPcpAlert" class="notice" role="status">Carregue a operação para conferir os pedidos.</div><div id="seasonPcpCards"></div>';
  report.prepend(box);$('seasonPcpRefresh').onclick=load;
  $('seasonPcpCards').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-pcp-next]');if(!b||busy)return;
@@ -44,7 +44,7 @@ async function load(){
   const list=o.orders.filter(x=>x.seasonal?.campaignId&&!['CANCELADO','CANCELLED','RECUSADO','REJEITADO','REJECTED','ENTREGUE','RETIRADO','FINALIZADO','CONCLUIDO'].includes(s(x.status).toUpperCase()))
    .sort((a,b)=>s(a.deliveryDate).localeCompare(s(b.deliveryDate))||s(a.code).localeCompare(s(b.code)));
   $('seasonPcpCards').innerHTML=list.length?'<div class="mobile-list">'+list.map(x=>{
-   const p=x.seasonal||{},paid=p.depositStatus==='PAID';
+   const p=x.seasonal||{},paid=p.depositRequired===false||['PAID','NOT_REQUIRED'].includes(p.depositStatus)||p.creditAuthorized===true;
    const stage=paid?s(p.productionStatus||steps[0]).toUpperCase():'AGUARDANDO_SINAL';
    const index=steps.indexOf(stage),next=paid&&index>=0&&index<steps.length-1?steps[index+1]:'';
    const date=/^\d{4}-\d{2}-\d{2}$/.test(s(x.deliveryDate))?s(x.deliveryDate).slice(8)+'/'+s(x.deliveryDate).slice(5,7)+'/'+s(x.deliveryDate).slice(0,4):'A confirmar';

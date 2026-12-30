@@ -305,7 +305,7 @@ function renderDailyPulse(){
   value(done.length,'Concluídos','Entregues ou retirados hoje','orders'),
   value(integrationPending.length,'Integração a conferir','Ainda não confirmada no ERP','operations')
  ].join('')+'</div><div class="daily-pulse-shortcuts">'+
- '<button type="button" class="btn primary" data-view="sazonais">🎄 Encomendas</button>'+
+ '<button type="button" class="btn primary" data-view="sazonais">🍲 Encomendas</button>'+
  '<button type="button" class="btn" data-view="receivables">💳 Contas a receber</button>'+
  '<button type="button" class="btn" data-view="financeiro">🧾 Financeiro</button>'+
  '<button type="button" class="btn" data-view="products">🏷️ Publicar produtos</button></div>';
@@ -426,7 +426,7 @@ function crmTemplates(){return [
  {title:'Agradecimento pela compra',text:'Oi, {nome}! 💚 Muito obrigado por escolher o Caseirinho! Preparamos tudo com muito carinho. Esperamos que você aproveite cada pedacinho!'},
  {title:'Pós-venda e avaliação',text:'Oi, {nome}! Tudo bem? 😊 Gostaríamos de saber o que achou do seu pedido do Caseirinho. Sua opinião é muito importante para nós!'},
  {title:'Solicitar autorização para ofertas',text:'Oi, {nome}! 💚 Podemos enviar novidades e ofertas do Caseirinho de vez em quando? Se quiser receber, responda QUERO. Se preferir não receber, tudo bem!'},
- {title:'Encomendas de Natal',promo:true,text:'Oi, {nome}! 🎄 Já estamos recebendo encomendas de Natal no Caseirinho! Pedidos até 18/12, com entregas e retiradas nos dias 23 e 24/12. Confira as opções em {loja} 💚'},
+ {title:'Encomendas de Natal',promo:true,text:'Oi, {nome}! 🍲 Já estamos recebendo encomendas de Natal no Caseirinho! Pedidos até 18/12, com entregas e retiradas nos dias 23 e 24/12. Confira as opções em {loja} 💚'},
  {title:'Novidades e ofertas',promo:true,text:'Oi, {nome}! 🍝 Temos novidades no Caseirinho! Confira nossos sabores e ofertas na loja: {loja} 💚'},
  ...crmCustomTemplates().map(x=>({...x,custom:true})),
  {title:'Mensagem livre',text:''}
@@ -1182,7 +1182,7 @@ function paymentBadge(order){
 }
 function paymentBadgeBase(order){
  const season=seasonalForOrder(order)?.seasonal;
- if(season){const paid=n(season.depositPaid)+n(season.balancePaid),due=Math.max(0,n(order.total)-paid);return badge(due<=0?'QUITADO':paid>0?'SINAL_RECEBIDO':'SINAL_PENDENTE',due<=0?'Quitado':paid>0?'Sinal recebido':'Sinal pendente')+'<br><small>Recebido '+brl(paid)+' · A receber '+brl(due)+' · Sinal solicitado '+brl(season.depositDue)+'</small>';}
+ if(season){const paid=n(season.depositPaid)+n(season.balancePaid),due=Math.max(0,n(order.total)-paid);if(!seasonNeedsDeposit(season))return badge(due<=0?'QUITADO':'PENDENTE',due<=0?'Quitado':'Pagamento no recebimento')+'<br><small>Recebido '+brl(paid)+' · A receber '+brl(due)+'</small>';return badge(due<=0?'QUITADO':paid>0?'SINAL_RECEBIDO':'SINAL_PENDENTE',due<=0?'Quitado':paid>0?'Sinal recebido':'Sinal pendente')+'<br><small>Recebido '+brl(paid)+' · A receber '+brl(due)+' · Sinal solicitado '+brl(season.depositDue)+'</small>';}
  if(isSeasonalOrder(order))return '<small>Encomenda · consulte o sinal em Recebimentos da encomenda.</small>';
  const balance=order?.receivables;
  if(balance&&Number.isFinite(Number(balance.receivedCents))&&Number.isFinite(Number(balance.balanceCents))){
@@ -3008,6 +3008,7 @@ function seasonChooseCampaign(id){
  Object.entries(setters).forEach(([k,v])=>E(k).value=v);
  E('seasonPickup').checked=campaign?.allowPickup!==false;E('seasonDelivery').checked=campaign?.allowDelivery!==false;E('seasonActive').checked=campaign?.active!==false;
  E('seasonAccepting').checked=campaign?.acceptingOrders!==false;
+ E('seasonChristmasTheme').checked=campaign?.christmasTheme===true;E('seasonCeiaAssistant').checked=campaign?.ceiaAssistantEnabled===true;E('seasonDepositRequired').checked=!!campaign&&campaign.depositRequired!==false;E('seasonLuckyDraw').checked=campaign?.luckyDrawEnabled===true;
  seasonOrderControlRefresh(campaign);
  renderSeasonProducts();
  if(E('seasonExclusiveCampaign')&&id)E('seasonExclusiveCampaign').value=id;
@@ -3044,9 +3045,9 @@ function renderSeasonAdmin(){
  if(!st.seasonData)return;
  const campaigns=st.seasonData.campaigns||[],orders=st.seasonOrders?.orders||[];
  E('seasonStats').innerHTML=[
-  statsCard('🎄','Campanhas',campaigns.length,'Datas sazonais cadastradas'),
+  statsCard('🍲','Campanhas',campaigns.length,'Datas sazonais cadastradas'),
   statsCard('📅','Em aberto',campaigns.filter(c=>c.status==='ABERTA').length,'Aceitando encomendas'),
-  statsCard('💚','Sinal pendente',orders.filter(o=>o.seasonal?.campaignId&&seasonOpen(o)&&o.seasonal?.depositStatus!=='PAID').length,'Pedidos sazonais, não carrinhos'),
+  statsCard('💚','Sinal pendente',orders.filter(o=>o.seasonal?.campaignId&&seasonOpen(o)&&!seasonDepositReady(o.seasonal)).length,'Pedidos sazonais, não carrinhos'),
   statsCard('💰','Saldo pendente',brl(orders.filter(o=>o.seasonal?.campaignId&&seasonOpen(o)).reduce((sum,o)=>sum+Math.max(0,n(o.total)-n(o.seasonal?.depositPaid)-n(o.seasonal?.balancePaid)),0)),'Saldo em aberto dos pedidos ativos'),
   statsCard('🎁','Custo das bonificações',!Array.isArray(st.seasonOrders?.bonifications)?'—':seasonBonusCost(seasonBonusActive())==null?'A apurar':brl(seasonBonusCost(seasonBonusActive())),seasonBonusActive().length+' pedido(s) · abatimento do resultado gerencial')
  ].join('');
@@ -3054,9 +3055,9 @@ function renderSeasonAdmin(){
  E('seasonCampaignSelect').innerHTML='<option value="">➕ Nova campanha</option>'+
   campaigns.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.title)+' · '+esc(c.status)+'</option>').join('');
  E('seasonCampaignSelect').value=campaigns.some(c=>c.id===current)?current:'';
- E('seasonCampaignCards').innerHTML=campaigns.map(c=>'<article class="card season-campaign-card" data-season-edit="'+esc(c.id)+'"><div class="mobile-record-head"><b>🎄 '+esc(c.title)+'</b><span class="badge '+(c.status==='ABERTA'?'good':'light')+'">'+esc(c.status)+'</span></div>'+
+ E('seasonCampaignCards').innerHTML=campaigns.map(c=>'<article class="card season-campaign-card" data-season-edit="'+esc(c.id)+'"><div class="mobile-record-head"><b>🍲 '+esc(c.title)+'</b><span class="badge '+(c.status==='ABERTA'?'good':'light')+'">'+esc(c.status)+'</span></div>'+
  '<p>Encomendar: '+esc(seasonTextDate(c.orderFrom))+' a '+esc(seasonTextDate(c.orderUntil))+'</p><p>Entrega/retirada: '+c.fulfillmentDates.map(seasonTextDate).map(esc).join(' · ')+'</p>'+
- '<p>Produtos: '+(c.products.length+(st.seasonData?.exclusiveProducts||[]).filter(p=>p.campaignId===c.id&&p.active).length)+' (inclui exclusivos ativos) · Mínimo total: '+c.minTotalQuantity+' · Sinal: 50%</p>'+
+ '<p>Produtos: '+(c.products.length+(st.seasonData?.exclusiveProducts||[]).filter(p=>p.campaignId===c.id&&p.active).length)+' (inclui exclusivos ativos) · Mínimo total: '+c.minTotalQuantity+' · '+(c.depositRequired===false?'Pagamento no recebimento':'Sinal: 50%')+'</p>'+
  '<button type="button" class="btn small primary" data-season-edit="'+esc(c.id)+'">✏️ Editar campanha</button></article>').join('');
  renderSeasonProducts();
  seasonExclusiveRender();
@@ -3078,7 +3079,7 @@ async function seasonLoadLeads(){
    const phone=s(l.phone).replace(/\\D/g,''),who=s(l.name).trim()||'Cliente';
    const list=Array.isArray(l.items)?l.items:[];
    const description=list.map(p=>s(p.quantity||1)+' × '+s(p.name)).join(', ');
-   const msg='Olá, '+who+'! 💚 Aqui é do Caseirinho Massas Artesanais. Vimos que você estava escolhendo delícias para '+s(l.campaignTitle||'uma data especial')+' e queríamos saber se podemos ajudar. 🎄🍝 Sua encomenda ainda não foi finalizada e nenhuma cobrança foi feita. Posso ajudar com os produtos, quantidades, datas ou entrega? Vai ser um prazer fazer parte da sua comemoração! 💚';
+   const msg='Olá, '+who+'! 💚 Aqui é do Caseirinho Massas Artesanais. Vimos que você estava escolhendo delícias para '+s(l.campaignTitle||'uma data especial')+' e queríamos saber se podemos ajudar. 🍲🍝 Sua encomenda ainda não foi finalizada e nenhuma cobrança foi feita. Posso ajudar com os produtos, quantidades, datas ou entrega? Vai ser um prazer fazer parte da sua comemoração! 💚';
    const url='https://wa.me/55'+phone+'?text='+encodeURIComponent(msg);
    return '<article class="mobile-record"><div class="mobile-record-head"><b>🛒 '+esc(who)+'</b><span class="badge warn">Não finalizou</span></div>'+
    '<p>📱 '+esc(phone)+' · '+esc(l.campaignTitle)+'<br>Produtos no carrinho: '+esc(description||'Itens não identificados')+'</p>'+
@@ -3087,14 +3088,16 @@ async function seasonLoadLeads(){
   }).join('')+'</div>':cellEmpty('Nenhuma encomenda abandonada identificada neste momento. Campanhas abertas não são pedidos de clientes.');
  }catch(err){holder.textContent='Não foi possível consultar oportunidades: '+err.message;}
 }
+function seasonNeedsDeposit(f){return f?.depositRequired!==false&&f?.depositStatus!=='NOT_REQUIRED'}
+function seasonDepositReady(f){return !seasonNeedsDeposit(f)||f?.depositStatus==='PAID'}
 function seasonClientMessage(o){
  const f=o.seasonal||{},delivery=o.mode==='ENTREGA',items=Array.isArray(o.items)?o.items:Array.isArray(o.itens)?o.itens:[];
  const details=items.length?'\nItens:\n'+items.map(p=>'• '+s(p.quantity||p.quantidade||1)+' × '+s(p.name||p.nome||p.descricao||'Produto')).join('\n'):'\nItens e quantidades: confira o comprovante do pedido.';
- return '🎄 CASEIRINHO — CONFIRMAÇÃO DE ENCOMENDA\nPedido: '+s(o.code)+'\nCliente: '+s(o.name)+'\nCampanha: '+s(f.campaignTitle)+details+
+ return '🍲 CASEIRINHO — CONFIRMAÇÃO DE ENCOMENDA\nPedido: '+s(o.code)+'\nCliente: '+s(o.name)+'\nCampanha: '+s(f.campaignTitle)+details+
  '\nData: '+seasonTextDate(o.deliveryDate)+'\nModalidade: '+(delivery?'Entrega (horário a combinar)':'Retirada (confirmar horário)')+
- '\nTotal: '+brl(o.total)+'\nSinal (50%): '+brl(f.depositDue)+' — '+(f.depositStatus==='PAID'?'RECEBIDO':'PENDENTE DE CONFIRMAÇÃO')+
- '\nRecebido: '+brl(n(f.depositPaid)+n(f.balancePaid))+'\nSaldo a receber: '+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+' — '+(f.balanceStatus==='PAID'?'QUITADO':f.creditAuthorized?'Conta Cliente / Fiado autorizado':delivery?'pagar antes da saída para entrega':'pagar na retirada')+
- '\n\nCONDIÇÕES: A produção é reservada após a confirmação efetiva do sinal ou autorização administrativa de fiado. Confira itens, quantidades, data e endereço. Mudanças dependem de disponibilidade. Pedimos aviso antecipado para cancelamentos. Custos comprovados de produção poderão ser considerados em eventual retenção, observada a legislação e o direito de arrependimento aplicável às compras a distância. Se houver falha do Caseirinho, garantimos as soluções previstas na lei. Para entregas, o horário será combinado e o saldo deverá ser quitado antes do envio, salvo quando autorizado pela Central. Se não houver alguém no endereço, entraremos em contato para combinar alternativa e eventual custo de nova entrega.\n\nResponda: LI E CONCORDO E CONFIRMO OS DADOS DO PEDIDO. 💚';
+ '\nTotal: '+brl(o.total)+(seasonNeedsDeposit(f)?'\nSinal (50%): '+brl(f.depositDue)+' — '+(f.depositStatus==='PAID'?'RECEBIDO':'PENDENTE DE CONFIRMAÇÃO'):'\nPagamento na entrega ou retirada.')+
+ '\nRecebido: '+brl(n(f.depositPaid)+n(f.balancePaid))+'\nSaldo a receber: '+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+' — '+(f.balanceStatus==='PAID'?'QUITADO':f.creditAuthorized?'Conta Cliente / Fiado autorizado':delivery?(seasonNeedsDeposit(f)?'pagar antes da saída para entrega':'pagar na entrega'):'pagar na retirada')+
+ '\n\nCONDIÇÕES: '+(seasonNeedsDeposit(f)?'A produção é reservada após confirmação do sinal ou autorização administrativa de fiado. ':'A encomenda não exige pagamento antecipado. ')+'Confira itens, quantidades, data e endereço. Mudanças dependem de disponibilidade. Pedimos aviso antecipado para cancelamentos. Custos comprovados de produção poderão ser considerados em eventual retenção, observada a legislação e o direito de arrependimento aplicável às compras a distância. Se houver falha do Caseirinho, garantimos as soluções previstas na lei. Para entregas, o horário e o pagamento seguem as condições da campanha. Se não houver alguém no endereço, entraremos em contato para combinar alternativa e eventual custo de nova entrega.\n\nResponda: LI E CONCORDO E CONFIRMO OS DADOS DO PEDIDO. 💚';
 }
 async function seasonCopyClientMessage(id){
  const o=(st.seasonOrders?.orders||[]).find(x=>s(x.id)===s(id));if(!o)return seasonAlert('Atualize os pedidos.',true);
@@ -3108,14 +3111,14 @@ function seasonOrderDetails(id){
  const info=order.seasonal||{};
  const lines=Array.isArray(order.items)?order.items:Array.isArray(order.itens)?order.itens:[];
  const itemHtml=lines.length?'<ul>'+lines.map(item=>'<li>'+esc(item.quantity||item.quantidade||1)+' × '+esc(item.name||item.nome||item.descricao||'Item')+'</li>').join('')+'</ul>':'<p>Os itens não foram enviados no resumo. Abra o pedido no módulo Pedidos para conferir.</p>';
- modal('🎄 Encomenda #'+esc(order.code),'<p><strong>Cliente:</strong> '+esc(order.name||'Não informado')+
+ modal('🍲 Encomenda #'+esc(order.code),'<p><strong>Cliente:</strong> '+esc(order.name||'Não informado')+
  '<br><strong>Telefone:</strong> '+esc(tel(order.phone))+
  '<br><strong>Campanha:</strong> '+esc(info.campaignTitle||'—')+
  '<br><strong>Entrega/retirada:</strong> '+esc(seasonTextDate(order.deliveryDate))+' · '+esc(order.mode==='ENTREGA'?'Entrega':'Retirada')+
  '<br><strong>Status do pedido:</strong> '+esc(order.status||'—')+'</p>'+
  '<h3>Itens da encomenda</h3>'+itemHtml+
  '<p><strong>Total:</strong> '+brl(order.total)+
- '<br><strong>Sinal (50%):</strong> '+brl(info.depositDue)+' · '+esc(seasonRejected(order)?'Encerrado':info.depositStatus==='PAID'?'Confirmado':'Pendente')+
+ (seasonNeedsDeposit(info)?'<br><strong>Sinal (50%):</strong> '+brl(info.depositDue)+' · '+esc(seasonRejected(order)?'Encerrado':info.depositStatus==='PAID'?'Confirmado':'Pendente'):'<br>Pagamento no recebimento')+
  '<br><strong>Saldo:</strong> '+brl(info.balanceDue)+' · '+esc(seasonRejected(order)?'Encerrado':info.balanceStatus==='PAID'?'Quitado':'Pendente')+'</p>'+
  '<p class="notice">A confirmação de pagamento exige a conferência do dinheiro recebido. Abrir esta ficha não altera nem baixa o pedido.</p>');
 }
@@ -3126,19 +3129,19 @@ const seasonHasReceipt=o=>{const f=o.seasonal||{};return n(f.depositPaid)>0||n(f
 function seasonOrderFilter(){
  const q=s(E('seasonOrderSearch').value).toLowerCase(),filter=E('seasonOrderFilter').value;
  return(st.seasonOrders?.orders||[]).filter(o=>!!s(o.seasonal?.campaignId)).filter(o=>(s(o.code)+' '+s(o.name)+' '+s(o.phone)+' '+s(o.seasonal?.campaignTitle)).toLowerCase().includes(q)&&
- (filter==='history'?seasonRejected(o):filter==='completed'?seasonCompleted(o):seasonOpen(o)&&(filter==='all'||filter==='deposit'&&o.seasonal?.depositStatus!=='PAID'||filter==='paid'&&o.seasonal?.depositStatus==='PAID'||filter==='balance'&&o.seasonal?.depositStatus==='PAID'&&o.seasonal?.balanceStatus!=='PAID')));
+ (filter==='history'?seasonRejected(o):filter==='completed'?seasonCompleted(o):seasonOpen(o)&&(filter==='all'||filter==='deposit'&&!seasonDepositReady(o.seasonal)||filter==='paid'&&seasonDepositReady(o.seasonal)||filter==='balance'&&seasonDepositReady(o.seasonal)&&o.seasonal?.balanceStatus!=='PAID')));
 }
 function renderSeasonOrders(){
  const holder=E('seasonOrderList');if(!st.seasonOrders){holder.innerHTML=cellEmpty('Toque em Atualizar encomendas para consultar os pedidos.');return;}
  const items=seasonOrderFilter();
  holder.innerHTML=items.length?'<div class="mobile-list">'+items.map(o=>{
-  const f=o.seasonal||{},depositOk=f.depositStatus==='PAID',balanceOk=f.balanceStatus==='PAID',rejected=seasonRejected(o),completed=seasonCompleted(o),open=seasonOpen(o),archive=o.rejectionAction==='ARCHIVE';
-  const label=rejected?(archive?'Excluída da operação':s(o.status).toUpperCase()==='CANCELADO'?'Cancelada':'Rejeitada'):balanceOk?(completed?'Concluída · quitada':'Quitado'):f.creditAuthorized?'Fiado · saldo a receber':completed?'Concluída · saldo pendente':depositOk?'Sinal pago':n(f.depositPaid)>0?'Pagamento parcial':'Sinal pendente';
+  const f=o.seasonal||{},depositOk=seasonDepositReady(f),balanceOk=f.balanceStatus==='PAID',rejected=seasonRejected(o),completed=seasonCompleted(o),open=seasonOpen(o),archive=o.rejectionAction==='ARCHIVE';
+  const label=rejected?(archive?'Excluída da operação':s(o.status).toUpperCase()==='CANCELADO'?'Cancelada':'Rejeitada'):balanceOk?(completed?'Concluída · quitada':'Quitado'):f.creditAuthorized?'Fiado · saldo a receber':completed?'Concluída · saldo pendente':!seasonNeedsDeposit(f)?'Pagamento no recebimento':depositOk?'Sinal pago':n(f.depositPaid)>0?'Pagamento parcial':'Sinal pendente';
   const canReject=open&&!seasonHasReceipt(o);
-  return '<article class="mobile-record season-order-card" data-season-order-card="'+esc(o.id)+'" tabindex="0" role="group" aria-label="Encomenda '+esc(o.code)+'"><div class="mobile-record-head"><b>🎄 '+esc(o.code)+'</b><span class="badge '+(rejected?'bad':completed||balanceOk||depositOk?'good':'warn')+'">'+esc(label)+'</span></div>'+
+  return '<article class="mobile-record season-order-card" data-season-order-card="'+esc(o.id)+'" tabindex="0" role="group" aria-label="Encomenda '+esc(o.code)+'"><div class="mobile-record-head"><b>🍲 '+esc(o.code)+'</b><span class="badge '+(rejected?'bad':completed||balanceOk||depositOk?'good':'warn')+'">'+esc(label)+'</span></div>'+
   (Number.isInteger(f.numeroSorte)&&f.numeroSorte>=1&&f.numeroSorte<=100?'<p><span class="badge good">🍀 Número da sorte: '+String(f.numeroSorte).padStart(2,'0')+'</span></p>':'')+'<p><b>'+esc(o.name)+'</b> · '+esc(o.phone)+'<br>'+esc(f.campaignTitle)+' · '+esc(seasonTextDate(o.deliveryDate))+' · '+esc(o.mode==='ENTREGA'?'Entrega':'Retirada')+'</p>'+
-  (rejected?'<p><b>Valor original:</b> '+brl(o.total)+' · <b>Encerrada, sem cobrança pendente.</b></p>'+(o.rejectionReason?'<p>Motivo: '+esc(o.rejectionReason)+'</p>':''):'<p>💰 Total: <b>'+brl(o.total)+'</b> · Sinal mínimo: <b>'+brl(f.depositDue)+'</b> · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>')+
-  '<div class="record-actions">'+(open?(!depositOk?'<button class="btn small primary" data-season-settle="'+esc(o.id)+'" data-stage="DEPOSIT">💚 Confirmar sinal recebido</button>':'<span class="badge good">✅ Sinal confirmado</span>')+
+  (rejected?'<p><b>Valor original:</b> '+brl(o.total)+' · <b>Encerrada, sem cobrança pendente.</b></p>'+(o.rejectionReason?'<p>Motivo: '+esc(o.rejectionReason)+'</p>':''):'<p>💰 Total: <b>'+brl(o.total)+'</b>'+(seasonNeedsDeposit(f)?' · Sinal mínimo: <b>'+brl(f.depositDue)+'</b>':'')+' · Recebido: <b>'+brl(n(f.depositPaid)+n(f.balancePaid))+'</b> · A receber: <b>'+brl(Math.max(0,n(o.total)-n(f.depositPaid)-n(f.balancePaid)))+'</b></p>')+
+  '<div class="record-actions">'+(open?(!depositOk?'<button class="btn small primary" data-season-settle="'+esc(o.id)+'" data-stage="DEPOSIT">💚 Confirmar sinal recebido</button>':'<span class="badge good">✅ '+(seasonNeedsDeposit(f)?'Sinal confirmado':'Sem pagamento antecipado')+'</span>')+
   (depositOk?'<button class="btn small gold" data-season-settle="'+esc(o.id)+'" data-stage="BALANCE">'+(balanceOk?'📦 Confirmar entrega (já quitado)':'💰 Confirmar saldo na entrega')+'</button>':'')+
   (balanceOk?'<span class="badge good">✅ Saldo quitado</span>':'')+'<button class="btn small" type="button" data-season-message="'+esc(o.id)+'">📋 Mensagem para cliente</button>':'')+
    (!rejected?'<button class="btn small primary" type="button" data-season-financial="'+esc(o.id)+'">💳 Ajustar pagamento / Fiado</button>':'')+
@@ -3188,7 +3191,7 @@ async function saveSeasonalCampaign(){
  bannerText:s(E('seasonBanner').value).trim(),bannerImages:[...seasonBannerImages],orderFrom:E('seasonFrom').value,orderUntil:E('seasonUntil').value,fulfillmentDates:[...new Set(dates)].sort(),
  minimumOrderValue:Number(E('seasonMinValue').value)||0,maximumOrderValue:Number(E('seasonMaxValue').value)||0,minTotalQuantity:Number(E('seasonMinTotalQty').value)||1,
  allowPickup:E('seasonPickup').checked,allowDelivery:E('seasonDelivery').checked,active:E('seasonActive').checked,
- acceptingOrders:E('seasonAccepting').checked,publishReadyProducts:true,products:[...st.seasonProductRules.values()]};
+ acceptingOrders:E('seasonAccepting').checked,christmasTheme:E('seasonChristmasTheme').checked,ceiaAssistantEnabled:E('seasonCeiaAssistant').checked,depositRequired:E('seasonDepositRequired').checked,luckyDrawEnabled:E('seasonLuckyDraw').checked,publishReadyProducts:true,products:[...st.seasonProductRules.values()]};
  if(!body.title)return seasonAlert('Informe o nome da campanha.',true);
  if(!body.orderFrom||!body.orderUntil)return seasonAlert('Informe as duas datas do período de encomendas.',true);
  if(body.orderFrom>body.orderUntil)return seasonAlert('A data inicial é posterior ao prazo final.',true);
@@ -3197,7 +3200,7 @@ async function saveSeasonalCampaign(){
  if(body.fulfillmentDates.some(d=>d<body.orderUntil))return seasonAlert('A entrega/retirada deve ser na data limite de encomendas ou depois dela.',true);
  if(!body.allowPickup&&!body.allowDelivery)return seasonAlert('Marque Entrega e/ou Retirada.',true);
  // Campanhas novas podem ser salvas sem itens, para receber produtos exclusivos depois.
- if(!window.confirm('Salvar '+body.title+' com '+body.products.length+' produtos? '+(body.active?(body.acceptingOrders?'A campanha ficará publicada e receberá encomendas dentro do prazo.':'A campanha ficará publicada, mas FECHADA para novos pedidos.'):'A campanha não será publicada na loja.')+' O sinal das encomendas abertas permanece em 50%.'))return;
+ if(!window.confirm('Salvar '+body.title+' com '+body.products.length+' produtos? '+(body.active?(body.acceptingOrders?'A campanha ficará publicada e receberá encomendas dentro do prazo.':'A campanha ficará publicada, mas FECHADA para novos pedidos.'):'A campanha não será publicada na loja.')+(body.depositRequired?' Novas encomendas com sinal de 50%.':' Novas encomendas com pagamento no recebimento.')))return;
  const btn=E('seasonSave');btn.disabled=true;btn.textContent='Publicando...';
  try{
   const result=await api('seasonal-campaigns',{method:'POST',body});
@@ -3338,7 +3341,7 @@ async function openSeasonalReceipt(code){
 async function confirmSeasonalReceipt(code){
  if(seasonalReceiptPending.has(code))return;
  const o=seasonalForOrder({code}),f=o?.seasonal;
- if(!f||f.depositStatus==='PAID')return toast('Sinal já confirmado ou encomenda indisponível.',true);
+ if(!f||seasonDepositReady(f))return toast('Sinal já confirmado, não exigido ou encomenda indisponível.',true);
  if(f.paymentMode==='PIX_MP_50'||isMercadoPagoOrder(orderLookup(code)))return toast('Use a consulta do Mercado Pago para confirmar este sinal.',true);
  const amount=E('seasonReceiptAmount')?.valueAsNumber;
  if(!Number.isFinite(amount)||amount<n(f.depositDue)||amount>n(o.total)||!E('seasonReceiptAmount')?.checkValidity())return toast('Informe o valor recebido entre o sinal mínimo e o total.',true);
